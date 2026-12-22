@@ -248,7 +248,12 @@ namespace engine
             sun_light *= sun_light_through_air (sun.direction);
         }
 
-        sky.update (settings);
+        gpu_timer.begin_frame ();
+
+        {
+            const Gpu_Scope scope (gpu_timer, "Update sky");
+            sky.update (settings);
+        }
 
         target.resize (std::max (frame.width, 1), std::max (frame.height, 1));
         target.bind   ();
@@ -288,6 +293,8 @@ namespace engine
 
     void Renderer::gather_batches (const Frustum & visible, unsigned & rejected, const Frustum * shadow_area)
     {
+        const Profile_Scope scope ("Culling");
+
         slots.resize (objects.size ());
 
         parallel_for (objects.size (), [&] (std::size_t begin, std::size_t end)
@@ -379,6 +386,8 @@ namespace engine
 
     void Renderer::upload_batches ()
     {
+        const Profile_Scope scope ("Copy matrices");
+
         const std::size_t bytes = std::size_t(batches.back ().first + batches.back ().count) * sizeof(glm::mat4);
 
         // Asking for new storage each time lets the driver keep drawing from the old one
@@ -421,6 +430,8 @@ namespace engine
         const Environment & environment = frame.lighting.environment;
 
         if (!environment.shadows || sun_light == glm::vec3(0.f)) return;
+
+        const Gpu_Scope scope (gpu_timer, "Shadows");
 
         // The near plane, from the projection; the first centimetres are of no use.
         const float near_distance = std::max (frame.projection[3][2] / (frame.projection[2][2] - 1.f), 0.5f);
@@ -467,6 +478,8 @@ namespace engine
     {
         const Environment & environment = frame.lighting.environment;
 
+        const Gpu_Scope scope (gpu_timer, "Ambient occlusion");
+
         has_occlusion = true;
 
         ambient_occlusion.resize      (std::max (frame.width, 1), std::max (frame.height, 1));
@@ -490,6 +503,8 @@ namespace engine
         objects.clear ();
 
         if (is_first && !wireframe && !batches.empty () && frame.lighting.environment.occlusion) draw_occlusion ();
+
+        const Gpu_Scope scope (gpu_timer, is_first ? "Objects" : "Extra pass");
 
         target.bind ();
 
@@ -516,16 +531,23 @@ namespace engine
 
         Render_Command::set_wireframe (false);
 
-        if (is_first && has_sky ()) sky.draw_background (frame.view, frame.projection, frame.lighting.fog.enabled);
+        if (is_first && has_sky ())
+        {
+            const Gpu_Scope sky_scope (gpu_timer, "Sky");
+            sky.draw_background (frame.view, frame.projection, frame.lighting.fog.enabled);
+        }
     }
 
     void Renderer::end_frame ()
     {
+        const Gpu_Scope scope (gpu_timer, "Post-processing");
+
         const float         glow  = std::clamp (frame.lighting.environment.bloom, 0.f, 1.f);
         const std::uint32_t scene = target.resolve (0);
 
         if (glow > 0.f)
         {
+            const Gpu_Scope bloom_scope (gpu_timer, "Bloom");
             bloom.resize  (std::max (frame.width, 1), std::max (frame.height, 1));
             bloom.compute (scene, 1);
         }

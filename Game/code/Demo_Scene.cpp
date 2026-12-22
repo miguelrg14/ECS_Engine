@@ -212,6 +212,17 @@ void Demo_Scene::add_debug_ui ()
 {
     Debug_UI_System & debug_ui = application.get_debug_ui ();
 
+    // The game adds its own commands to the console.
+    application.get_console ().add ({ "sun", "<height> [direction]", "Moves the sun, in degrees over the horizon", [this] (const Console::Arguments & arguments)
+    {
+        if (!application.get_registry ().valid (sun)) return;
+
+        const float height    = Console::to_float (arguments.at (0));
+        const float direction = arguments.size () > 1 ? Console::to_float (arguments[1]) : 35.f;
+
+        application.get_registry ().get< Transform >(sun).rotation = glm::quat (glm::radians (glm::vec3(-height, direction, 0.f)));
+    }, {} });
+
     // The HUD is an overlay: drawn every frame, also with the debug tools hidden.
     debug_ui.add_overlay ([this] { draw_hud (); });
 

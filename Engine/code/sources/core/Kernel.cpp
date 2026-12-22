@@ -3,6 +3,7 @@
 
 #include "core/Kernel.hpp"
 #include "core/Log.hpp"
+#include "core/Profiler.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -50,11 +51,15 @@ namespace engine
             log_info ("  %4d  %s", task->get_priority (), task->get_name ().c_str ());
         }
 
+        Profiler::name_thread ("Main");
+
         frame_timer.reset ();
         fps_timer  .reset ();
 
         while (!stop_requested)
         {
+            Profiler::get ().new_frame ();
+
             apply_pending ();
             update_timing ();
 
@@ -106,7 +111,10 @@ namespace engine
         {
             Timer task_timer;
 
-            tasks[index]->execute (delta_time);
+            {
+                const Profile_Scope scope (tasks[index]->get_name ().c_str ());
+                tasks[index]->execute (delta_time);
+            }
 
             // Exponential moving average: readable numbers that still react within a second.
             const float milliseconds = task_timer.elapsed_seconds () * 1000.f;

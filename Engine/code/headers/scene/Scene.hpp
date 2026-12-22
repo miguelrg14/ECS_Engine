@@ -66,6 +66,14 @@ namespace engine
         /// Adds a copy of a prefab and returns its root.
         Entity instantiate (const std::string & path);
 
+        /// One field of a component, or the whole component, as it would be in the file:
+        /// get_property (player, "Transform.position") is "[0.0,1.0,0.0]".
+        std::string get_property (Entity entity, const std::string & path) const;
+
+        /// Changes one field. Vectors are numbers separated by spaces; a rotation can also be three
+        /// angles in degrees. Throws if there is no such field or the value is of another kind.
+        void        set_property (Entity entity, const std::string & path, const std::string & value);
+
         /// The first entity with that Name, or null_entity.
         Entity find (const std::string & name) const;
 

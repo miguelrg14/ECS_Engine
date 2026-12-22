@@ -101,7 +101,7 @@ namespace engine
 
             auto blank = Texture::neutral (use);
 
-            loads.push_back ({ path, blank, use, jobs->run ([file = root + path] { return Image::from_file (file); }) });
+            loads.push_back ({ path, blank, use, jobs->run ([file = root + path] { return Image::from_file (file); }, "Read texture") });
 
             return cache.emplace (path, std::move(blank)).first->second;
         }
@@ -111,6 +111,13 @@ namespace engine
         log_info ("Resources: texture %s (%dx%d)", path.c_str (), loaded->get_width (), loaded->get_height ());
 
         return cache.emplace (path, std::move(loaded)).first->second;
+    }
+
+    std::shared_ptr< Texture > Resource_Manager::any_texture (const std::string & path)
+    {
+        for (const auto & cache : textures) if (auto found = cache.find (path); found != cache.end ()) return found->second;
+
+        return texture (path);
     }
 
     void Resource_Manager::finish (Load & load)
@@ -199,9 +206,11 @@ namespace engine
         log_info ("Resources: %zu materials", materials.size ());
     }
 
-    void Resource_Manager::materials_from_text (const std::string & text)
+    void Resource_Manager::materials_from_text (const std::string & text, bool only_these)
     {
         const Json library = Json::parse (text);
+
+        if (only_these) std::erase_if (materials, [&library] (const auto & entry) { return !library.contains (entry.first); });
 
         for (const auto & [name, object] : library.items ())
         {

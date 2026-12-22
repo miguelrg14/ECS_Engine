@@ -3,8 +3,11 @@
 
 #include "core/Job_System.hpp"
 
+#include "core/Profiler.hpp"
+
 #include <algorithm>
 #include <atomic>
+#include <string>
 #include <utility>
 
 namespace engine
@@ -16,6 +19,7 @@ namespace engine
         const Loop_Body            & body;
         std::size_t                  count;
         std::size_t                  grain;
+        const char                 * name;              // of what the caller is doing, for the profiler
         std::atomic< std::size_t >   next { 0 };        // first element that nobody has taken
         int                          users = 0;         // workers inside work_on
         std::exception_ptr           error;             // the first one
@@ -25,7 +29,7 @@ namespace engine
     {
         if (worker_count == 0) worker_count = std::max (std::thread::hardware_concurrency (), 2u) - 1;
 
-        for (unsigned i = 0; i < worker_count; ++i) workers.emplace_back ([this] { work (); });
+        for (unsigned i = 0; i < worker_count; ++i) workers.emplace_back ([this, i] { work (i + 1); });
     }
 
     Job_System::~Job_System ()
@@ -47,7 +51,7 @@ namespace engine
         if (count == 0) return;
         if (count <= grain) { body (0, count); return; }
 
-        Loop loop { body, count, grain };
+        Loop loop { body, count, grain, Profiler::current_name () };
 
         {
             const std::scoped_lock lock (mutex);
@@ -91,7 +95,7 @@ namespace engine
         }
     }
 
-    void Job_System::add_task (std::function< void () > task)
+    void Job_System::add_task (Background_Task task)
     {
         {
             const std::scoped_lock lock (mutex);
@@ -101,8 +105,10 @@ namespace engine
         work_added.notify_one ();
     }
 
-    void Job_System::work ()
+    void Job_System::work (unsigned number)
     {
+        Profiler::name_thread ((number < 10 ? "Worker 0" : "Worker ") + std::to_string (number));
+
         std::unique_lock lock (mutex);
 
         while (true)
@@ -118,7 +124,10 @@ namespace engine
                 ++loop.users;
                 lock.unlock ();
 
-                work_on (loop);
+                {
+                    const Profile_Scope scope (loop.name);
+                    work_on (loop);
+                }
 
                 lock.lock ();
 
@@ -131,7 +140,12 @@ namespace engine
                 tasks.pop_front ();
 
                 lock.unlock ();
-                task ();
+
+                {
+                    const Profile_Scope scope (task.name);
+                    task.run ();
+                }
+
                 lock.lock ();
             }
         }

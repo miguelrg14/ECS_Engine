@@ -159,6 +159,18 @@
     <ClInclude Include="..\code\headers\core\Job_System.hpp">
       <Filter>code\headers\core</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\core\Console.hpp">
+      <Filter>code\headers\core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\core\Engine_Commands.hpp">
+      <Filter>code\headers\core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\core\Log_History.hpp">
+      <Filter>code\headers\core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\core\Profiler.hpp">
+      <Filter>code\headers\core</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\ecs\Component_Pool.hpp">
       <Filter>code\headers\ecs</Filter>
     </ClInclude>
@@ -220,6 +232,9 @@
       <Filter>code\headers\renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\renderer\Sky.hpp">
+      <Filter>code\headers\renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\renderer\Gpu_Timer.hpp">
       <Filter>code\headers\renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\resources\Resource_Manager.hpp">
@@ -300,6 +315,12 @@
     <ClInclude Include="..\code\headers\editor\Ui_Archive.hpp">
       <Filter>code\headers\editor</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Asset_List.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Tools_Panel.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\animation\Model.hpp">
       <Filter>code\headers\animation</Filter>
     </ClInclude>
@@ -314,6 +335,21 @@
     </ClInclude>
     <ClInclude Include="..\code\sources\renderer\Screen_Pass.hpp">
       <Filter>code\sources\renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Asset_Browser.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Asset_Drag.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Console_View.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Profiler_View.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Thumbnails.hpp">
+      <Filter>code\sources\editor</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -333,6 +369,18 @@
       <Filter>code\sources\core</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\core\Job_System.cpp">
+      <Filter>code\sources\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\core\Console.cpp">
+      <Filter>code\sources\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\core\Engine_Commands.cpp">
+      <Filter>code\sources\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\core\Log_History.cpp">
+      <Filter>code\sources\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\core\Profiler.cpp">
       <Filter>code\sources\core</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\ecs\Registry.cpp">
@@ -372,6 +420,9 @@
       <Filter>code\sources\renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\renderer\Sky.cpp">
+      <Filter>code\sources\renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\renderer\Gpu_Timer.cpp">
       <Filter>code\sources\renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\resources\Resource_Manager.cpp">
@@ -435,6 +486,27 @@
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\editor\Ui_Archive.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Asset_Browser.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Asset_Drag.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Asset_List.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Console_View.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Profiler_View.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Thumbnails.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Tools_Panel.cpp">
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp">

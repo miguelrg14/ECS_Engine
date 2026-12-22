@@ -3,6 +3,8 @@
 
 #include "core/Application.hpp"
 
+#include "core/Engine_Commands.hpp"
+
 #include <stdexcept>
 #include <string>
 
@@ -40,6 +42,7 @@ namespace engine
         particle_system (registry, renderer, render_system),
         debug_ui_system (registry, kernel, window, input, input_system, renderer, render_system, physics_system, collision_system),
         editor          (registry, kernel, window, scene, resources, renderer, render_system, debug_ui_system),
+        tools_panel     (console, log, resources, audio, editor),
         present_system  (window)
     {
         resources.set_jobs (jobs);
@@ -49,6 +52,10 @@ namespace engine
         script_system.set_scene (scene);
         script_system.set_audio (audio);
         debug_ui_system.set_editor (types, resources, editor);
+        debug_ui_system.set_panel  (tools_panel);
+        editor         .set_panel  (tools_panel);
+
+        add_engine_commands (*this);
 
         kernel.add (loading_system  );
         kernel.add (input_system    );

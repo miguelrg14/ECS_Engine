@@ -1,0 +1,46 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#pragma once
+
+#include "core/Log_History.hpp"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+struct ImGuiInputTextCallbackData;
+
+namespace engine
+{
+
+    class Console;
+
+    /// The log, with a line to write commands: Tab completes, the arrows bring back the previous ones.
+    class Console_View
+    {
+        Console     & console;
+        Log_History & log;
+
+        std::vector< Log_History::Entry > entries;          // copy of the log
+        std::uint64_t                     version = 0;
+
+        char        line   [256] {};
+        char        filter [64]  {};
+        bool        only_problems = false;
+        int         history_place = -1;                     // -1: the line being written
+        bool        to_the_end    = true;
+
+    public:
+
+        Console_View (Console & given_console, Log_History & given_log) : console(given_console), log(given_log) {}
+
+        void draw (bool take_keyboard);
+
+    private:
+
+        void draw_log ();
+        int  on_key   (ImGuiInputTextCallbackData & data);
+    };
+
+}

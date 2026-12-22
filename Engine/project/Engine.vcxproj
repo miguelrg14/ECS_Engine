@@ -79,6 +79,10 @@
     <ClInclude Include="..\code\headers\core\Timer.hpp" />
     <ClInclude Include="..\code\headers\core\Window.hpp" />
     <ClInclude Include="..\code\headers\core\Job_System.hpp" />
+    <ClInclude Include="..\code\headers\core\Console.hpp" />
+    <ClInclude Include="..\code\headers\core\Engine_Commands.hpp" />
+    <ClInclude Include="..\code\headers\core\Log_History.hpp" />
+    <ClInclude Include="..\code\headers\core\Profiler.hpp" />
     <ClInclude Include="..\code\headers\ecs\Component_Pool.hpp" />
     <ClInclude Include="..\code\headers\ecs\Entity.hpp" />
     <ClInclude Include="..\code\headers\ecs\Registry.hpp" />
@@ -100,6 +104,7 @@
     <ClInclude Include="..\code\headers\renderer\Ambient_Occlusion.hpp" />
     <ClInclude Include="..\code\headers\renderer\Bloom.hpp" />
     <ClInclude Include="..\code\headers\renderer\Sky.hpp" />
+    <ClInclude Include="..\code\headers\renderer\Gpu_Timer.hpp" />
     <ClInclude Include="..\code\headers\resources\Resource_Manager.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script_Component.hpp" />
@@ -126,11 +131,18 @@
     <ClInclude Include="..\code\headers\editor\Editor.hpp" />
     <ClInclude Include="..\code\headers\editor\Gizmo.hpp" />
     <ClInclude Include="..\code\headers\editor\Ui_Archive.hpp" />
+    <ClInclude Include="..\code\headers\editor\Asset_List.hpp" />
+    <ClInclude Include="..\code\headers\editor\Tools_Panel.hpp" />
     <ClInclude Include="..\code\headers\animation\Model.hpp" />
     <ClInclude Include="..\code\headers\animation\Skeleton.hpp" />
     <ClInclude Include="..\code\headers\audio\Audio.hpp" />
     <ClInclude Include="..\code\headers\audio\Mixer.hpp" />
     <ClInclude Include="..\code\sources\renderer\Screen_Pass.hpp" />
+    <ClInclude Include="..\code\sources\editor\Asset_Browser.hpp" />
+    <ClInclude Include="..\code\sources\editor\Asset_Drag.hpp" />
+    <ClInclude Include="..\code\sources\editor\Console_View.hpp" />
+    <ClInclude Include="..\code\sources\editor\Profiler_View.hpp" />
+    <ClInclude Include="..\code\sources\editor\Thumbnails.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp" />
@@ -139,6 +151,10 @@
     <ClCompile Include="..\code\sources\core\Window.cpp" />
     <ClCompile Include="..\code\sources\core\Input.cpp" />
     <ClCompile Include="..\code\sources\core\Job_System.cpp" />
+    <ClCompile Include="..\code\sources\core\Console.cpp" />
+    <ClCompile Include="..\code\sources\core\Engine_Commands.cpp" />
+    <ClCompile Include="..\code\sources\core\Log_History.cpp" />
+    <ClCompile Include="..\code\sources\core\Profiler.cpp" />
     <ClCompile Include="..\code\sources\ecs\Registry.cpp" />
     <ClCompile Include="..\code\sources\renderer\Camera.cpp" />
     <ClCompile Include="..\code\sources\renderer\Mesh.cpp" />
@@ -152,6 +168,7 @@
     <ClCompile Include="..\code\sources\renderer\Bloom.cpp" />
     <ClCompile Include="..\code\sources\renderer\Screen_Pass.cpp" />
     <ClCompile Include="..\code\sources\renderer\Sky.cpp" />
+    <ClCompile Include="..\code\sources\renderer\Gpu_Timer.cpp" />
     <ClCompile Include="..\code\sources\resources\Resource_Manager.cpp" />
     <ClCompile Include="..\code\sources\scripting\Script.cpp" />
     <ClCompile Include="..\code\sources\systems\Collision_System.cpp" />
@@ -182,6 +199,13 @@
     <ClCompile Include="..\code\sources\editor\Editor.cpp" />
     <ClCompile Include="..\code\sources\editor\Gizmo.cpp" />
     <ClCompile Include="..\code\sources\editor\Ui_Archive.cpp" />
+    <ClCompile Include="..\code\sources\editor\Asset_Browser.cpp" />
+    <ClCompile Include="..\code\sources\editor\Asset_Drag.cpp" />
+    <ClCompile Include="..\code\sources\editor\Asset_List.cpp" />
+    <ClCompile Include="..\code\sources\editor\Console_View.cpp" />
+    <ClCompile Include="..\code\sources\editor\Profiler_View.cpp" />
+    <ClCompile Include="..\code\sources\editor\Thumbnails.cpp" />
+    <ClCompile Include="..\code\sources\editor\Tools_Panel.cpp" />
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp" />
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp" />
     <ClCompile Include="..\code\sources\audio\Audio.cpp" />

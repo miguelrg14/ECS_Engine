@@ -35,11 +35,14 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Collisions** | Axis-aligned box colliders (static, dynamic, trigger), sweep-and-prune broad phase, separation along the least-penetration axis, enter/exit events. |
 | **Physics** | Optional rigid bodies simulated with Bullet: add a `Rigid_Body` to an entity with a box collider and it falls, stacks and gets pushed. Fixed time step, same components and events as the collision system. |
 | **Debug tools** | Dear ImGui (F1): frame-time graph and time per system, scene hierarchy, render settings, collider boxes. |
-| **Tests and CI** | 112 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Profiler** | What each thread and the graphics card did in each of the last 300 frames, with a pause at the first slow one. Traces open in Perfetto. |
+| **Console** | Log and commands with completion: open scenes, spawn prefabs, read and change any field of an entity. The game adds its own. |
+| **Asset browser** | Thumbnails of models, materials and textures, dragged to the scene or to a field. |
+| **Tests and CI** | 129 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
-  <img src="docs/images/editor.png" alt="The editor over the arena: stats with the time spent in each system, render settings, the scene hierarchy, the fox selected with the move gizmo, and the inspector showing its transform, box collider and Companion script" width="800">
-  <br><em>The editor: move gizmo, scene hierarchy, and an inspector that also edits scripts</em>
+  <img src="docs/images/editor.png" alt="The editor over the arena: stats with the time spent in each system, render settings, the scene hierarchy, the inspector, and at the bottom the asset browser showing the materials as spheres and the values of the selected one" width="800">
+  <br><em>The editor: scene hierarchy, inspector, and the asset browser with the material that is being edited</em>
 </p>
 
 <p align="center">
@@ -68,6 +71,7 @@ Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you ba
 | `R` | New round |
 | `F1` | Show / hide the debug tools |
 | `F2` / `F3` | Editor: stop or play / pause |
+| Key to the left of `1` | Console, profiler and assets |
 | `Tab` | Free fly camera (`W` `A` `S` `D` + `Q` / `E`, right mouse to look) |
 | `C` | Add / remove 1,000 spinning cubes (stress test) |
 | `T` (hold) | Time of day: the sun moves, and the sky, the light and the shadows with it |
@@ -76,7 +80,9 @@ Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you ba
 
 With a gamepad: left stick to move, right stick to orbit, `A` to jump and `Start` for a new round.
 
-In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (`Ctrl` snaps), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save.
+In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (`Ctrl` snaps), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save. Models, prefabs and materials are dragged from the asset browser to the scene.
+
+In the console, `help` lists the commands. For example, `set Player Transform.position 0 5 0`, `spawn prefabs/drone.json`, or `sun 5` for a sunset.
 
 ---
 
@@ -234,6 +240,7 @@ ECS_Engine/
 | 14 · Content | glTF animation, sound, particles, gamepad | ✅ |
 | 15 · Threads | Job system, parallel systems, background loading | ✅ |
 | 16 · Image | Normal maps, physical sky with image-based lighting, cascaded shadows, ambient occlusion, bloom | ✅ |
+| 17 · Tools | Profiler of threads and graphics card, console, asset browser | ✅ |
 
 ---
 

@@ -36,9 +36,15 @@ namespace engine
 
         struct Loop;
 
+        struct Background_Task
+        {
+            const char             * name;
+            std::function< void () > run;
+        };
+
         std::vector< std::thread >           workers;
         std::vector< Loop * >                loops;            // with pieces left to take
-        std::deque< std::function< void () > > tasks;
+        std::deque< Background_Task >        tasks;
         std::mutex                           mutex;            // protects loops, tasks, stopping and the users of a loop
         std::condition_variable              work_added;
         std::condition_variable              loop_finished;
@@ -62,15 +68,15 @@ namespace engine
         /// If a piece throws, the first exception is thrown again here.
         void parallel_for (std::size_t count, std::size_t grain, const Loop_Body & body);
 
-        /// Runs function () in a worker, some time from now.
+        /// Runs function () in a worker, some time from now. The name, a literal, is for the profiler.
         template< typename Function >
-        auto run (Function function) -> std::future< std::invoke_result_t< Function > >
+        auto run (Function function, const char * name = "Background task") -> std::future< std::invoke_result_t< Function > >
         {
             // std::function needs something that can be copied.
             auto task   = std::make_shared< std::packaged_task< std::invoke_result_t< Function > () > >(std::move(function));
             auto result = task->get_future ();
 
-            add_task ([task] { (*task) (); });
+            add_task ({ name, [task] { (*task) (); } });
 
             return result;
         }
@@ -79,8 +85,8 @@ namespace engine
 
     private:
 
-        void add_task  (std::function< void () > task);
-        void work      ();
+        void add_task  (Background_Task task);
+        void work      (unsigned number);
         void work_on   (Loop & loop);
     };
 

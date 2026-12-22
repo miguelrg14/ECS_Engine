@@ -3,15 +3,18 @@
 
 #pragma once
 
+#include "Console.hpp"
 #include "Input.hpp"
 #include "Job_System.hpp"
 #include "Kernel.hpp"
+#include "Log_History.hpp"
 #include "Window.hpp"
 #include "audio/Audio.hpp"
 #include "ecs/Registry.hpp"
 #include "editor/Editor.hpp"
 #include "events/Event_Bus.hpp"
 #include "renderer/Renderer.hpp"
+#include "editor/Tools_Panel.hpp"
 #include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
 #include "scene/Type_Registry.hpp"
@@ -47,6 +50,7 @@ namespace engine
         };
 
         SDL_Library      sdl;
+        Log_History      log;            // from here on, to keep every message
         Job_System       jobs;           // before what uses it: its threads end after everything else
         Window           window;
         Resource_Manager resources;      // after the window: GPU objects die before the GL context
@@ -73,6 +77,8 @@ namespace engine
         Particle_System  particle_system;
         Debug_UI_System  debug_ui_system;
         Editor           editor;
+        Console          console;
+        Tools_Panel      tools_panel;
         Present_System   present_system;
 
     public:
@@ -98,6 +104,9 @@ namespace engine
         Input_System     & get_input_system  ()   { return input_system;  }
         Debug_UI_System  & get_debug_ui      ()   { return debug_ui_system; }
         Editor           & get_editor    ()       { return editor; }
+        Console          & get_console   ()       { return console; }
+        Log_History      & get_log       ()       { return log; }
+        Tools_Panel      & get_tools_panel ()     { return tools_panel; }
         Physics_System   & get_physics_system   () { return physics_system;   }
         Collision_System & get_collision_system () { return collision_system; }
         const Input  & get_input  () const { return input;  }

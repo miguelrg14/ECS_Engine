@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <glm/mat4x4.hpp>
@@ -24,8 +25,10 @@ namespace engine
     class Renderer;
     class Resource_Manager;
     class Scene;
+    class Tools_Panel;
     class Window;
 
+    struct Asset;
     struct Material;
 
     /// Turns the debug tools into a level editor.
@@ -69,6 +72,7 @@ namespace engine
         Renderer         & renderer;
         Render_System    & render_system;
         Debug_UI_System  & debug_ui;
+        Tools_Panel      * panel = nullptr;
 
         Mode        mode = Mode::playing;
         Snapshot    before_playing;             // empty when the program started playing
@@ -81,6 +85,7 @@ namespace engine
         bool  over_gizmo = false;
 
         Snapshot                current;
+        Snapshot                saved;          // as it is in the files; empty while it is not known
         std::vector< Snapshot > undo_steps;
         std::vector< Snapshot > redo_steps;
 
@@ -116,6 +121,26 @@ namespace engine
         void redo  ();
         void save  ();
 
+        /// Loads another scene in the next frame. What is not saved is lost.
+        void open  (const std::string & path);
+
+        bool has_unsaved_changes () const;
+
+        /// Puts an asset of the assets folder in the scene, at a point: a prefab, or a model with a
+        /// material. Returns null_entity, and says why in the log, if it cannot.
+        Entity place (const Asset & asset, const glm::vec3 & point);
+
+        /// The same in front of the camera.
+        Entity place (const Asset & asset);
+
+        void   place_and_select (const Asset & asset);
+
+        /// Widgets for a material, inside an ImGui window.
+        void   edit_material    (Material & material);
+
+        /// The panel that the toolbar opens and closes.
+        void   set_panel (Tools_Panel & given_panel) { panel = &given_panel; }
+
         std::size_t get_undo_count () const { return undo_steps.size (); }
 
     private:
@@ -124,12 +149,16 @@ namespace engine
         void move_camera      (float delta_time);
         void take_game_camera ();
         void pick             ();
+        void accept_drop      ();
         void draw_toolbar     ();
         void draw_labels      ();
         void draw_selection   ();
         void record_changes   ();
         void duplicate        ();
         void focus            ();
+
+        /// What is under the mouse, and where. Without an entity, the point is on the ground.
+        std::pair< Entity, glm::vec3 > find_under_mouse () const;
 
         Snapshot take_snapshot () const;
         void     restore       (const Snapshot & snapshot);

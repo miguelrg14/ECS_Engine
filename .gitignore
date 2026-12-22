@@ -434,3 +434,6 @@ build/
 
 # Results of ECS_Engine.exe --benchmark
 benchmark.csv
+
+# Traces of the profiler
+profile.json

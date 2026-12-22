@@ -3,10 +3,15 @@
 
 #include "editor/Editor.hpp"
 
+#include "Asset_Drag.hpp"
+
 #include "components.hpp"
 #include "core/Kernel.hpp"
 #include "core/Log.hpp"
 #include "core/Window.hpp"
+#include "editor/Asset_List.hpp"
+#include "editor/Tools_Panel.hpp"
+#include "editor/Ui_Archive.hpp"
 #include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
 #include "systems/Debug_UI_System.hpp"
@@ -17,10 +22,12 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <optional>
 #include <utility>
 
 namespace engine
@@ -74,6 +81,36 @@ namespace engine
 
             // Without the scale: a light with a scale of 0.01 has to be visible too.
             return { transform.get_world_position (), glm::mat3(1.f), shape.half_extents };
+        }
+
+        /// For a model that is put in the scene: the material with its name, or a new one with its textures.
+        std::shared_ptr< Material > material_for (Resource_Manager & resources, const Asset & asset)
+        {
+            std::string name = asset.get_name ();
+            for (char & c : name) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+
+            const auto names = resources.material_names ();
+
+            if (std::ranges::find (names, name) != names.end ()) return resources.material (name);
+
+            auto material    = std::make_shared< Material >();
+            material->shader = resources.shader ("lit");
+
+            if (asset.path.ends_with (".glb") || asset.path.ends_with (".gltf"))
+            {
+                const auto model = resources.model (asset.path);
+
+                if (model->texture     ) material->albedo       = resources.texture (asset.path, Texture_Use::color   );
+                if (model->normal_map  ) material->normal_map   = resources.texture (asset.path, Texture_Use::normal  );
+                if (model->surface_map ) material->surface_map  = resources.texture (asset.path, Texture_Use::surface );
+                if (model->emission_map) material->emission_map = resources.texture (asset.path, Texture_Use::emission);
+            }
+
+            resources.add_material (name, material);
+
+            log_info ("Editor: new material '%s'", name.c_str ());
+
+            return material;
         }
 
     }
@@ -147,7 +184,31 @@ namespace engine
             else                               restore (before_playing);
 
             current = take_snapshot ();
+
+            if (before_playing.scene.empty ()) saved = current;
         };
+    }
+
+    void Editor::open (const std::string & path)
+    {
+        next_frame = [this, path]
+        {
+            scene    .load           (path);
+            resources.load_materials ("materials.json");
+
+            undo_steps.clear ();
+            redo_steps.clear ();
+
+            before_playing = {};
+            current        = saved = mode == Mode::editing ? take_snapshot () : Snapshot{};
+        };
+    }
+
+    bool Editor::has_unsaved_changes () const
+    {
+        const Snapshot & edited = mode == Mode::editing ? current : before_playing;
+
+        return !edited.scene.empty () && !(edited == saved);
     }
 
     void Editor::take_game_camera ()
@@ -170,7 +231,7 @@ namespace engine
 
     void Editor::restore (const Snapshot & snapshot)
     {
-        resources.materials_from_text (snapshot.materials);
+        resources.materials_from_text (snapshot.materials, true);
         scene    .from_text           (snapshot.scene);
         debug_ui .set_selected        (scene.entity_at (snapshot.selected));
     }
@@ -220,6 +281,8 @@ namespace engine
             record_changes ();
             scene    .save           (scene.get_path ());
             resources.save_materials ("materials.json");
+
+            saved = current;
         }
         catch (const std::exception & exception)
         {
@@ -276,6 +339,8 @@ namespace engine
         }
 
         if (free && !over_gizmo && ImGui::IsMouseClicked (ImGuiMouseButton_Left)) pick ();
+
+        accept_drop ();
 
         // A change is recorded when it ends: dragging a slider is one step, not one per frame.
 
@@ -367,7 +432,7 @@ namespace engine
         render_system.set_free_view (glm::inverse (placement));
     }
 
-    void Editor::pick ()
+    std::pair< Entity, glm::vec3 > Editor::find_under_mouse () const
     {
         const ImGuiIO         & io    = ImGui::GetIO ();
         const Renderer::Frame & frame = renderer.get_frame ();
@@ -384,6 +449,131 @@ namespace engine
             // 0: the camera is inside, for example of the walls of a room.
             if (hit && hit->distance > 0.f && hit->distance < distance) { distance = hit->distance; found = entity; }
         });
+
+        if (registry.valid (found)) return { found, ray.at (distance) };
+
+        // The ground, if the mouse is not over the horizon or too far.
+        const float to_ground = ray.direction.y < 0.f ? -ray.origin.y / ray.direction.y : -1.f;
+
+        return { null_entity, ray.at (to_ground > 0.f && to_ground < 100.f ? to_ground : 10.f) };
+    }
+
+    void Editor::accept_drop ()
+    {
+        // Windows take what is dropped on them. This is for the rest of the screen, the scene.
+
+        if (!ImGui::IsMouseReleased (ImGuiMouseButton_Left)) return;
+        if (ImGui::IsWindowHovered (ImGuiHoveredFlags_AnyWindow | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)) return;
+
+        const std::optional< Asset > asset = get_dragged_asset ();
+
+        if (!asset) return;
+
+        const auto [entity, point] = find_under_mouse ();
+
+        if (asset->type == Asset_Type::material)
+        {
+            Mesh_Renderer * mesh_renderer = registry.try_get< Mesh_Renderer >(entity);
+
+            if (!mesh_renderer) return;
+
+            mesh_renderer->material = resources.material (asset->path);
+            debug_ui.set_selected (entity);
+        }
+        else if (const Entity placed = place (*asset, point); placed != null_entity)
+        {
+            debug_ui.set_selected (placed);
+        }
+    }
+
+    void Editor::place_and_select (const Asset & asset)
+    {
+        if (const Entity placed = place (asset); placed != null_entity) debug_ui.set_selected (placed);
+    }
+
+    void Editor::edit_material (Material & material)
+    {
+        Ui_Archive archive (registry, &resources);
+
+        archive.field ("albedo",       material.albedo,       Texture_Use::color   );
+        archive.field ("normal_map",   material.normal_map,   Texture_Use::normal  );
+        archive.field ("surface_map",  material.surface_map,  Texture_Use::surface );
+        archive.field ("emission_map", material.emission_map, Texture_Use::emission);
+
+        ImGui::ColorEdit3  ("Color",     glm::value_ptr (material.color), ImGuiColorEditFlags_NoInputs);
+        ImGui::DragFloat2  ("Tiling",    glm::value_ptr (material.uv_tiling), 0.05f);
+        ImGui::SliderFloat ("Relief",    &material.normal_strength, 0.f, 3.f);
+        ImGui::SliderFloat ("Metallic",  &material.metallic,  0.f, 1.f);
+        ImGui::SliderFloat ("Roughness", &material.roughness, 0.f, 1.f);
+        ImGui::SliderFloat ("Emission",  &material.emission,  0.f, 10.f);
+    }
+
+    Entity Editor::place (const Asset & asset)
+    {
+        const glm::mat4 placement = glm::inverse (renderer.get_frame ().view);
+
+        const Ray ray { glm::vec3(placement[3]), -glm::normalize (glm::vec3(placement[2])) };
+
+        const float to_ground = ray.direction.y < 0.f ? -ray.origin.y / ray.direction.y : -1.f;
+
+        return place (asset, ray.at (to_ground > 0.f && to_ground < 15.f ? to_ground : 8.f));
+    }
+
+    Entity Editor::place (const Asset & asset, const glm::vec3 & point)
+    {
+        try
+        {
+            if (asset.type == Asset_Type::prefab)
+            {
+                const Entity root = scene.instantiate (asset.path);
+
+                if (Transform * transform = registry.try_get< Transform >(root)) transform->position = point;
+                return root;
+            }
+
+            if (asset.type != Asset_Type::model)
+            {
+                log_warning ("Editor: %s cannot be placed in the scene", asset.path.c_str ());
+                return null_entity;
+            }
+
+            const auto mesh     = resources.mesh (asset.path);
+            const auto material = material_for (resources, asset);
+
+            const Entity entity = registry.create ();
+
+            // Many files are in centimetres or in units of their own: tens until it has a reasonable size.
+
+            const glm::vec3 size    = mesh->get_bounds ().get_size ();
+            const float     largest = std::max ({ size.x, size.y, size.z });
+
+            float scale = 1.f;
+            while (largest * scale > 10.f)                    scale *= 0.1f;
+            while (largest * scale < 0.05f && scale < 1e4f)   scale *= 10.f;
+
+            // Standing on the point. The box of a mesh with a skeleton has room for its movements.
+            const float bottom = mesh->is_skinned () ? 0.f : mesh->get_bounds ().min.y * scale;
+
+            Transform transform;
+            transform.position = point - glm::vec3(0.f, bottom, 0.f);
+            transform.scale    = glm::vec3(scale);
+
+            registry.add< Name          >(entity, asset.get_name ());
+            registry.add< Transform     >(entity, transform);
+            registry.add< Mesh_Renderer >(entity, mesh, material);
+
+            return entity;
+        }
+        catch (const std::exception & exception)
+        {
+            log_error ("Editor: %s", exception.what ());
+            return null_entity;
+        }
+    }
+
+    void Editor::pick ()
+    {
+        const Entity found = find_under_mouse ().first;
 
         // First click on a group selects its root; the next ones go down towards the part under the mouse.
 
@@ -471,8 +661,15 @@ namespace engine
         ImGui::EndDisabled ();
         ImGui::SameLine ();
         ImGui::BeginDisabled (!editing);
-        if (ImGui::Button ("Save")) save ();
+        if (ImGui::Button (has_unsaved_changes () ? "Save *###save" : "Save###save")) save ();
         ImGui::EndDisabled ();
+
+        if (panel)
+        {
+            ImGui::SameLine (0.f, 20.f);
+            if (ImGui::Button ("Panel")) panel->set_open (!panel->is_open ());
+            if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("Console, profiler and assets.\nAlso with the key to the left of the 1");
+        }
 
         ImGui::BeginDisabled (mode == Mode::playing);
 

@@ -6,6 +6,7 @@
 #include "components.hpp"
 #include "core/Input.hpp"
 #include "editor/Editor.hpp"
+#include "editor/Tools_Panel.hpp"
 #include "editor/Ui_Archive.hpp"
 #include "core/Kernel.hpp"
 #include "core/Window.hpp"
@@ -145,8 +146,23 @@ namespace engine
 
         // ImGui sees every event first; what it takes (typing in a field, clicking
         // a window) does not reach the game.
-        input_system.set_event_filter ([] (const SDL_Event & event)
+        input_system.set_event_filter ([this] (const SDL_Event & event)
         {
+            // The key to the left of the 1, whatever is written on it, opens the panel. The letter that
+            // it also sends would end in the console.
+
+            const bool is_panel_key = (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) && event.key.keysym.scancode == SDL_SCANCODE_GRAVE;
+
+            if (is_panel_key && panel)
+            {
+                if (event.type == SDL_KEYDOWN && event.key.repeat == 0) panel->set_open (!panel->is_open ());
+
+                skip_text = event.type == SDL_KEYDOWN;
+                return Input_System::Capture{ true, true };
+            }
+
+            if (event.type == SDL_TEXTINPUT && skip_text) return Input_System::Capture{ true, true };
+
             ImGui_ImplSDL2_ProcessEvent (&event);
 
             const ImGuiIO & state = ImGui::GetIO ();
@@ -182,6 +198,10 @@ namespace engine
 
     void Debug_UI_System::execute (float delta_time)
     {
+        if (panel) panel->run_commands ();
+
+        const Gpu_Scope scope (renderer.get_gpu_timer (), "Tools");
+
         frame_times[frame_index] = delta_time * 1000.f;
         frame_index = (frame_index + 1) % frame_times.size ();
 
@@ -201,6 +221,7 @@ namespace engine
             draw_render    ();
         }
 
+        if (panel)  panel ->draw   ();
         if (editor) editor->update (delta_time);
 
         ImGui::Render ();
@@ -530,15 +551,7 @@ namespace engine
             {
                 ImGui::TextDisabled ("Material shared by %ld renderers", long(mesh_renderer.material.use_count ()));
 
-                archive.field ("albedo",       material->albedo,       Texture_Use::color   );
-                archive.field ("normal_map",   material->normal_map,   Texture_Use::normal  );
-                archive.field ("surface_map",  material->surface_map,  Texture_Use::surface );
-
-                ImGui::ColorEdit3  ("Color",     glm::value_ptr (material->color));
-                ImGui::SliderFloat ("Relief",    &material->normal_strength, 0.f, 3.f);
-                ImGui::SliderFloat ("Metallic",  &material->metallic,  0.f, 1.f);
-                ImGui::SliderFloat ("Roughness", &material->roughness, 0.f, 1.f);
-                ImGui::SliderFloat ("Emission",  &material->emission,  0.f, 10.f);
+                if (editor) editor->edit_material (*material);
             }
         });
 

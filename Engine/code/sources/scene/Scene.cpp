@@ -7,6 +7,7 @@
 #include "components/Name.hpp"
 #include "components/Scene_Tags.hpp"
 #include "components/Transform.hpp"
+#include "core/Console.hpp"
 #include "core/Log.hpp"
 #include "resources/Resource_Manager.hpp"
 #include "scene/Type_Registry.hpp"
@@ -384,6 +385,124 @@ namespace engine
         {
             throw std::runtime_error ("Scene: prefab '" + prefab + "': " + exception.what ());
         }
+    }
+
+    namespace
+    {
+
+        /// Visits a component of the entity, or one of its scripts. False if it has none with that name.
+        bool visit_type (const Context & context, Entity entity, const std::string & name, Archive & archive)
+        {
+            const Type_Registry::Component_Type * component = context.types.find_component (name);
+
+            if (component && component->has (context.registry, entity))
+            {
+                component->visit (context.registry, entity, archive);
+                return true;
+            }
+
+            const Type_Registry::Script_Type * script  = context.types.find_script (name);
+            Script_Component                 * scripts = script ? context.registry.try_get< Script_Component >(entity) : nullptr;
+
+            if (!scripts) return false;
+
+            for (const auto & item : scripts->scripts)
+            {
+                if (item && context.types.find_script (*item) == script) { script->visit (*item, archive); return true; }
+            }
+
+            return false;
+        }
+
+        /// Its fields. The entities it refers to are written as their index.
+        Json fields_of (const Context & context, Entity entity, const std::string & type)
+        {
+            Json object = Json::object ();
+            Json_Writer writer (object, context.resources, [&context] (Entity other) { return context.registry.valid (other) ? int(entity::index_of (other)) : -1; });
+
+            if (!context.registry.valid (entity))           throw std::runtime_error ("the entity does not exist");
+            if (!visit_type (context, entity, type, writer)) throw std::runtime_error ("the entity has no " + type);
+
+            return object;
+        }
+
+        const Json & field_of (const Json & object, const std::string & name)
+        {
+            if (object.contains (name)) return object[name];
+
+            std::string names;
+            for (const auto & [key, value] : object.items ()) names += (names.empty () ? "" : ", ") + key;
+
+            throw std::runtime_error ("there is no field '" + name + "'. There are: " + names);
+        }
+
+        /// The text as a value of the same kind as the current one.
+        Json parse_like (const Json & current, const std::string & text)
+        {
+            if (current.is_string  ()) return text;
+            if (current.is_boolean ()) return Console::to_bool (text);
+
+            std::string spaced = text;
+            for (char & c : spaced) if (c == ',' || c == '[' || c == ']') c = ' ';
+
+            Json numbers = Json::array ();
+            for (const std::string & word : Console::split (spaced)) numbers.push_back (Console::to_float (word));
+
+            if (current.is_number () && numbers.size () == 1)
+            {
+                if (current.is_number_integer ()) return int(numbers[0].get< float >());
+                return numbers[0];
+            }
+
+            const bool of_numbers = current.is_array () && !current.empty () && current[0].is_number ();
+
+            if (of_numbers && numbers.size () == current.size ()) return numbers;
+
+            if (of_numbers && current.size () == 4 && numbers.size () == 3)
+            {
+                const glm::quat q (glm::radians (glm::vec3(numbers[0].get< float >(), numbers[1].get< float >(), numbers[2].get< float >())));
+                return Json::array ({ q.x, q.y, q.z, q.w });
+            }
+
+            throw std::runtime_error ("'" + text + "' does not fit in a value such as " + current.dump ());
+        }
+
+        std::pair< std::string, std::string > split_path (const std::string & path)
+        {
+            const std::size_t dot = path.find ('.');
+
+            return { path.substr (0, dot), dot == std::string::npos ? "" : path.substr (dot + 1) };
+        }
+
+    }
+
+    std::string Scene::get_property (Entity entity, const std::string & property) const
+    {
+        const auto [type, field] = split_path (property);
+
+        const Json object = fields_of ({ registry, types, resources, full_path ("") }, entity, type);
+
+        return field.empty () ? object.dump () : field_of (object, field).dump ();
+    }
+
+    void Scene::set_property (Entity entity, const std::string & property, const std::string & value)
+    {
+        const Context context { registry, types, resources, full_path ("") };
+
+        const auto [type, field] = split_path (property);
+
+        const Json object = fields_of (context, entity, type);
+        const Json change = { { field, parse_like (field_of (object, field), value) } };
+
+        // Only the field that changes is there: the rest keep their value.
+        Json_Reader reader (change, resources, [this] (int index)
+        {
+            Entity found = null_entity;
+            registry.each ([&] (Entity other) { if (int(entity::index_of (other)) == index) found = other; });
+            return found;
+        });
+
+        visit_type (context, entity, type, reader);
     }
 
     Entity Scene::find (const std::string & name) const

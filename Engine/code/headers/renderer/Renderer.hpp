@@ -6,6 +6,7 @@
 #include "Ambient_Occlusion.hpp"
 #include "Bloom.hpp"
 #include "Frustum.hpp"
+#include "Gpu_Timer.hpp"
 #include "Lighting.hpp"
 #include "Material.hpp"
 #include "Mesh.hpp"
@@ -94,6 +95,7 @@ namespace engine
         Sky               sky;
         Ambient_Occlusion ambient_occlusion;
         Bloom             bloom;
+        Gpu_Timer         gpu_timer;
         Shader            depth_shader;                         // shadow maps and ambient occlusion
         Shader            tone_shader;
 
@@ -141,6 +143,9 @@ namespace engine
         void end_frame   ();
 
     public:
+
+        /// To measure other things that are drawn in the same frame.
+        Gpu_Timer   & get_gpu_timer  ()       { return gpu_timer;  }
 
         const Frame & get_frame      () const { return frame;      }
         unsigned      get_draw_calls () const { return draw_calls; }        // shadows and ambient occlusion included

@@ -75,6 +75,9 @@ namespace engine
         /// "textures/wood.png", or "models/Fox.glb" for the texture of that use inside a glTF file.
         std::shared_ptr< Texture > texture (const std::string & path, Texture_Use use = Texture_Use::color);
 
+        /// The one that is loaded, whatever its use is; as a colour if none is. To look at it.
+        std::shared_ptr< Texture > any_texture (const std::string & path);
+
         /// "models/Umbrella.obj", "models/Fox.glb", or the built-in "cube" and "plane", one unit in size.
         std::shared_ptr< Mesh    > mesh    (const std::string & path);
 
@@ -97,7 +100,9 @@ namespace engine
         void save_materials (const std::string & path) const;
 
         std::string materials_to_text   () const;
-        void        materials_from_text (const std::string & text);
+
+        /// Fills the materials that are in the text. With `only_these`, forgets the rest.
+        void        materials_from_text (const std::string & text, bool only_these = false);
 
         /// Loads again the shaders and textures whose file changed since the last call. If a
         /// file is not valid (a shader that does not compile) the error is logged and the old one stays.

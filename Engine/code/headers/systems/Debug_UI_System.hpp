@@ -26,6 +26,7 @@ namespace engine
     class Renderer;
     class Render_System;
     class Resource_Manager;
+    class Tools_Panel;
     class Type_Registry;
     class Window;
 
@@ -67,10 +68,12 @@ namespace engine
         const Type_Registry * types     = nullptr;          // null: only the engine's inspectors
         Resource_Manager    * resources = nullptr;
         Editor              * editor    = nullptr;
+        Tools_Panel         * panel     = nullptr;
 
         bool        initialized    = false;
         bool        visible        = true;
         bool        show_colliders = false;
+        bool        skip_text      = false;             // while the key of the panel is down
         Entity      selected       = null_entity;
         std::string filter;
         std::pair< Entity, Entity > dropped { null_entity, null_entity };       // child and its new parent
@@ -125,6 +128,9 @@ namespace engine
             resources = &given_resources;
             editor    = &given_editor;
         }
+
+        /// Console, profiler and assets. It is drawn also when the rest is hidden.
+        void set_panel (Tools_Panel & given_panel) { panel = &given_panel; }
 
         bool   is_visible   () const { return visible; }
         void   set_visible  (bool value) { visible = value; }

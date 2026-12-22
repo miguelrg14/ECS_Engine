@@ -1,0 +1,24 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#pragma once
+
+#include "editor/Asset_List.hpp"
+
+#include <optional>
+
+namespace engine
+{
+
+    // An asset that is carried with the mouse from the browser to a field or to the scene.
+
+    /// Call it after the widget it is taken from.
+    void                   offer_asset       (const Asset & asset);
+
+    /// The asset dropped on the last widget, if it is of that type.
+    std::optional< Asset > accept_asset      (Asset_Type type);
+
+    /// The one being carried now, or dropped in this frame.
+    std::optional< Asset > get_dragged_asset ();
+
+}

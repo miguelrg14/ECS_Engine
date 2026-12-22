@@ -431,6 +431,33 @@ Time per frame of `--benchmark`, without vsync, median of three alternating runs
 
 Limits: no transparency, no reflections of the scene itself (only of the sky), and no light from the moon.
 
+## Tools (phase 17)
+
+The key to the left of the `1` opens `Tools_Panel`, a window with three tabs. It works by position, not by letter, so it is the same key on every keyboard layout.
+
+**Profiler.** A `Profile_Scope` measures a block. Each thread writes its spans in a list of its own, and the `Kernel` collects them at the start of the next frame, so threads do not wait for each other. The kernel already measures every task, and a worker that helps with a loop uses the name of whoever asked for it. The last 300 frames are kept.
+
+While stopped, a scope costs about 7 ns. While recording, about 170 ns, with some 30 scopes per frame in the demo.
+
+`Gpu_Timer` does the same for the graphics card, with timestamp queries that are read when they are ready, some frames later. Its lane shares the time axis with the threads. The clocks are matched once, when recording starts, because asking the card for its time makes the program wait. After that, one rule corrects them: nothing starts in the card before the program asks for it.
+
+*Pause at frames over* stops at the first frame that takes longer than a limit, to look at it calmly. *Save trace* writes `profile.json` for [Perfetto](https://ui.perfetto.dev).
+
+**Console.** `Log_History` keeps the last thousand messages of `log_info` and the rest. `Console` runs commands:
+
+```cpp
+application.get_console ().add ({ "gravity", "<value>", "Changes the gravity", [&] (const Console::Arguments & arguments)
+{
+    world.set_gravity (Console::to_float (arguments.at (0)));
+}, {} });
+```
+
+A command that throws only leaves an error in the log. Commands wait until no system is running over the entities, because one of them can load another scene. `get` and `set` reach any field of any component or script through the same `reflect` functions as the scene files.
+
+**Asset browser.** It lists the folder once per second. Models and materials are drawn to small textures with a simple light of their own, one new file per frame. Dropping a model in the scene creates an entity with the material of the same name, or a new one with the textures of the file, and scales it by tens if it is larger than 10 units. The browser asks before opening a scene over unsaved changes.
+
+Limits: assets are not renamed or deleted from here, and the thread that mixes the sound is not measured.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
@@ -474,6 +501,9 @@ Limits: no transparency, no reflections of the scene itself (only of the sky), a
 | `systems/Loading_System` | `Loading_System.hpp` | Gives the GPU the textures that are ready. |
 | `scene/*` | `Archive`, `Type_Registry`, `Scene`, `Json_Archive` | Description of the types, and scenes and prefabs in JSON. |
 | `editor/*` | `Editor`, `Gizmo`, `Ui_Archive` | Level editor. |
+| `editor/Tools_Panel` | `Console_View`, `Profiler_View`, `Asset_Browser`, `Thumbnails`, `Asset_List`, `Asset_Drag` | Console, profiler and assets. |
+| `core/Profiler`, `renderer/Gpu_Timer` | | Time of each thread and of the graphics card. |
+| `core/Console`, `Log_History`, `Engine_Commands` | | Commands and the last messages of the log. |
 | `systems/Raycast` | `Raycast.hpp/.cpp` | Rays against the box colliders. |
 | `animation/*` | `Skeleton`, `Model`, `Gltf_Loader` | Skeletons, clips and glTF files. |
 | `systems/Animation_System` | `Animation_System.hpp/.cpp` | Poses of every `Animator`. |

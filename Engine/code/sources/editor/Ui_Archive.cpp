@@ -3,7 +3,9 @@
 
 #include "editor/Ui_Archive.hpp"
 
+#include "Asset_Drag.hpp"
 #include "components/Name.hpp"
+#include "core/Log.hpp"
 #include "resources/Resource_Manager.hpp"
 
 #include <imgui.h>
@@ -12,6 +14,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <exception>
+#include <optional>
 
 namespace engine
 {
@@ -47,6 +51,24 @@ namespace engine
             }
 
             return changed;
+        }
+
+        /// True when an asset of that type is dropped on the last widget.
+        bool drop (Asset_Type type, std::string & current)
+        {
+            const std::optional< Asset > asset = accept_asset (type);
+
+            if (asset) current = asset->path;
+
+            return asset.has_value ();
+        }
+
+        /// The file may not be valid: then the old one stays.
+        template< typename T, typename Function >
+        void assign (std::shared_ptr< T > & value, const Function & load)
+        {
+            try                                      { value = load (); }
+            catch (const std::exception & exception) { log_error ("%s", exception.what ()); }
         }
 
     }
@@ -97,28 +119,28 @@ namespace engine
     {
         if (!resources) return;
         std::string current = value ? resources->name_of (*value) : "";
-        if (choose (pretty (name), current, resources->mesh_names ())) value = resources->mesh (current);
+        if (choose (pretty (name), current, resources->mesh_names ()) || drop (Asset_Type::model, current)) assign (value, [&] { return resources->mesh (current); });
     }
 
     void Ui_Archive::field (const char * name, std::shared_ptr< Material > & value)
     {
         if (!resources) return;
         std::string current = value ? resources->name_of (*value) : "";
-        if (choose (pretty (name), current, resources->material_names ())) value = resources->material (current);
+        if (choose (pretty (name), current, resources->material_names ()) || drop (Asset_Type::material, current)) assign (value, [&] { return resources->material (current); });
     }
 
     void Ui_Archive::field (const char * name, std::shared_ptr< Model > & value)
     {
         if (!resources) return;
         std::string current = value ? resources->name_of (*value) : "";
-        if (choose (pretty (name), current, resources->model_names ())) value = resources->model (current);
+        if (choose (pretty (name), current, resources->model_names ()) || drop (Asset_Type::model, current)) assign (value, [&] { return resources->model (current); });
     }
 
     void Ui_Archive::field (const char * name, std::shared_ptr< Sound > & value)
     {
         if (!resources) return;
         std::string current = value ? resources->name_of (*value) : "";
-        if (choose (pretty (name), current, resources->sound_names ())) value = resources->sound (current);
+        if (choose (pretty (name), current, resources->sound_names ()) || drop (Asset_Type::sound, current)) assign (value, [&] { return resources->sound (current); });
     }
 
     void Ui_Archive::field (const char * , std::shared_ptr< Shader > & ) {}          // chosen in the material library
@@ -127,7 +149,7 @@ namespace engine
     {
         if (!resources) return;
         std::string current = value ? resources->name_of (*value) : "";
-        if (choose (pretty (name), current, resources->texture_names (use))) value = resources->texture (current, use);
+        if (choose (pretty (name), current, resources->texture_names (use)) || drop (Asset_Type::texture, current)) assign (value, [&] { return resources->texture (current, use); });
     }
 
     void Ui_Archive::entity (const char * name, Entity & value)
