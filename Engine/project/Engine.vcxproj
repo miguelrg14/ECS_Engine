@@ -87,6 +87,7 @@
     <ClInclude Include="..\code\headers\renderer\Renderer.hpp" />
     <ClInclude Include="..\code\headers\renderer\Shader.hpp" />
     <ClInclude Include="..\code\headers\renderer\Texture.hpp" />
+    <ClInclude Include="..\code\headers\renderer\Frustum.hpp" />
     <ClInclude Include="..\code\headers\resources\Resource_Manager.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script_Component.hpp" />

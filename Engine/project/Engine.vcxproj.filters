@@ -159,6 +159,9 @@
     <ClInclude Include="..\code\headers\renderer\Texture.hpp">
       <Filter>code\headers\renderer</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\renderer\Frustum.hpp">
+      <Filter>code\headers\renderer</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\resources\Resource_Manager.hpp">
       <Filter>code\headers\resources</Filter>
     </ClInclude>

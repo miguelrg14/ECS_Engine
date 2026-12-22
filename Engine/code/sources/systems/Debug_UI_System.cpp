@@ -48,9 +48,10 @@ namespace engine
         const char * const debug_vertex_shader = R"(
             #version 330 core
             layout(location = 0) in vec3 vertex_position;
-            uniform mat4 model_view_matrix;
+            layout(location = 3) in mat4 model_matrix;
+            uniform mat4 view_matrix;
             uniform mat4 projection_matrix;
-            void main () { gl_Position = projection_matrix * model_view_matrix * vec4(vertex_position, 1.0); }
+            void main () { gl_Position = projection_matrix * view_matrix * model_matrix * vec4(vertex_position, 1.0); }
         )";
 
         const char * const debug_fragment_shader = R"(
@@ -220,6 +221,7 @@ namespace engine
 
         ImGui::Text ("Entities     %zu", registry.alive_count ());
         ImGui::Text ("Draw calls   %u  (%u triangles)", renderer.get_draw_calls (), renderer.get_triangles ());
+        ImGui::Text ("Objects      %u  (%u culled)", renderer.get_submitted (), renderer.get_culled ());
         ImGui::Text ("Rigid bodies %zu  (%zu awake)", physics_system.get_body_count (), physics_system.get_awake_count ());
         ImGui::Text ("Colliders    %zu", colliders);
         ImGui::Text ("Box tests    %zu of %zu pairs", collision_system.get_pair_tests (), colliders * (colliders > 0 ? colliders - 1 : 0) / 2);
@@ -561,6 +563,8 @@ namespace engine
 
             renderer.submit (*box_mesh, material, model);
         });
+
+        renderer.flush ();
 
         Render_Command::set_wireframe (false);
     }

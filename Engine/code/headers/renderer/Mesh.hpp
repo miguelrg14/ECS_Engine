@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -50,6 +51,10 @@ namespace engine
     public:
 
         void draw () const;
+
+        /// Draws `count` copies. `buffer` holds one model matrix per copy from byte `offset`
+        /// on, read by the vertex shader at locations 3 to 6.
+        void draw_instanced (std::uint32_t buffer, std::size_t offset, std::int32_t count) const;
 
         const Bounds & get_bounds         () const { return bounds;      }
         std::int32_t   get_index_count    () const { return index_count; }

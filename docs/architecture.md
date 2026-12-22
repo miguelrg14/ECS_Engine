@@ -291,6 +291,25 @@ That last step cannot use the axis-aligned boxes of phase 7: a crate turned 45 d
 
 Limitations: boxes only, no joints, no continuous detection, and the player pushes with unlimited strength whatever the mass.
 
+## Scalable renderer (phase 10)
+
+Measured first: with 10,000 cubes, `Render_System` took 93 % of the frame, one draw call and nine uniforms per object, visible or not.
+
+`Renderer::submit` now only records the object; `flush` does the work:
+
+1. **Frustum culling**: `Frustum` takes the six planes from `projection * view` and rejects the objects whose box is entirely outside one of them.
+2. **Batching**: what is left is grouped by material and mesh, and the groups are sorted by shader and material, so state changes once per group.
+3. **Instancing**: the model matrices of every group go to one buffer, read as a per-instance attribute (locations 3 to 6). Each group is one `glDrawElementsInstanced`.
+
+The normal matrix is computed in the vertex shader from the cofactors of the model-view matrix, so an instance only carries its model matrix.
+
+`ECS_Engine.exe --benchmark` fills the view with spinning cubes and writes the time of every system to `benchmark.csv`. Release, vsync off, GTX 1660 Ti, 1280 x 720:
+
+| Cubes | Before | After | Draw calls after |
+|---|---|---|---|
+| 10,000 | 41.17 ms | 3.26 ms | 20 |
+| 50,000 | not measured | 8.42 ms | 22 |
+
 ## Modules so far
 
 | Module | Files | Responsibility |

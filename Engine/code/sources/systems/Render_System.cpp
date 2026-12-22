@@ -54,6 +54,8 @@ namespace engine
             }
         });
 
+        renderer.flush ();
+
         Render_Command::set_wireframe (false);
     }
 

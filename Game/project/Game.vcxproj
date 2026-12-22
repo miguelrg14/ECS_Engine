@@ -98,6 +98,7 @@ exit 0</Command>
     <ClInclude Include="..\code\scripts\Patrol.hpp" />
     <ClInclude Include="..\code\scripts\Player_Controller.hpp" />
     <ClInclude Include="..\code\scripts\Squash_And_Stretch.hpp" />
+    <ClInclude Include="..\code\Benchmark.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\Demo_Scene.cpp" />
@@ -106,6 +107,7 @@ exit 0</Command>
     <ClCompile Include="..\code\scripts\Follow_Camera.cpp" />
     <ClCompile Include="..\code\scripts\Game_Rules.cpp" />
     <ClCompile Include="..\code\scripts\Player_Controller.cpp" />
+    <ClCompile Include="..\code\Benchmark.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\assets\shaders\lit.frag" />

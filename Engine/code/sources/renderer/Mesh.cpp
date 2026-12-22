@@ -5,6 +5,7 @@
 
 #include <glad/glad.h>
 #include <glm/common.hpp>
+#include <glm/mat4x4.hpp>
 #include <cstddef>
 
 namespace engine
@@ -63,6 +64,24 @@ namespace engine
     {
         glBindVertexArray (vao_id);
         glDrawElements    (GL_TRIANGLES, index_count, GL_UNSIGNED_INT, nullptr);
+    }
+
+    void Mesh::draw_instanced (std::uint32_t buffer, std::size_t offset, std::int32_t count) const
+    {
+        glBindVertexArray (vao_id);
+        glBindBuffer      (GL_ARRAY_BUFFER, buffer);
+
+        // A mat4 attribute is four vec4 in a row; the divisor advances it once per copy.
+        for (GLuint column = 0; column < 4; ++column)
+        {
+            const GLuint location = 3 + column;
+
+            glEnableVertexAttribArray (location);
+            glVertexAttribPointer     (location, 4, GL_FLOAT, GL_FALSE, sizeof(glm::mat4), reinterpret_cast< const void * >(offset + column * sizeof(glm::vec4)));
+            glVertexAttribDivisor     (location, 1);
+        }
+
+        glDrawElementsInstanced (GL_TRIANGLES, index_count, GL_UNSIGNED_INT, nullptr, count);
     }
 
     std::shared_ptr< Mesh > Mesh::create_cube ()

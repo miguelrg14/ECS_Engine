@@ -83,6 +83,7 @@
     <ClCompile Include="..\code\Test_Registry.cpp" />
     <ClCompile Include="..\code\Test_Systems.cpp" />
     <ClCompile Include="..\code\main.cpp" />
+    <ClCompile Include="..\code\Test_Renderer.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Engine\project\Engine.vcxproj">
