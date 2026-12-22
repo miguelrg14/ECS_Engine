@@ -15,10 +15,10 @@
 namespace engine
 {
 
-    std::shared_ptr< Texture > Texture::from_file (const std::string & path)
+    std::shared_ptr< Texture > Texture::from_file (const std::string & path, bool first_row_at_the_bottom)
     {
         // Image files store the top row first; OpenGL expects the bottom row first.
-        stbi_set_flip_vertically_on_load (1);
+        stbi_set_flip_vertically_on_load (first_row_at_the_bottom ? 1 : 0);
 
         int image_width = 0, image_height = 0, channels = 0;
 
@@ -29,6 +29,23 @@ namespace engine
         {
             throw std::runtime_error ("Texture: cannot load '" + path + "': " + stbi_failure_reason ());
         }
+
+        auto texture = std::make_shared< Texture >(image_width, image_height, pixels);
+
+        stbi_image_free (pixels);
+
+        return texture;
+    }
+
+    std::shared_ptr< Texture > Texture::from_memory (const std::uint8_t * bytes, std::size_t size, const std::string & name)
+    {
+        stbi_set_flip_vertically_on_load (0);
+
+        int image_width = 0, image_height = 0, channels = 0;
+
+        stbi_uc * pixels = stbi_load_from_memory (bytes, int(size), &image_width, &image_height, &channels, 4);
+
+        if (!pixels) throw std::runtime_error ("Texture: cannot read the image of '" + name + "': " + stbi_failure_reason ());
 
         auto texture = std::make_shared< Texture >(image_width, image_height, pixels);
 

@@ -5,6 +5,7 @@
 
 #include "Game_Components.hpp"
 #include "scripts/Bob.hpp"
+#include "scripts/Companion.hpp"
 #include "scripts/Crate_Tower.hpp"
 #include "scripts/Fly_Camera.hpp"
 #include "scripts/Follow_Camera.hpp"
@@ -25,6 +26,7 @@ void register_game_types (engine::Type_Registry & types)
     types.tag      < Drone      >("Drone");
 
     types.script< Bob                >("Bob");
+    types.script< Companion          >("Companion");
     types.script< Crate_Tower        >("Crate_Tower");
     types.script< Fly_Camera         >("Fly_Camera");
     types.script< Follow_Camera      >("Follow_Camera");

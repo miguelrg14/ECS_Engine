@@ -76,6 +76,12 @@
     "albedo": "textures/uv-checker.png",
     "color": [1.0,1.0,1.0]
   },
+  "fox": {
+    "shader": "lit",
+    "albedo": "models/Fox.glb",
+    "color": [1.0,1.0,1.0],
+    "roughness": 0.85
+  },
   "player eye": {
     "shader": "lit",
     "color": [0.1,0.1,0.12],

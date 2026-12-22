@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "animation/Model.hpp"
 #include "renderer/Material.hpp"
 #include "renderer/Mesh.hpp"
 #include "renderer/Shader.hpp"
@@ -30,6 +31,7 @@ namespace engine
         std::unordered_map< std::string, std::shared_ptr< Texture > > textures;
         std::unordered_map< std::string, std::shared_ptr< Mesh    > > meshes;
         std::unordered_map< std::string, std::shared_ptr< Material > > materials;
+        std::unordered_map< std::string, std::shared_ptr< Model    > > models;
 
         std::unordered_map< std::string, std::filesystem::file_time_type > file_times;       // of what reload_changed watches
 
@@ -40,14 +42,17 @@ namespace engine
         /// "lit" loads shaders/lit.vert and shaders/lit.frag.
         std::shared_ptr< Shader  > shader  (const std::string & name);
 
-        /// "textures/wood.png"
+        /// "textures/wood.png", or "models/Fox.glb" for the texture inside a glTF file.
         std::shared_ptr< Texture > texture (const std::string & path);
 
-        /// "models/Umbrella.obj", or the built-in "cube" and "plane", one unit in size.
+        /// "models/Umbrella.obj", "models/Fox.glb", or the built-in "cube" and "plane", one unit in size.
         std::shared_ptr< Mesh    > mesh    (const std::string & path);
 
         /// Keeps a mesh built in code (a cube, a plane) under a name of its own.
         std::shared_ptr< Mesh    > add_mesh (const std::string & name, std::shared_ptr< Mesh > mesh);
+
+        /// A glTF file with its skeleton and animations: "models/Fox.glb".
+        std::shared_ptr< Model   > model   (const std::string & path);
 
         /// A material of the library, or added with add_material. Throws if there is none.
         std::shared_ptr< Material > material (const std::string & name);
@@ -70,9 +75,11 @@ namespace engine
         std::string name_of (const Texture  & texture ) const;
         std::string name_of (const Mesh     & mesh    ) const;
         std::string name_of (const Material & material) const;
+        std::string name_of (const Model    & model   ) const;
 
         std::vector< std::string > material_names () const;       // sorted
         std::vector< std::string > mesh_names     () const;
+        std::vector< std::string > model_names    () const;
         std::vector< std::string > texture_names  () const;
 
         /// Releases every cached asset. Objects still held elsewhere stay alive.

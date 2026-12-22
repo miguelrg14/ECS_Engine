@@ -21,6 +21,13 @@ namespace engine
         glm::vec2 uv;
     };
 
+    /// Which bones move a vertex, and how much each one.
+    struct Skin_Vertex
+    {
+        std::uint8_t joints [4] {};
+        float        weights[4] {};
+    };
+
     struct Bounds
     {
         glm::vec3 min { 0.f };
@@ -31,18 +38,21 @@ namespace engine
     };
 
     /// Indexed triangle mesh on the GPU: one VAO with an interleaved vertex buffer
-    /// (position, normal, uv at attribute locations 0, 1, 2) and an index buffer.
+    /// (position, normal, uv at attribute locations 0, 1, 2) and an index buffer. A mesh
+    /// moved by a skeleton has a second one (joints and weights at locations 7 and 8).
     class Mesh
     {
         std::uint32_t vao_id      = 0;
         std::uint32_t vbo_id      = 0;
         std::uint32_t ebo_id      = 0;
+        std::uint32_t skin_vbo_id = 0;          // 0: does not deform
         std::int32_t  index_count = 0;
         Bounds        bounds;
 
     public:
 
-        Mesh (const std::vector< Vertex > & vertices, const std::vector< std::uint32_t > & indices);
+        Mesh (const std::vector< Vertex > & vertices, const std::vector< std::uint32_t > & indices,
+              const std::vector< Skin_Vertex > & skin = {});
        ~Mesh ();
 
         Mesh (const Mesh & ) = delete;
@@ -56,6 +66,7 @@ namespace engine
         /// on, read by the vertex shader at locations 3 to 6.
         void draw_instanced (std::uint32_t buffer, std::size_t offset, std::int32_t count) const;
 
+        bool           is_skinned         () const { return skin_vbo_id != 0; }
         const Bounds & get_bounds         () const { return bounds;      }
         std::int32_t   get_index_count    () const { return index_count; }
 

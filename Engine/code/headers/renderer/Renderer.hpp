@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -78,6 +79,11 @@ namespace engine
         Shader     shadow_shader;
         Shader     tone_shader;
 
+        std::uint32_t bone_buffer   = 0;                        // bones of the frame, one object after another
+        std::uint32_t bone_texture  = 0;                        // the shaders read them as a texture
+        std::size_t   bones_on_gpu  = 0;
+
+        std::vector< glm::mat4 >      bones;
         std::vector< Object >         objects;
         std::vector< Batch >          batches;                  // reused between frames to keep their memory
         std::vector< const Shader * > prepared_shaders;         // shaders that got this frame's uniforms
@@ -98,8 +104,9 @@ namespace engine
 
         void begin_frame (const Frame & frame);
 
-        /// Mesh and material must stay alive until flush.
-        void submit      (const Mesh & mesh, const Material & material, const glm::mat4 & model_matrix);
+        /// Mesh and material must stay alive until flush. `bones` moves the vertices of a skinned
+        /// mesh; they are copied. Objects with different bones still share a draw call.
+        void submit      (const Mesh & mesh, const Material & material, const glm::mat4 & model_matrix, std::span< const glm::mat4 > bones = {});
 
         /// Draws everything submitted since the last flush. The first one of the frame also
         /// draws the shadow map, so later ones (debug boxes) do not cast shadows.
@@ -119,6 +126,7 @@ namespace engine
 
         void        draw_shadows     ();
         std::size_t gather_batches   (const Frustum & visible, unsigned & rejected);
+        void        upload_bones     ();
         void        upload_batches   (std::size_t count);
         void        draw_batch       (const Batch & batch, std::size_t & offset);
         void        prepare_shader   (const Shader & shader);

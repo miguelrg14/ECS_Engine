@@ -76,6 +76,12 @@
     <Filter Include="code\sources\editor">
       <UniqueIdentifier>{430FC798-042D-5C8B-A3CC-1C622FD391C1}</UniqueIdentifier>
     </Filter>
+    <Filter Include="code\headers\animation">
+      <UniqueIdentifier>{25E4E235-B59E-55DD-AAB9-3A9FD32B80FD}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="code\sources\animation">
+      <UniqueIdentifier>{F53C934C-7FF6-55E8-A288-26A1B9AA02FA}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\code\headers\Engine.hpp">
@@ -109,6 +115,9 @@
       <Filter>code\headers\components</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\components\Scene_Tags.hpp">
+      <Filter>code\headers\components</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\components\Animator.hpp">
       <Filter>code\headers\components</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\core\Application.hpp">
@@ -228,6 +237,9 @@
     <ClInclude Include="..\code\headers\systems\Raycast.hpp">
       <Filter>code\headers\systems</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\systems\Animation_System.hpp">
+      <Filter>code\headers\systems</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\scene\Archive.hpp">
       <Filter>code\headers\scene</Filter>
     </ClInclude>
@@ -248,6 +260,12 @@
     </ClInclude>
     <ClInclude Include="..\code\headers\editor\Ui_Archive.hpp">
       <Filter>code\headers\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\animation\Model.hpp">
+      <Filter>code\headers\animation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\animation\Skeleton.hpp">
+      <Filter>code\headers\animation</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -323,6 +341,9 @@
     <ClCompile Include="..\code\sources\systems\Raycast.cpp">
       <Filter>code\sources\systems</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\sources\systems\Animation_System.cpp">
+      <Filter>code\sources\systems</Filter>
+    </ClCompile>
     <ClCompile Include="..\code\sources\third_party\third_party.cpp">
       <Filter>code\sources\third_party</Filter>
     </ClCompile>
@@ -343,6 +364,12 @@
     </ClCompile>
     <ClCompile Include="..\code\sources\editor\Ui_Archive.cpp">
       <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp">
+      <Filter>code\sources\animation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\animation\Skeleton.cpp">
+      <Filter>code\sources\animation</Filter>
     </ClCompile>
     <ClCompile Include="..\..\libraries\imgui\source\imgui.cpp">
       <Filter>libraries\imgui</Filter>

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -23,7 +24,11 @@ namespace engine
     public:
 
         /// Loads PNG, JPG, TGA or BMP. Throws std::runtime_error if the file cannot be read.
-        static std::shared_ptr< Texture > from_file (const std::string & path);
+        static std::shared_ptr< Texture > from_file (const std::string & path, bool first_row_at_the_bottom = true);
+
+        /// The same from a file already in memory; `name` is only for the errors. Rows are not
+        /// turned over: it is what glTF expects.
+        static std::shared_ptr< Texture > from_memory (const std::uint8_t * bytes, std::size_t size, const std::string & name);
 
         /// 1x1 texture of a single colour (components 0..1).
         static std::shared_ptr< Texture > from_color (const glm::vec4 & color);

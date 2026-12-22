@@ -29,6 +29,7 @@ namespace engine
         input_system    (input, window, kernel),
         script_system   (registry, events, input, &window, &resources),
         movement_system (registry),
+        animation_system(registry),
         transform_system(registry),
         physics_system  (registry, events, transform_system),
         collision_system(registry, events, transform_system),
@@ -45,6 +46,7 @@ namespace engine
         kernel.add (input_system    );
         kernel.add (script_system   );
         kernel.add (movement_system );
+        kernel.add (animation_system);
         kernel.add (transform_system);
         kernel.add (physics_system  );
         kernel.add (collision_system);

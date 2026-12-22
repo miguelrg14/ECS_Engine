@@ -204,6 +204,7 @@ ECS_Engine/
 
 ## Credits
 
+- **Fox** (`Game/assets/models/Fox.glb`), from the [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox): model by PixelMannen (CC0 1.0), rigging and animation by tomkranis (CC BY 4.0), conversion to glTF by @AsoboStudio and @scurest (CC BY 4.0).
 - Umbrella and plant models, their textures, and the wood and UV-checker textures: from my [VS_3D-Renderer](https://github.com/miguelrg14/VS_3D-Renderer) assignment, as is the Blinn-Phong and fog shader this engine's lit shader is ported from.
 - Third-party libraries listed above, each under its own license in `libraries/`.
 

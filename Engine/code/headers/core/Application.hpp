@@ -13,6 +13,7 @@
 #include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
 #include "scene/Type_Registry.hpp"
+#include "systems/Animation_System.hpp"
 #include "systems/Collision_System.hpp"
 #include "systems/Debug_UI_System.hpp"
 #include "systems/Event_System.hpp"
@@ -54,6 +55,7 @@ namespace engine
         Input_System     input_system;
         Script_System    script_system;
         Movement_System  movement_system;
+        Animation_System animation_system;
         Transform_System transform_system;
         Physics_System   physics_system;
         Collision_System collision_system;

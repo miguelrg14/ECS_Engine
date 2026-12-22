@@ -76,6 +76,14 @@ namespace engine
         archive.field ("is_kinematic", body.is_kinematic);
     }
 
+    static void reflect (Archive & archive, Animator & animator)
+    {
+        archive.field ("model",        animator.model       );
+        archive.field ("clip",         animator.clip        );
+        archive.field ("speed",        animator.speed       );
+        archive.field ("fade_seconds", animator.fade_seconds);
+    }
+
     void reflect (Archive & archive, Material & material)
     {
         archive.field ("shader",    material.shader   );
@@ -93,6 +101,7 @@ namespace engine
         types.component< Transform        >("Transform");
         types.component< Velocity         >("Velocity");
         types.component< Mesh_Renderer    >("Mesh_Renderer");
+        types.component< Animator         >("Animator");
         types.component< Camera_Component >("Camera");
         types.component< Light_Component  >("Light");
         types.component< Directional_Light >("Directional_Light");

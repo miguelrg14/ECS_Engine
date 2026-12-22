@@ -11,7 +11,8 @@
 namespace engine
 {
 
-    Mesh::Mesh (const std::vector< Vertex > & vertices, const std::vector< std::uint32_t > & indices)
+    Mesh::Mesh (const std::vector< Vertex > & vertices, const std::vector< std::uint32_t > & indices,
+                const std::vector< Skin_Vertex > & skin)
     :
         index_count(std::int32_t(indices.size ()))
     {
@@ -50,6 +51,24 @@ namespace engine
         glEnableVertexAttribArray (2);
         glVertexAttribPointer     (2, 2, GL_FLOAT, GL_FALSE, stride, reinterpret_cast< const void * >(offsetof(Vertex, uv      )));
 
+        if (!skin.empty ())
+        {
+            glGenBuffers (1, &skin_vbo_id);
+            glBindBuffer (GL_ARRAY_BUFFER, skin_vbo_id);
+            glBufferData (GL_ARRAY_BUFFER, GLsizeiptr(skin.size () * sizeof(Skin_Vertex)), skin.data (), GL_STATIC_DRAW);
+
+            glEnableVertexAttribArray (7);
+            glVertexAttribIPointer    (7, 4, GL_UNSIGNED_BYTE, sizeof(Skin_Vertex), reinterpret_cast< const void * >(offsetof(Skin_Vertex, joints)));
+
+            glEnableVertexAttribArray (8);
+            glVertexAttribPointer     (8, 4, GL_FLOAT, GL_FALSE, sizeof(Skin_Vertex), reinterpret_cast< const void * >(offsetof(Skin_Vertex, weights)));
+
+            // An arm that stretches leaves the box of the pose it was modelled in.
+            const glm::vec3 margin = bounds.get_size () * 0.25f;
+            bounds.min -= margin;
+            bounds.max += margin;
+        }
+
         glBindVertexArray (0);
     }
 
@@ -58,6 +77,7 @@ namespace engine
         glDeleteVertexArrays (1, &vao_id);
         glDeleteBuffers      (1, &vbo_id);
         glDeleteBuffers      (1, &ebo_id);
+        glDeleteBuffers      (1, &skin_vbo_id);
     }
 
     void Mesh::draw () const

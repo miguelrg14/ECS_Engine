@@ -685,6 +685,60 @@
       "id": 29,
       "components": {
         "Name": {
+          "value": "Fox"
+        },
+        "Transform": {
+          "position": [1.6,0.0,8.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0]
+        },
+        "Box_Collider": {
+          "half_extents": [0.22,0.35,0.45],
+          "offset": [0.0,0.35,0.0],
+          "is_trigger": false,
+          "is_static": false
+        },
+        "Scripts": [
+          {
+            "type": "Companion",
+            "target": 24,
+            "near_distance": 1.8,
+            "run_distance": 4.5,
+            "walk_speed": 2.2,
+            "run_speed": 7.0
+          }
+        ]
+      }
+    },
+    {
+      "id": 30,
+      "components": {
+        "Name": {
+          "value": "Fox body"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,1.0,0.0,0.0],
+          "scale": [0.011,0.011,0.011],
+          "parent": 29
+        },
+        "Mesh_Renderer": {
+          "mesh": "models/Fox.glb",
+          "material": "fox",
+          "visible": true
+        },
+        "Animator": {
+          "model": "models/Fox.glb",
+          "clip": "Survey",
+          "speed": 1.0,
+          "fade_seconds": 0.25
+        }
+      }
+    },
+    {
+      "id": 31,
+      "components": {
+        "Name": {
           "value": "Game"
         },
         "Game_State": {

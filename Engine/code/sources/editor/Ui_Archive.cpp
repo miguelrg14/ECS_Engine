@@ -107,6 +107,13 @@ namespace engine
         if (choose (pretty (name), current, resources->material_names ())) value = resources->material (current);
     }
 
+    void Ui_Archive::field (const char * name, std::shared_ptr< Model > & value)
+    {
+        if (!resources) return;
+        std::string current = value ? resources->name_of (*value) : "";
+        if (choose (pretty (name), current, resources->model_names ())) value = resources->model (current);
+    }
+
     void Ui_Archive::field (const char * , std::shared_ptr< Shader > & ) {}          // chosen in the material library
 
     void Ui_Archive::field (const char * name, std::shared_ptr< Texture > & value)

@@ -26,8 +26,31 @@ namespace engine
             #version 330 core
             layout(location = 0) in vec3 vertex_position;
             layout(location = 3) in mat4 model_matrix;
+            layout(location = 7) in uvec4 joints;
+            layout(location = 8) in vec4 weights;
+            uniform samplerBuffer bone_matrices;
             uniform mat4 light_matrix;
-            void main () { gl_Position = light_matrix * model_matrix * vec4(vertex_position, 1.0); }
+
+            // The same as in lit.vert.
+            mat4 bone (int i)
+            {
+                return mat4(texelFetch(bone_matrices, i * 4),     texelFetch(bone_matrices, i * 4 + 1),
+                            texelFetch(bone_matrices, i * 4 + 2), texelFetch(bone_matrices, i * 4 + 3));
+            }
+
+            mat4 placement ()
+            {
+                mat4 model = model_matrix;
+                int  first = int(model[0][3]) - 1;
+                model[0][3] = 0.0;
+
+                if (first < 0) return model;
+
+                return model * (weights.x * bone (first + int(joints.x)) + weights.y * bone (first + int(joints.y))
+                              + weights.z * bone (first + int(joints.z)) + weights.w * bone (first + int(joints.w)));
+            }
+
+            void main () { gl_Position = light_matrix * placement () * vec4(vertex_position, 1.0); }
         )";
 
         const char * const shadow_fragment_shader = R"(
@@ -69,6 +92,7 @@ namespace engine
 
         constexpr unsigned albedo_unit = 0;
         constexpr unsigned shadow_unit = 1;
+        constexpr unsigned bones_unit  = 2;
 
     }
 
@@ -106,6 +130,8 @@ namespace engine
     {
         glGenBuffers      (1, &instance_buffer);
         glGenVertexArrays (1, &empty_vao);
+        glGenBuffers      (1, &bone_buffer);
+        glGenTextures     (1, &bone_texture);
 
         for (std::size_t i = 0; i < max_lights; ++i)
         {
@@ -123,6 +149,8 @@ namespace engine
     {
         glDeleteBuffers      (1, &instance_buffer);
         glDeleteVertexArrays (1, &empty_vao);
+        glDeleteBuffers      (1, &bone_buffer);
+        glDeleteTextures     (1, &bone_texture);
     }
 
     void Renderer::begin_frame (const Frame & given_frame)
@@ -136,6 +164,8 @@ namespace engine
 
         objects         .clear ();
         prepared_shaders.clear ();
+        bones           .clear ();
+        bones_on_gpu = 0;
 
         draw_calls = 0;
         triangles  = 0;
@@ -149,11 +179,21 @@ namespace engine
         Render_Command::clear ();
     }
 
-    void Renderer::submit (const Mesh & mesh, const Material & material, const glm::mat4 & model_matrix)
+    void Renderer::submit (const Mesh & mesh, const Material & material, const glm::mat4 & model_matrix, std::span< const glm::mat4 > object_bones)
     {
         if (!material.shader) return;
 
         objects.push_back ({ &mesh, &material, model_matrix });
+
+        if (!object_bones.empty ())
+        {
+            // The last row of a model matrix is always 0 0 0 1. Its first number tells the shader
+            // where the bones of this object start (0: none), without another attribute per instance.
+            objects.back ().model[0][3] = float(bones.size () + 1);
+
+            bones.insert (bones.end (), object_bones.begin (), object_bones.end ());
+        }
+
         ++submitted;
     }
 
@@ -203,6 +243,23 @@ namespace engine
         });
 
         return count;
+    }
+
+    void Renderer::upload_bones ()
+    {
+        if (bones_on_gpu != bones.size () || bones.empty ())
+        {
+            static const glm::mat4 none { 1.f };            // the texture cannot be empty
+
+            glBindBuffer (GL_TEXTURE_BUFFER, bone_buffer);
+            glBufferData (GL_TEXTURE_BUFFER, GLsizeiptr(std::max (bones.size (), std::size_t(1)) * sizeof(glm::mat4)), bones.empty () ? &none : bones.data (), GL_STREAM_DRAW);
+
+            bones_on_gpu = bones.size ();
+        }
+
+        glActiveTexture (GL_TEXTURE0 + bones_unit);
+        glBindTexture   (GL_TEXTURE_BUFFER, bone_texture);
+        glTexBuffer     (GL_TEXTURE_BUFFER, GL_RGBA32F, bone_buffer);
     }
 
     void Renderer::upload_batches (std::size_t count)
@@ -262,7 +319,8 @@ namespace engine
 
         shadow_map   .bind ();
         shadow_shader.bind ();
-        shadow_shader.set  ("light_matrix", light_matrix);
+        shadow_shader.set  ("light_matrix",  light_matrix);
+        shadow_shader.set  ("bone_matrices", int(bones_unit));
 
         if (count > 0)
         {
@@ -283,6 +341,8 @@ namespace engine
 
     void Renderer::flush (bool wireframe)
     {
+        upload_bones ();
+
         if (!shadows_ready) draw_shadows ();
 
         const std::size_t count = gather_batches (frustum, culled);
@@ -370,6 +430,7 @@ namespace engine
 
         shader.set ("albedo_texture",    int(albedo_unit));
         shader.set ("shadow_map",        int(shadow_unit));
+        shader.set ("bone_matrices",     int(bones_unit));
 
         prepared_shaders.push_back (&shader);
     }

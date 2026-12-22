@@ -34,6 +34,8 @@ namespace engine
             return content.str ();
         }
 
+        bool is_gltf (const std::string & path) { return path.ends_with (".glb") || path.ends_with (".gltf"); }
+
         template< typename Map, typename T >
         std::string key_of (const Map & map, const T & asset)
         {
@@ -76,6 +78,13 @@ namespace engine
     {
         if (auto found = textures.find (path); found != textures.end ()) return found->second;
 
+        if (is_gltf (path))
+        {
+            const auto embedded = model (path)->texture;
+            if (!embedded) throw std::runtime_error ("Resources: '" + path + "' has no texture");
+            return textures.emplace (path, embedded).first->second;
+        }
+
         auto loaded = Texture::from_file (root + path);
 
         log_info ("Resources: texture %s (%dx%d)", path.c_str (), loaded->get_width (), loaded->get_height ());
@@ -87,6 +96,8 @@ namespace engine
     {
         if (auto found = meshes.find (path); found != meshes.end ()) return found->second;
 
+        if (is_gltf (path)) return meshes.emplace (path, model (path)->mesh).first->second;
+
         if (path == "cube" ) return meshes.emplace (path, Mesh::create_cube  ()   ).first->second;
         if (path == "plane") return meshes.emplace (path, Mesh::create_plane (1.f)).first->second;
 
@@ -97,6 +108,13 @@ namespace engine
     {
         meshes[name] = mesh;
         return mesh;
+    }
+
+    std::shared_ptr< Model > Resource_Manager::model (const std::string & path)
+    {
+        if (auto found = models.find (path); found != models.end ()) return found->second;
+
+        return models.emplace (path, load_gltf (root + path)).first->second;
     }
 
     std::shared_ptr< Material > Resource_Manager::material (const std::string & name)
@@ -194,7 +212,7 @@ namespace engine
 
         for (auto & [path, texture] : textures)
         {
-            if (!has_changed (root + path)) continue;
+            if (is_gltf (path) || !has_changed (root + path)) continue;
 
             try
             {
@@ -211,15 +229,18 @@ namespace engine
     std::string Resource_Manager::name_of (const Shader   & shader  ) const { return key_of (shaders,   shader  ); }
     std::string Resource_Manager::name_of (const Texture  & texture ) const { return key_of (textures,  texture ); }
     std::string Resource_Manager::name_of (const Mesh     & mesh    ) const { return key_of (meshes,    mesh    ); }
+    std::string Resource_Manager::name_of (const Model    & model   ) const { return key_of (models,    model   ); }
     std::string Resource_Manager::name_of (const Material & material) const { return key_of (materials, material); }
 
     std::vector< std::string > Resource_Manager::material_names () const { return sorted_keys (materials); }
+    std::vector< std::string > Resource_Manager::model_names    () const { return sorted_keys (models);    }
     std::vector< std::string > Resource_Manager::mesh_names     () const { return sorted_keys (meshes);    }
     std::vector< std::string > Resource_Manager::texture_names  () const { return sorted_keys (textures);  }
 
     void Resource_Manager::clear ()
     {
         materials.clear ();
+        models   .clear ();
         shaders .clear ();
         textures.clear ();
         meshes  .clear ();

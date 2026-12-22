@@ -51,6 +51,9 @@
     <ClInclude Include="..\code\scripts\Squash_And_Stretch.hpp">
       <Filter>code\scripts</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\scripts\Companion.hpp">
+      <Filter>code\scripts</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\Benchmark.hpp">
       <Filter>code</Filter>
     </ClInclude>
@@ -75,6 +78,9 @@
       <Filter>code\scripts</Filter>
     </ClCompile>
     <ClCompile Include="..\code\scripts\Player_Controller.cpp">
+      <Filter>code\scripts</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\scripts\Companion.cpp">
       <Filter>code\scripts</Filter>
     </ClCompile>
     <ClCompile Include="..\code\Benchmark.cpp">

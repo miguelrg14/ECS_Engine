@@ -3,6 +3,7 @@
 
 #include "systems/Render_System.hpp"
 
+#include "components/Animator.hpp"
 #include "components/Camera_Component.hpp"
 #include "components/Light_Component.hpp"
 #include "components/Mesh_Renderer.hpp"
@@ -54,11 +55,14 @@ namespace engine
 
         renderer.begin_frame (frame);
 
-        registry.view< Transform, Mesh_Renderer >().each ([this] (const Transform & transform, const Mesh_Renderer & mesh_renderer)
+        registry.view< Transform, Mesh_Renderer >().each ([this] (Entity entity, const Transform & transform, const Mesh_Renderer & mesh_renderer)
         {
             if (mesh_renderer.visible && mesh_renderer.mesh && mesh_renderer.material)
             {
-                renderer.submit (*mesh_renderer.mesh, *mesh_renderer.material, transform.world);
+                const Animator * animator = mesh_renderer.mesh->is_skinned () ? registry.try_get< Animator >(entity) : nullptr;
+
+                if (animator) renderer.submit (*mesh_renderer.mesh, *mesh_renderer.material, transform.world, animator->bones);
+                else          renderer.submit (*mesh_renderer.mesh, *mesh_renderer.material, transform.world);
             }
         });
 
