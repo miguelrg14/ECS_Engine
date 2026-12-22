@@ -8,6 +8,7 @@
 #include "Material.hpp"
 #include "Mesh.hpp"
 #include "Render_Target.hpp"
+#include "core/Job_System.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -56,13 +57,18 @@ namespace engine
             glm::mat4        model;
         };
 
-        /// Visible objects that share mesh and material.
+        /// Visible objects that share mesh and material. Their matrices are together in the
+        /// instance buffer, from `first` on.
         struct Batch
         {
-            const Mesh               * mesh;
-            const Material           * material;
-            std::vector< glm::mat4 >   models;
+            const Mesh     * mesh;
+            const Material * material;
+            std::uint32_t    id;                                // position before sorting
+            std::uint32_t    count;
+            std::uint32_t    first;
         };
+
+        static constexpr std::uint32_t not_visible = 0xFFFFFFFFu;
 
         Frame       frame;
         Frustum     frustum;
@@ -86,6 +92,9 @@ namespace engine
         std::vector< glm::mat4 >      bones;
         std::vector< Object >         objects;
         std::vector< Batch >          batches;                  // reused between frames to keep their memory
+        std::vector< std::uint32_t >  slots;                    // per object: its batch and then its place in the instance buffer
+        std::vector< std::uint32_t >  next_slot;                // per batch id
+        Job_System                  * jobs = nullptr;
         std::vector< const Shader * > prepared_shaders;         // shaders that got this frame's uniforms
         std::vector< std::string >    light_uniforms;           // "lights[0].position"...
 
@@ -101,6 +110,9 @@ namespace engine
 
         Renderer (const Renderer & ) = delete;
         Renderer & operator = (const Renderer & ) = delete;
+
+        /// Shares the culling and the copy of the matrices between threads.
+        void set_jobs    (Job_System * given_jobs) { jobs = given_jobs; }
 
         void begin_frame (const Frame & frame);
 
@@ -125,10 +137,11 @@ namespace engine
     private:
 
         void        draw_shadows     ();
-        std::size_t gather_batches   (const Frustum & visible, unsigned & rejected);
+        void        gather_batches   (const Frustum & visible, unsigned & rejected);
+        void        parallel_for     (std::size_t count, const Job_System::Loop_Body & body) const;
         void        upload_bones     ();
-        void        upload_batches   (std::size_t count);
-        void        draw_batch       (const Batch & batch, std::size_t & offset);
+        void        upload_batches   ();
+        void        draw_batch       (const Batch & batch);
         void        prepare_shader   (const Shader & shader);
         void        prepare_material (const Material & material);
     };

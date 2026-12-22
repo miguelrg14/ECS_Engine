@@ -53,6 +53,7 @@ namespace engine
 
         find_lights (glm::vec3(glm::inverse (frame.view)[3]), frame.lighting);
 
+        renderer.set_jobs    (get_jobs ());
         renderer.begin_frame (frame);
 
         registry.view< Transform, Mesh_Renderer >().each ([this] (Entity entity, const Transform & transform, const Mesh_Renderer & mesh_renderer)

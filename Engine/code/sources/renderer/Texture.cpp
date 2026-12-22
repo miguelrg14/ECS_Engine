@@ -15,43 +15,52 @@
 namespace engine
 {
 
-    std::shared_ptr< Texture > Texture::from_file (const std::string & path, bool first_row_at_the_bottom)
+    namespace
+    {
+
+        Image make_image (stbi_uc * pixels, int width, int height, const std::string & name)
+        {
+            if (!pixels) throw std::runtime_error ("Texture: cannot load '" + name + "': " + stbi_failure_reason ());
+
+            return { width, height, std::shared_ptr< std::uint8_t >(pixels, stbi_image_free) };
+        }
+
+    }
+
+    // Always 4 channels (RGBA), whatever the file holds. The flag of stb_image that turns the
+    // rows over is one per thread.
+
+    Image Image::from_file (const std::string & path, bool first_row_at_the_bottom)
     {
         // Image files store the top row first; OpenGL expects the bottom row first.
-        stbi_set_flip_vertically_on_load (first_row_at_the_bottom ? 1 : 0);
+        stbi_set_flip_vertically_on_load_thread (first_row_at_the_bottom ? 1 : 0);
 
         int image_width = 0, image_height = 0, channels = 0;
 
-        // Always 4 channels (RGBA), whatever the file holds.
-        stbi_uc * pixels = stbi_load (path.c_str (), &image_width, &image_height, &channels, 4);
+        stbi_uc * loaded = stbi_load (path.c_str (), &image_width, &image_height, &channels, 4);
 
-        if (!pixels)
-        {
-            throw std::runtime_error ("Texture: cannot load '" + path + "': " + stbi_failure_reason ());
-        }
+        return make_image (loaded, image_width, image_height, path);
+    }
 
-        auto texture = std::make_shared< Texture >(image_width, image_height, pixels);
+    Image Image::from_memory (const std::uint8_t * bytes, std::size_t size, const std::string & name)
+    {
+        stbi_set_flip_vertically_on_load_thread (0);
 
-        stbi_image_free (pixels);
+        int image_width = 0, image_height = 0, channels = 0;
 
-        return texture;
+        stbi_uc * loaded = stbi_load_from_memory (bytes, int(size), &image_width, &image_height, &channels, 4);
+
+        return make_image (loaded, image_width, image_height, name);
+    }
+
+    std::shared_ptr< Texture > Texture::from_file (const std::string & path, bool first_row_at_the_bottom)
+    {
+        return std::make_shared< Texture >(Image::from_file (path, first_row_at_the_bottom));
     }
 
     std::shared_ptr< Texture > Texture::from_memory (const std::uint8_t * bytes, std::size_t size, const std::string & name)
     {
-        stbi_set_flip_vertically_on_load (0);
-
-        int image_width = 0, image_height = 0, channels = 0;
-
-        stbi_uc * pixels = stbi_load_from_memory (bytes, int(size), &image_width, &image_height, &channels, 4);
-
-        if (!pixels) throw std::runtime_error ("Texture: cannot read the image of '" + name + "': " + stbi_failure_reason ());
-
-        auto texture = std::make_shared< Texture >(image_width, image_height, pixels);
-
-        stbi_image_free (pixels);
-
-        return texture;
+        return std::make_shared< Texture >(Image::from_memory (bytes, size, name));
     }
 
     std::shared_ptr< Texture > Texture::from_color (const glm::vec4 & color)

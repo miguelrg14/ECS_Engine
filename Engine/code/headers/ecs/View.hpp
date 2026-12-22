@@ -64,6 +64,32 @@ namespace engine
             }
         }
 
+        /// Visits only the candidates begin to end of the size_hint () there are, so several
+        /// threads can share a view. The callback must not add or remove anything.
+        template< typename Function >
+        void each_in (std::size_t begin, std::size_t end, Function && function) const
+        {
+            const std::vector< Entity > * candidates = smallest_entity_list ();
+
+            if (!candidates) return;
+
+            for (std::size_t i = begin; i < end; ++i)
+            {
+                const Entity entity = (*candidates)[i];
+
+                if (!(std::get< Component_Pool< Ts > * >(pools)->has (entity) && ...)) continue;
+
+                if constexpr (std::is_invocable_v< Function &, Entity, Ts & ... >)
+                {
+                    function (entity, std::get< Component_Pool< Ts > * >(pools)->get (entity)...);
+                }
+                else
+                {
+                    function (std::get< Component_Pool< Ts > * >(pools)->get (entity)...);
+                }
+            }
+        }
+
         /// Upper bound of the number of entities in the view: the smallest pool's size.
         std::size_t size_hint () const
         {

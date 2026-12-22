@@ -20,6 +20,7 @@ namespace engine
         audio  (given_audio ),
         kernel (given_kernel)
     {
+        reads< Transform, Camera_Component, Audio_Source >();
     }
 
     void Audio_System::execute (float )

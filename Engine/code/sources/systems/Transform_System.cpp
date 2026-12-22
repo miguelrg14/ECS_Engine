@@ -5,6 +5,9 @@
 
 #include "components/Transform.hpp"
 
+#include <algorithm>
+#include <cstddef>
+
 namespace engine
 {
 
@@ -12,6 +15,7 @@ namespace engine
     :
         System ("Transform_System", Priority::transform, given_registry)
     {
+        writes< Transform >();
     }
 
     void Transform_System::execute (float )
@@ -27,10 +31,43 @@ namespace engine
 
         broken_chains = 0;
 
-        registry.view< Transform >().each ([this] (Entity entity, Transform & )
+        constexpr std::size_t grain = 1024;
+
+        const auto        view  = registry.view< Transform >();
+        const std::size_t count = view.size_hint ();
+
+        children.resize ((count + grain - 1) / grain);
+
+        // The threads write to different elements of the stamps, which cannot grow meanwhile.
+        stamps.resize (std::max (stamps.size (), registry.slot_count ()), 0);
+
+        parallel_for (count, grain, [&] (std::size_t begin, std::size_t end)
         {
-            compute (entity, 0);
+            // Without threads there is a single piece, with everything.
+            std::vector< Entity > & with_parent = children[begin / grain];
+            with_parent.clear ();
+
+            view.each_in (begin, end, [&] (Entity entity, Transform & transform)
+            {
+                if (has_parent (entity, transform)) { with_parent.push_back (entity); return; }
+
+                transform.world = transform.get_local_matrix ();
+                stamps[entity::index_of (entity)] = frame;
+            });
+
+            // Lists of a previous frame that this piece covers.
+            for (std::size_t i = begin / grain + 1; i * grain < end; ++i) children[i].clear ();
         });
+
+        for (const std::vector< Entity > & list : children) for (const Entity entity : list) compute (entity, 0);
+    }
+
+    bool Transform_System::has_parent (Entity entity, const Transform & transform) const
+    {
+        return transform.parent != null_entity
+            && transform.parent != entity
+            && registry.valid (transform.parent)
+            && registry.has< Transform >(transform.parent);
     }
 
     const glm::mat4 & Transform_System::compute (Entity entity, int depth)
@@ -39,8 +76,6 @@ namespace engine
 
         const std::uint32_t index = entity::index_of (entity);
 
-        if (index >= stamps.size ()) stamps.resize (std::size_t(index) + 1, 0);
-
         if (stamps[index] == frame) return transform.world;
 
         // Mark before recursing: a cycle that comes back here stops at the check above.
@@ -48,12 +83,9 @@ namespace engine
 
         const glm::mat4 local = transform.get_local_matrix ();
 
-        const bool has_parent = transform.parent != null_entity
-                             && transform.parent != entity
-                             && registry.valid (transform.parent)
-                             && registry.has< Transform >(transform.parent);
+        const bool is_child = has_parent (entity, transform);
 
-        if (has_parent && depth < max_depth)
+        if (is_child && depth < max_depth)
         {
             // Copy: compute() on the parent returns a reference into the same pool.
             const glm::mat4 parent_world = compute (transform.parent, depth + 1);
@@ -62,7 +94,7 @@ namespace engine
         }
         else
         {
-            if (has_parent) ++broken_chains;
+            if (is_child) ++broken_chains;
 
             transform.world = local;
         }

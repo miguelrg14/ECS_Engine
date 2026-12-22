@@ -26,6 +26,7 @@ namespace engine
     :
         window          (settings),
         scene           (registry, events, types, &resources),
+        loading_system  (resources),
         input_system    (input, window, kernel),
         script_system   (registry, events, input, &window, &resources),
         movement_system (registry),
@@ -41,11 +42,15 @@ namespace engine
         editor          (registry, kernel, window, scene, resources, renderer, render_system, debug_ui_system),
         present_system  (window)
     {
+        resources.set_jobs (jobs);
+        kernel   .set_jobs (jobs);
+
         register_engine_types (types);
         script_system.set_scene (scene);
         script_system.set_audio (audio);
         debug_ui_system.set_editor (types, resources, editor);
 
+        kernel.add (loading_system  );
         kernel.add (input_system    );
         kernel.add (script_system   );
         kernel.add (movement_system );

@@ -9,6 +9,7 @@
 #include "audio/Audio.hpp"
 #include "core/Application.hpp"
 #include "core/Input.hpp"
+#include "core/Job_System.hpp"
 #include "core/Kernel.hpp"
 #include "core/Log.hpp"
 #include "core/Task.hpp"

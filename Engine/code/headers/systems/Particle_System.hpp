@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 #include <glm/mat4x4.hpp>
 
@@ -30,7 +31,8 @@ namespace engine
         std::uint32_t             vao    = 0;
         std::uint32_t             buffer = 0;
 
-        std::size_t particle_count = 0;
+        std::size_t           particle_count = 0;
+        std::vector< Entity > done;                         // emitters to destroy
 
     public:
 
@@ -39,6 +41,7 @@ namespace engine
 
         void initialize ()                 override;
         void execute    (float delta_time) override;
+        void complete   ()                 override;
 
         std::size_t get_particle_count () const { return particle_count; }
 

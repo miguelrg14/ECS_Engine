@@ -5,12 +5,14 @@
 
 #include "animation/Model.hpp"
 #include "audio/Mixer.hpp"
+#include "core/Job_System.hpp"
 #include "renderer/Material.hpp"
 #include "renderer/Mesh.hpp"
 #include "renderer/Shader.hpp"
 #include "renderer/Texture.hpp"
 
 #include <filesystem>
+#include <future>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -35,6 +37,17 @@ namespace engine
         std::unordered_map< std::string, std::shared_ptr< Model    > > models;
         std::unordered_map< std::string, std::shared_ptr< Sound    > > sounds;
 
+        /// A texture that is still blank, and its image on the way.
+        struct Load
+        {
+            std::string                path;
+            std::shared_ptr< Texture > texture;
+            std::future< Image >       image;
+        };
+
+        std::vector< Load > loads;
+        Job_System        * jobs = nullptr;
+
         std::unordered_map< std::string, std::filesystem::file_time_type > file_times;       // of what reload_changed watches
 
     public:
@@ -43,6 +56,19 @@ namespace engine
 
         /// "lit" loads shaders/lit.vert and shaders/lit.frag.
         std::shared_ptr< Shader  > shader  (const std::string & name);
+
+        /// From now on textures are read by the workers: texture () returns a white one at once,
+        /// which becomes the real one some frames later.
+        void set_jobs (Job_System & given_jobs) { jobs = &given_jobs; }
+
+        /// Sends to the GPU one of the textures that are ready, if any. One per frame, so that
+        /// loading many does not stop the game.
+        void finish_one_load ();
+
+        /// Waits for all of them.
+        void finish_loads    ();
+
+        std::size_t get_pending_loads () const { return loads.size (); }
 
         /// "textures/wood.png", or "models/Fox.glb" for the texture inside a glTF file.
         std::shared_ptr< Texture > texture (const std::string & path);
@@ -95,6 +121,8 @@ namespace engine
         const std::string & get_root () const { return root; }
 
     private:
+
+        void finish (Load & load);
 
         bool has_changed (const std::string & path);
     };

@@ -27,11 +27,12 @@ namespace engine
         System ("Animation_System", Priority::animation, given_registry)
     {
         set_simulation (true);
+        writes< Animator >();
     }
 
     void Animation_System::execute (float delta_time)
     {
-        registry.view< Animator >().each ([delta_time] (Animator & animator) { update (animator, delta_time); });
+        parallel_each< Animator >(4, [delta_time] (Animator & animator) { update (animator, delta_time); });
     }
 
     void Animation_System::update (Animator & animator, float delta_time)

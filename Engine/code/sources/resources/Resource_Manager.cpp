@@ -8,7 +8,9 @@
 #include "renderer/Model_Loader.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -85,11 +87,58 @@ namespace engine
             return textures.emplace (path, embedded).first->second;
         }
 
+        if (jobs)
+        {
+            // A missing file is a mistake in the scene: better to know now.
+            if (!std::filesystem::exists (root + path)) throw std::runtime_error ("Resources: cannot open '" + root + path + "'");
+
+            auto blank = Texture::from_color (glm::vec4(1.f));
+
+            loads.push_back ({ path, blank, jobs->run ([file = root + path] { return Image::from_file (file); }) });
+
+            return textures.emplace (path, std::move(blank)).first->second;
+        }
+
         auto loaded = Texture::from_file (root + path);
 
         log_info ("Resources: texture %s (%dx%d)", path.c_str (), loaded->get_width (), loaded->get_height ());
 
         return textures.emplace (path, std::move(loaded)).first->second;
+    }
+
+    void Resource_Manager::finish (Load & load)
+    {
+        try
+        {
+            Texture loaded (load.image.get ());
+            load.texture->take (loaded);
+
+            log_info ("Resources: texture %s (%dx%d)", load.path.c_str (), load.texture->get_width (), load.texture->get_height ());
+        }
+        catch (const std::exception & exception)
+        {
+            log_error ("%s", exception.what ());                // it stays white
+        }
+    }
+
+    void Resource_Manager::finish_one_load ()
+    {
+        const auto ready = std::ranges::find_if (loads, [] (const Load & load)
+        {
+            return load.image.wait_for (std::chrono::seconds (0)) == std::future_status::ready;
+        });
+
+        if (ready == loads.end ()) return;
+
+        finish (*ready);
+        loads.erase (ready);
+    }
+
+    void Resource_Manager::finish_loads ()
+    {
+        for (Load & load : loads) finish (load);
+
+        loads.clear ();
     }
 
     std::shared_ptr< Mesh > Resource_Manager::mesh (const std::string & path)
@@ -248,6 +297,7 @@ namespace engine
 
     void Resource_Manager::clear ()
     {
+        loads    .clear ();
         materials.clear ();
         models   .clear ();
         sounds   .clear ();

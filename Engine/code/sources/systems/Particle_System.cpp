@@ -107,6 +107,8 @@ namespace engine
         render_system (given_render_system)
     {
         set_simulation (true);
+        reads  < Transform        >();
+        writes < Particle_Emitter >();
     }
 
     Particle_System::~Particle_System ()
@@ -142,20 +144,26 @@ namespace engine
 
     void Particle_System::execute (float delta_time)
     {
-        std::vector< Entity > done;
-
-        particle_count = 0;
-
-        registry.view< Transform, Particle_Emitter >().each ([&] (Entity entity, const Transform & transform, Particle_Emitter & emitter)
+        parallel_each< Transform, Particle_Emitter >(8, [delta_time] (const Transform & transform, Particle_Emitter & emitter)
         {
             update (emitter, transform.world, delta_time);
+        });
+    }
 
+    void Particle_System::complete ()
+    {
+        particle_count = 0;
+
+        registry.view< Particle_Emitter >().each ([this] (Entity entity, const Particle_Emitter & emitter)
+        {
             particle_count += emitter.particles.size ();
 
-            if (emitter.destroy_when_done && emitter.particles.empty ()) done.push_back (entity);
+            if (emitter.destroy_when_done && emitter.started && emitter.particles.empty ()) done.push_back (entity);
         });
 
         for (const Entity entity : done) if (registry.valid (entity)) destroy_branch (registry, entity);
+
+        done.clear ();
     }
 
     void Particle_System::update (Particle_Emitter & emitter, const glm::mat4 & world, float delta_time)

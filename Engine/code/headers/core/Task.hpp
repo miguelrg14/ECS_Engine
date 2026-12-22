@@ -3,8 +3,13 @@
 
 #pragma once
 
+#include "Job_System.hpp"
+
+#include <algorithm>
+#include <cstddef>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace engine
 {
@@ -13,6 +18,7 @@ namespace engine
     /// Gaps between values leave room for tasks added later.
     namespace Priority
     {
+        inline constexpr int loading   =    5;
         inline constexpr int input     =   10;
         inline constexpr int scripts   =   20;
         inline constexpr int movement  =   30;
@@ -28,6 +34,25 @@ namespace engine
         inline constexpr int present   = 1000;
     }
 
+    /// What a task touches. Two tasks in a row that do not write what the other uses can run at
+    /// the same time. By default a task is exclusive: it runs alone, in the main thread.
+    struct Access
+    {
+        bool                       exclusive = true;
+        std::vector< std::size_t > reads;                   // component ids
+        std::vector< std::size_t > writes;
+
+        bool conflicts_with (const Access & other) const
+        {
+            const auto share = [] (const std::vector< std::size_t > & a, const std::vector< std::size_t > & b)
+            {
+                return std::ranges::find_first_of (a, b) != a.end ();
+            };
+
+            return exclusive || other.exclusive || share (writes, other.writes) || share (writes, other.reads) || share (reads, other.writes);
+        }
+    };
+
     /// Unit of work run by the Kernel once per frame.
     /// The Kernel only holds a pointer: whoever creates a task keeps it alive while it is added.
     class Task
@@ -35,6 +60,23 @@ namespace engine
         std::string name;
         int         priority;
         bool        simulation = false;
+
+        friend class Kernel;
+
+        Job_System * jobs = nullptr;                // the Kernel's; null while it is not in one
+
+    protected:
+
+        Access access;
+
+        /// Job_System::parallel_for, or a normal loop without a Kernel (unit tests).
+        void parallel_for (std::size_t count, std::size_t grain, const Job_System::Loop_Body & body) const
+        {
+            if      (jobs)      jobs->parallel_for (count, grain, body);
+            else if (count > 0) body (0, count);
+        }
+
+        Job_System * get_jobs () const { return jobs; }
 
     public:
 
@@ -58,6 +100,11 @@ namespace engine
         /// Called every frame with the duration of the previous frame in seconds.
         virtual void execute (float delta_time) = 0;
 
+        /// Called in the main thread after execute, once nothing else is running. A task that is not
+        /// exclusive leaves for here what it cannot do at the same time as others: creating and
+        /// destroying entities, adding and removing components, publishing events.
+        virtual void complete () {}
+
         /// Called once, after the last execute (or when removed from a running kernel).
         virtual void finalize () {}
 
@@ -67,6 +114,7 @@ namespace engine
         bool is_simulation  () const        { return simulation;  }
         void set_simulation (bool value)    { simulation = value; }
 
+        const Access      & get_access   () const { return access;   }
         const std::string & get_name     () const { return name;     }
         int                 get_priority () const { return priority; }
     };

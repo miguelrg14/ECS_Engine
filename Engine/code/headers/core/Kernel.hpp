@@ -33,6 +33,9 @@ namespace engine
         std::vector< float  > task_times;       // parallel to tasks, smoothed milliseconds
         std::vector< Task * > pending_add;
         std::vector< Task * > pending_remove;
+        std::vector< std::size_t > group;       // tasks running at the same time
+
+        Job_System * jobs = nullptr;
 
         bool running        = false;
         bool stop_requested = false;
@@ -50,6 +53,10 @@ namespace engine
         std::uint64_t frame_count = 0;
 
     public:
+
+        /// Lets tasks share their loops between threads and, if their Access allows it, run at
+        /// the same time. Call it before adding any.
+        void set_jobs (Job_System & given_jobs) { jobs = &given_jobs; }
 
         void add    (Task & task);
         void remove (Task & task);
@@ -81,6 +88,8 @@ namespace engine
 
     private:
 
+        void run_tasks      (bool simulate);
+        void run_group      ();
         void insert_sorted  (Task & task);
         bool contains       (const Task & task) const;
         void apply_pending  ();

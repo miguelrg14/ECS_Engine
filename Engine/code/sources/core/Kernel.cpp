@@ -18,6 +18,8 @@ namespace engine
             return;
         }
 
+        task.jobs = jobs;
+
         if (running) pending_add.push_back (&task);
         else         insert_sorted (task);
     }
@@ -60,16 +62,7 @@ namespace engine
 
             const bool simulate = simulation_running || std::exchange (simulation_step, false);
 
-            for (std::size_t i = 0; i < tasks.size (); ++i)
-            {
-                Timer task_timer;
-
-                if (simulate || !tasks[i]->is_simulation ()) tasks[i]->execute (delta_time);
-
-                // Exponential moving average: readable numbers that still react within a second.
-                const float milliseconds = task_timer.elapsed_seconds () * 1000.f;
-                task_times[i] += (milliseconds - task_times[i]) * 0.05f;
-            }
+            run_tasks (simulate);
 
             ++frame_count;
         }
@@ -84,6 +77,55 @@ namespace engine
         running = false;
 
         log_info ("Kernel: stopped after %llu frames", static_cast< unsigned long long >(frame_count));
+    }
+
+    void Kernel::run_tasks (bool simulate)
+    {
+        // Priorities still decide the order: a group only takes tasks that follow one another,
+        // and ends at the first one that cannot run with those it already has.
+
+        group.clear ();
+
+        for (std::size_t i = 0; i < tasks.size (); ++i)
+        {
+            if (!simulate && tasks[i]->is_simulation ()) continue;
+
+            const auto conflicts = [&] (std::size_t other) { return tasks[i]->access.conflicts_with (tasks[other]->access); };
+
+            if (!jobs || std::ranges::any_of (group, conflicts)) run_group ();
+
+            group.push_back (i);
+        }
+
+        run_group ();
+    }
+
+    void Kernel::run_group ()
+    {
+        const auto run_one = [this] (std::size_t index)
+        {
+            Timer task_timer;
+
+            tasks[index]->execute (delta_time);
+
+            // Exponential moving average: readable numbers that still react within a second.
+            const float milliseconds = task_timer.elapsed_seconds () * 1000.f;
+            task_times[index] += (milliseconds - task_times[index]) * 0.05f;
+        };
+
+        // One alone always runs in this thread, the only one that can use OpenGL.
+        if (group.size () == 1) run_one (group.front ());
+        else if (!group.empty ())
+        {
+            jobs->parallel_for (group.size (), 1, [&] (std::size_t begin, std::size_t end)
+            {
+                for (std::size_t i = begin; i < end; ++i) run_one (group[i]);
+            });
+        }
+
+        for (const std::size_t index : group) tasks[index]->complete ();
+
+        group.clear ();
     }
 
     std::vector< Kernel::Task_Timing > Kernel::get_task_timings () const

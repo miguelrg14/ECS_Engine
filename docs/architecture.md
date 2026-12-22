@@ -371,6 +371,31 @@ Loading a scene destroys every entity, so undo, redo and stop wait for the start
 
 The scripts `Companion` (the fox) and `Effects` (sounds and bursts) use all of this without changes in the rest of the game: `Effects` only listens to events.
 
+## Threads (phase 15)
+
+`Job_System` has one worker per hardware thread, minus one. It is used at three levels.
+
+**Loops.** `parallel_for` splits a loop in pieces that the workers and the caller take from an atomic counter. The caller always works on its own loop, so nested loops end even when every worker is busy. A loop that fits in one piece does not touch the threads at all. Movement, animation, transforms, particles, culling and the copy of the matrices to the GPU use it.
+
+**Systems.** A system can declare the components it `reads` and `writes`. The `Kernel` runs together the tasks that follow one another and do not conflict: today movement with animation, and particles with sound. By default a task is exclusive and runs alone in the main thread, so forgetting to declare is slow, never wrong. What cannot be done at the same time as others, such as destroying entities, waits for `Task::complete`, in the main thread.
+
+**Loading.** Textures are read and decoded by the workers. The game gets a white one at once, and `Loading_System` gives the GPU one real image per frame. Meshes, models and sounds are still loaded on the spot.
+
+OpenGL is only called from the main thread. The workers write the matrices in memory that it has mapped before.
+
+Transforms with a parent are still computed in one thread after the roots, because their order depends on the hierarchy. Physics and collisions run in one thread too.
+
+Time per frame of `--benchmark`, without vsync, median of three runs of each version, alternating them (6 cores and 12 threads, GTX 1660 Ti):
+
+| Moving cubes | Phase 14 | Phase 15 |
+|---:|---:|---:|
+| 0 | 1.05 ms | 0.95 ms |
+| 1,000 | 1.15 ms | 1.16 ms |
+| 10,000 | 2.95 ms | 1.80 ms |
+| 50,000 | 8.63 ms | 4.17 ms |
+
+With few entities there is nothing to gain: the loops fit in one piece. The first row is within the noise of the measurement.
+
 ## Modules so far
 
 | Module | Files | Responsibility |

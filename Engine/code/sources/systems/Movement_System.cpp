@@ -16,11 +16,13 @@ namespace engine
         System ("Movement_System", Priority::movement, given_registry)
     {
         set_simulation (true);
+        reads  < Velocity  >();
+        writes < Transform >();
     }
 
     void Movement_System::execute (float delta_time)
     {
-        registry.view< Transform, Velocity >().each ([delta_time] (Transform & transform, Velocity & velocity)
+        parallel_each< Transform, Velocity >(1024, [delta_time] (Transform & transform, const Velocity & velocity)
         {
             transform.position += velocity.linear * delta_time;
 

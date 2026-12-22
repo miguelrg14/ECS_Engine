@@ -2,6 +2,7 @@
 // This code is released under the MIT License.
 
 #include "renderer/Renderer.hpp"
+#include "core/Log.hpp"
 #include "renderer/Render_Command.hpp"
 
 #include <glad/glad.h>
@@ -197,42 +198,53 @@ namespace engine
         ++submitted;
     }
 
-    std::size_t Renderer::gather_batches (const Frustum & visible, unsigned & rejected)
+    void Renderer::parallel_for (std::size_t count, const Job_System::Loop_Body & body) const
     {
+        if      (jobs)      jobs->parallel_for (count, 1024, body);
+        else if (count > 0) body (0, count);
+    }
+
+    void Renderer::gather_batches (const Frustum & visible, unsigned & rejected)
+    {
+        slots.resize (objects.size ());
+
+        parallel_for (objects.size (), [&] (std::size_t begin, std::size_t end)
+        {
+            for (std::size_t i = begin; i < end; ++i) slots[i] = visible.sees (objects[i].mesh->get_bounds (), objects[i].model) ? 0 : not_visible;
+        });
+
         // Few pairs of mesh and material against many objects: a small map finds the batch,
         // and most objects belong to the same batch as the one before.
 
-        std::map< std::pair< const Material *, const Mesh * >, std::size_t > found;
+        std::map< std::pair< const Material *, const Mesh * >, std::uint32_t > found;
 
-        std::size_t count   = 0;
-        Batch     * current = nullptr;
+        batches.clear ();
 
-        for (const Object & object : objects)
+        Batch * current = nullptr;
+
+        for (std::size_t i = 0; i < objects.size (); ++i)
         {
-            if (!visible.sees (object.mesh->get_bounds (), object.model)) { ++rejected; continue; }
+            if (slots[i] == not_visible) { ++rejected; continue; }
+
+            const Object & object = objects[i];
 
             if (!current || current->mesh != object.mesh || current->material != object.material)
             {
-                const auto [entry, is_new] = found.try_emplace ({ object.material, object.mesh }, count);
+                const auto id = std::uint32_t(batches.size ());
 
-                if (is_new)
-                {
-                    if (count == batches.size ()) batches.emplace_back ();
+                const auto [entry, is_new] = found.try_emplace ({ object.material, object.mesh }, id);
 
-                    batches[count].mesh     = object.mesh;
-                    batches[count].material = object.material;
-                    batches[count].models.clear ();
-                    ++count;
-                }
+                if (is_new) batches.push_back ({ object.mesh, object.material, id, 0, 0 });
 
                 current = &batches[entry->second];
             }
 
-            current->models.push_back (object.model);
+            slots[i] = current->id;
+            ++current->count;
         }
 
         // Shader changes cost the most, then materials.
-        std::sort (batches.begin (), batches.begin () + std::ptrdiff_t(count), [] (const Batch & a, const Batch & b)
+        std::ranges::sort (batches, [] (const Batch & a, const Batch & b)
         {
             const std::less<> before;
 
@@ -242,7 +254,19 @@ namespace engine
             return before (a.mesh, b.mesh);
         });
 
-        return count;
+        // Where each batch starts, and from there the place of each object.
+
+        next_slot.resize (batches.size ());
+
+        std::uint32_t total = 0;
+
+        for (Batch & batch : batches)
+        {
+            batch.first = next_slot[batch.id] = total;
+            total += batch.count;
+        }
+
+        for (std::uint32_t & slot : slots) if (slot != not_visible) slot = next_slot[slot]++;
     }
 
     void Renderer::upload_bones ()
@@ -262,38 +286,34 @@ namespace engine
         glTexBuffer     (GL_TEXTURE_BUFFER, GL_RGBA32F, bone_buffer);
     }
 
-    void Renderer::upload_batches (std::size_t count)
+    void Renderer::upload_batches ()
     {
-        // Every matrix goes to one buffer, batch after batch. Asking for new storage each time
-        // lets the driver keep drawing from the old one instead of waiting for it.
+        const std::size_t bytes = std::size_t(batches.back ().first + batches.back ().count) * sizeof(glm::mat4);
 
-        std::size_t total = 0;
-        for (std::size_t i = 0; i < count; ++i) total += batches[i].models.size ();
+        // Asking for new storage each time lets the driver keep drawing from the old one
+        // instead of waiting for it. The matrices are written straight into it.
 
         glBindBuffer (GL_ARRAY_BUFFER, instance_buffer);
-        glBufferData (GL_ARRAY_BUFFER, GLsizeiptr(total * sizeof(glm::mat4)), nullptr, GL_STREAM_DRAW);
+        glBufferData (GL_ARRAY_BUFFER, GLsizeiptr(bytes), nullptr, GL_STREAM_DRAW);
 
-        std::size_t offset = 0;
+        auto * const matrices = static_cast< glm::mat4 * >(glMapBufferRange (GL_ARRAY_BUFFER, 0, GLsizeiptr(bytes), GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_BUFFER_BIT));
 
-        for (std::size_t i = 0; i < count; ++i)
+        if (!matrices) { log_error ("Renderer: cannot write %zu bytes of instances", bytes); return; }
+
+        parallel_for (objects.size (), [&] (std::size_t begin, std::size_t end)
         {
-            const std::size_t bytes = batches[i].models.size () * sizeof(glm::mat4);
+            for (std::size_t i = begin; i < end; ++i) if (slots[i] != not_visible) matrices[slots[i]] = objects[i].model;
+        });
 
-            glBufferSubData (GL_ARRAY_BUFFER, GLintptr(offset), GLsizeiptr(bytes), batches[i].models.data ());
-            offset += bytes;
-        }
+        glUnmapBuffer (GL_ARRAY_BUFFER);
     }
 
-    void Renderer::draw_batch (const Batch & batch, std::size_t & offset)
+    void Renderer::draw_batch (const Batch & batch)
     {
-        const auto instances = std::int32_t(batch.models.size ());
-
-        batch.mesh->draw_instanced (instance_buffer, offset, instances);
-
-        offset += batch.models.size () * sizeof(glm::mat4);
+        batch.mesh->draw_instanced (instance_buffer, batch.first * sizeof(glm::mat4), std::int32_t(batch.count));
 
         ++draw_calls;
-        triangles += unsigned(batch.mesh->get_index_count () / 3) * unsigned(instances);
+        triangles += unsigned(batch.mesh->get_index_count () / 3) * batch.count;
     }
 
     void Renderer::draw_shadows ()
@@ -315,23 +335,22 @@ namespace engine
         shadow_matrix = glm::translate (glm::mat4(1.f), glm::vec3(0.5f)) * glm::scale (glm::mat4(1.f), glm::vec3(0.5f)) * light_matrix;
 
         unsigned outside = 0;
-        const std::size_t count = gather_batches (Frustum (light_matrix), outside);
+        gather_batches (Frustum (light_matrix), outside);
 
         shadow_map   .bind ();
         shadow_shader.bind ();
         shadow_shader.set  ("light_matrix",  light_matrix);
         shadow_shader.set  ("bone_matrices", int(bones_unit));
 
-        if (count > 0)
+        if (!batches.empty ())
         {
-            upload_batches (count);
+            upload_batches ();
 
             // Pushes the depth back a little, more on surfaces seen at an angle, so they do not shadow themselves.
             glEnable (GL_POLYGON_OFFSET_FILL);
             glPolygonOffset (1.5f, 2.f);
 
-            std::size_t offset = 0;
-            for (std::size_t i = 0; i < count; ++i) draw_batch (batches[i], offset);
+            for (const Batch & batch : batches) draw_batch (batch);
 
             glDisable (GL_POLYGON_OFFSET_FILL);
         }
@@ -345,25 +364,22 @@ namespace engine
 
         if (!shadows_ready) draw_shadows ();
 
-        const std::size_t count = gather_batches (frustum, culled);
+        gather_batches (frustum, culled);
+
+        if (!batches.empty ()) upload_batches ();
 
         objects.clear ();
 
-        if (count == 0) return;
-
-        upload_batches (count);
+        if (batches.empty ()) return;
 
         shadow_map.bind_texture (shadow_unit);
 
         Render_Command::set_wireframe (wireframe);
 
         const Material * material = nullptr;
-        std::size_t      offset   = 0;
 
-        for (std::size_t i = 0; i < count; ++i)
+        for (const Batch & batch : batches)
         {
-            const Batch & batch = batches[i];
-
             if (batch.material != material)
             {
                 material = batch.material;
@@ -371,7 +387,7 @@ namespace engine
                 prepare_material (*material);
             }
 
-            draw_batch (batch, offset);
+            draw_batch (batch);
         }
 
         Render_Command::set_wireframe (false);

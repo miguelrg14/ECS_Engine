@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Component_Id.hpp"
 #include "Component_Pool.hpp"
 #include "Entity.hpp"
 #include "View.hpp"
@@ -15,24 +16,6 @@
 
 namespace engine
 {
-
-    namespace detail
-    {
-        /// Gives every component type a small consecutive number, assigned the
-        /// first time the type is used. It indexes the registry's pool array.
-        inline std::size_t next_component_id ()
-        {
-            static std::size_t counter = 0;
-            return counter++;
-        }
-
-        template< typename T >
-        std::size_t component_id ()
-        {
-            static const std::size_t id = next_component_id ();
-            return id;
-        }
-    }
 
     /// Owns every entity and component of a world.
     ///
@@ -73,6 +56,9 @@ namespace engine
         bool   valid   (Entity entity) const;
 
         std::size_t alive_count () const { return alive; }
+
+        /// Every index_of an entity is below this.
+        std::size_t slot_count  () const { return slots.size (); }
 
         /// Destroys every entity and component.
         void   clear   ();

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Input.hpp"
+#include "Job_System.hpp"
 #include "Kernel.hpp"
 #include "Window.hpp"
 #include "audio/Audio.hpp"
@@ -20,6 +21,7 @@
 #include "systems/Debug_UI_System.hpp"
 #include "systems/Event_System.hpp"
 #include "systems/Input_System.hpp"
+#include "systems/Loading_System.hpp"
 #include "systems/Movement_System.hpp"
 #include "systems/Particle_System.hpp"
 #include "systems/Physics_System.hpp"
@@ -45,6 +47,7 @@ namespace engine
         };
 
         SDL_Library      sdl;
+        Job_System       jobs;           // before what uses it: its threads end after everything else
         Window           window;
         Resource_Manager resources;      // after the window: GPU objects die before the GL context
         Renderer         renderer;
@@ -56,6 +59,7 @@ namespace engine
         Input            input;
         Kernel           kernel;
 
+        Loading_System   loading_system;
         Input_System     input_system;
         Script_System    script_system;
         Movement_System  movement_system;
@@ -84,6 +88,7 @@ namespace engine
         Window           & get_window    ()       { return window;    }
         Resource_Manager & get_resources ()       { return resources; }
         Renderer         & get_renderer  ()       { return renderer;  }
+        Job_System       & get_jobs      ()       { return jobs;      }
         Audio            & get_audio     ()       { return audio;     }
         Registry         & get_registry  ()       { return registry;  }
         Event_Bus        & get_events    ()       { return events;    }

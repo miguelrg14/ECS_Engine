@@ -13,6 +13,18 @@
 namespace engine
 {
 
+    /// Pixels in memory, RGBA8. Reading one does not touch OpenGL: any thread can do it.
+    struct Image
+    {
+        int                              width  = 0;
+        int                              height = 0;
+        std::shared_ptr< std::uint8_t >  pixels;
+
+        /// Throw std::runtime_error if it cannot be read.
+        static Image from_file   (const std::string & path, bool first_row_at_the_bottom = true);
+        static Image from_memory (const std::uint8_t * bytes, std::size_t size, const std::string & name);
+    };
+
     /// 2D RGBA texture with mipmaps and repeat wrapping. Its colours are sRGB, as in any
     /// image file: the GPU gives them to the shaders already in linear.
     class Texture
@@ -35,6 +47,7 @@ namespace engine
 
         /// pixels: width * height RGBA8 values, first row at the bottom (OpenGL convention).
         Texture (int width, int height, const std::uint8_t * pixels);
+        explicit Texture (const Image & image) : Texture (image.width, image.height, image.pixels.get ()) {}
        ~Texture ();
 
         Texture (const Texture & ) = delete;
