@@ -17,7 +17,7 @@
 /// Publishes Jumped and Landed; it does not know who listens.
 class Player_Controller final : public engine::Script
 {
-    engine::Entity camera;
+    engine::Entity camera = engine::null_entity;
 
     float walk_speed        =  4.f;
     float run_speed         =  7.5f;
@@ -30,7 +30,18 @@ class Player_Controller final : public engine::Script
 
 public:
 
+    Player_Controller () = default;
     explicit Player_Controller (engine::Entity given_camera) : camera(given_camera) {}
+
+    void reflect (engine::Archive & archive)
+    {
+        archive.entity ("camera",     camera);
+        archive.field  ("walk_speed", walk_speed);
+        archive.field  ("run_speed",  run_speed);
+        archive.field  ("jump_speed", jump_speed);
+        archive.field  ("gravity",    gravity);
+        archive.field  ("turn_speed", turn_speed);
+    }
 
     void on_update (float delta_time) override;
 

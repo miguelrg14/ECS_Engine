@@ -18,6 +18,8 @@ class Squash_And_Stretch final : public engine::Script
 
 public:
 
+    void reflect (engine::Archive & ) {}
+
     void on_create () override
     {
         subscribe< Jumped >([this] (const Jumped & event)

@@ -3,9 +3,11 @@
 
 #include "resources/Resource_Manager.hpp"
 
+#include "../scene/Json_Archive.hpp"
 #include "core/Log.hpp"
 #include "renderer/Model_Loader.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
@@ -28,6 +30,22 @@ namespace engine
             std::ostringstream content;
             content << file.rdbuf ();
             return content.str ();
+        }
+
+        template< typename Map, typename T >
+        std::string key_of (const Map & map, const T & asset)
+        {
+            for (const auto & [key, value] : map) if (value.get () == &asset) return key;
+            return {};
+        }
+
+        template< typename Map >
+        std::vector< std::string > sorted_keys (const Map & map)
+        {
+            std::vector< std::string > keys;
+            for (const auto & [key, value] : map) keys.push_back (key);
+            std::ranges::sort (keys);
+            return keys;
         }
 
     }
@@ -67,6 +85,9 @@ namespace engine
     {
         if (auto found = meshes.find (path); found != meshes.end ()) return found->second;
 
+        if (path == "cube" ) return meshes.emplace (path, Mesh::create_cube  ()   ).first->second;
+        if (path == "plane") return meshes.emplace (path, Mesh::create_plane (1.f)).first->second;
+
         return meshes.emplace (path, load_obj (root + path)).first->second;
     }
 
@@ -76,8 +97,61 @@ namespace engine
         return mesh;
     }
 
+    std::shared_ptr< Material > Resource_Manager::material (const std::string & name)
+    {
+        if (auto found = materials.find (name); found != materials.end ()) return found->second;
+
+        throw std::runtime_error ("Resources: no material '" + name + "'");
+    }
+
+    void Resource_Manager::add_material (const std::string & name, std::shared_ptr< Material > material)
+    {
+        materials[name] = std::move(material);
+    }
+
+    void Resource_Manager::load_materials (const std::string & path)
+    {
+        const Json library = read_json_file (root + path);
+
+        for (const auto & [name, object] : library.items ())
+        {
+            // Fill the existing one if it is there: whoever holds it sees the change.
+            auto & material = materials[name];
+            if (!material) material = std::make_shared< Material >();
+
+            Json_Reader reader (object, this);
+            reflect (reader, *material);
+        }
+
+        log_info ("Resources: %zu materials", library.size ());
+    }
+
+    void Resource_Manager::save_materials (const std::string & path) const
+    {
+        Json library = Json::object ();
+
+        for (const std::string & name : material_names ())
+        {
+            Json object = Json::object ();
+            Json_Writer writer (object, this);
+            reflect (writer, *materials.at (name));
+            library[name] = std::move(object);
+        }
+
+        write_json_file (root + path, library);
+    }
+
+    std::string Resource_Manager::name_of (const Shader   & shader  ) const { return key_of (shaders,   shader  ); }
+    std::string Resource_Manager::name_of (const Texture  & texture ) const { return key_of (textures,  texture ); }
+    std::string Resource_Manager::name_of (const Mesh     & mesh    ) const { return key_of (meshes,    mesh    ); }
+    std::string Resource_Manager::name_of (const Material & material) const { return key_of (materials, material); }
+
+    std::vector< std::string > Resource_Manager::material_names () const { return sorted_keys (materials); }
+    std::vector< std::string > Resource_Manager::mesh_names     () const { return sorted_keys (meshes);    }
+
     void Resource_Manager::clear ()
     {
+        materials.clear ();
         shaders .clear ();
         textures.clear ();
         meshes  .clear ();

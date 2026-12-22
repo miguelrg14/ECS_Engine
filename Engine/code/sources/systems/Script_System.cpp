@@ -3,6 +3,7 @@
 
 #include "systems/Script_System.hpp"
 
+#include "scene/Scene.hpp"
 #include "scripting/Script_Component.hpp"
 
 #include <algorithm>
@@ -126,7 +127,7 @@ namespace engine
                 }
             }
 
-            if (registry.valid (entity)) registry.destroy (entity);     // on_destroy may have done it
+            if (registry.valid (entity)) destroy_branch (registry, entity);     // on_destroy may have done it
         }
     }
 

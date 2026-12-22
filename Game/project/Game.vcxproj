@@ -99,6 +99,7 @@ exit 0</Command>
     <ClInclude Include="..\code\scripts\Player_Controller.hpp" />
     <ClInclude Include="..\code\scripts\Squash_And_Stretch.hpp" />
     <ClInclude Include="..\code\Benchmark.hpp" />
+    <ClInclude Include="..\code\Game_Types.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\Demo_Scene.cpp" />
@@ -108,10 +109,15 @@ exit 0</Command>
     <ClCompile Include="..\code\scripts\Game_Rules.cpp" />
     <ClCompile Include="..\code\scripts\Player_Controller.cpp" />
     <ClCompile Include="..\code\Benchmark.cpp" />
+    <ClCompile Include="..\code\Game_Types.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\assets\shaders\lit.frag" />
     <None Include="..\assets\shaders\lit.vert" />
+    <None Include="..\assets\materials.json" />
+    <None Include="..\assets\prefabs\drone.json" />
+    <None Include="..\assets\prefabs\orb.json" />
+    <None Include="..\assets\scenes\arena.json" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Engine\project\Engine.vcxproj">

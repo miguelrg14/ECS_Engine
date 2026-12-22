@@ -6,6 +6,7 @@
 #include "ecs/Registry.hpp"
 #include "events/Event_Bus.hpp"
 
+#include <string>
 #include <vector>
 
 namespace engine
@@ -13,6 +14,7 @@ namespace engine
 
     class Input;
     class Resource_Manager;
+    class Scene;
     class Script_System;
     class Window;
 
@@ -87,6 +89,10 @@ namespace engine
         {
             subscriptions.push_back (events ().template subscribe< T >(std::forward< Function >(function)));
         }
+
+        /// Adds a copy of a prefab ("prefabs/orb.json") and returns its root, marked as
+        /// Transient so it is not saved with the scene. null_entity without a scene (unit tests).
+        Entity spawn (const std::string & prefab) const;
 
         /// Destroys an entity (this one by default) at the end of the script pass,
         /// after calling on_destroy on its scripts. Safe to call from on_update.

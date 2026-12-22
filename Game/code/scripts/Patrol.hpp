@@ -15,16 +15,24 @@
 class Patrol final : public engine::Script
 {
     std::vector< glm::vec3 > waypoints;
-    float                    speed;
-    std::size_t              next = 0;
+    float                    speed = 3.f;
+    std::size_t              next  = 0;
 
 public:
+
+    Patrol () = default;
 
     Patrol (std::vector< glm::vec3 > given_waypoints, float given_speed)
     :
         waypoints(std::move(given_waypoints)),
         speed    (given_speed)
     {
+    }
+
+    void reflect (engine::Archive & archive)
+    {
+        archive.field ("speed",     speed);
+        archive.field ("waypoints", waypoints);
     }
 
     void on_update (float delta_time) override

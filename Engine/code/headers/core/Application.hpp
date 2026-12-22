@@ -10,6 +10,8 @@
 #include "events/Event_Bus.hpp"
 #include "renderer/Renderer.hpp"
 #include "resources/Resource_Manager.hpp"
+#include "scene/Scene.hpp"
+#include "scene/Type_Registry.hpp"
 #include "systems/Collision_System.hpp"
 #include "systems/Debug_UI_System.hpp"
 #include "systems/Event_System.hpp"
@@ -43,6 +45,8 @@ namespace engine
         Renderer         renderer;
         Event_Bus        events;         // before the registry: scripts unsubscribe when they are deleted
         Registry         registry;       // after renderer and resources: components hold meshes and materials
+        Type_Registry    types;
+        Scene            scene;
         Input            input;
         Kernel           kernel;
 
@@ -72,6 +76,8 @@ namespace engine
         Renderer         & get_renderer  ()       { return renderer;  }
         Registry         & get_registry  ()       { return registry;  }
         Event_Bus        & get_events    ()       { return events;    }
+        Type_Registry    & get_types     ()       { return types;     }
+        Scene            & get_scene     ()       { return scene;     }
         Render_System    & get_render_system ()   { return render_system; }
         Input_System     & get_input_system  ()   { return input_system;  }
         Debug_UI_System  & get_debug_ui      ()   { return debug_ui_system; }

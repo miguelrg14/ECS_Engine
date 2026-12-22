@@ -1,0 +1,69 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#pragma once
+
+#include "ecs/Registry.hpp"
+#include "events/Event_Bus.hpp"
+
+#include <string>
+#include <vector>
+
+namespace engine
+{
+
+    class Resource_Manager;
+    class Type_Registry;
+
+    /// Emitted when Scene::load has replaced every entity: handles kept from before are invalid.
+    struct Scene_Loaded { };
+
+    /// Saves and loads entities as JSON, using the types of a Type_Registry.
+    ///
+    /// - A scene file holds every entity except the Transient ones.
+    /// - A prefab file has the same format; its first entity is the root of the rest.
+    ///   instantiate() adds a copy to the scene.
+    ///
+    /// Files that cannot be read or are not valid throw std::runtime_error.
+    class Scene
+    {
+        Registry            & registry;
+        Event_Bus           & events;
+        const Type_Registry & types;
+        Resource_Manager    * resources;        // null in the unit tests: meshes and materials are skipped
+
+    public:
+
+        Scene (Registry & registry, Event_Bus & events, const Type_Registry & types, Resource_Manager * resources = nullptr);
+
+    public:
+
+        std::string to_text   () const;
+
+        /// Replaces every entity. If the text is not valid JSON, the current ones stay.
+        void        from_text (const std::string & text);
+
+        void save (const std::string & path) const;
+        void load (const std::string & path);
+
+        /// Saves an entity and its children as a prefab.
+        void   save_prefab (Entity root, const std::string & path) const;
+
+        /// Adds a copy of a prefab and returns its root.
+        Entity instantiate (const std::string & path);
+
+        /// The first entity with that Name, or null_entity.
+        Entity find (const std::string & name) const;
+
+    private:
+
+        std::string full_path (const std::string & path) const;
+    };
+
+    /// Entities whose Transform has `parent` as its parent.
+    std::vector< Entity > children_of    (Registry & registry, Entity parent);
+
+    /// Destroys an entity with its children, and theirs. Scripts do not get on_destroy.
+    void                  destroy_branch (Registry & registry, Entity root);
+
+}

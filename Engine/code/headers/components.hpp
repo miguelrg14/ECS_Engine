@@ -11,6 +11,7 @@
 #include "components/Mesh_Renderer.hpp"
 #include "components/Name.hpp"
 #include "components/Rigid_Body.hpp"
+#include "components/Scene_Tags.hpp"
 #include "components/Transform.hpp"
 #include "components/Velocity.hpp"
 #include "scripting/Script_Component.hpp"

@@ -3,7 +3,6 @@
 
 #include "Game_Rules.hpp"
 
-#include "Bob.hpp"
 #include "../Game_Components.hpp"
 #include "../Game_Events.hpp"
 
@@ -11,23 +10,8 @@
 
 using namespace engine;
 
-Game_Rules::Game_Rules (Entity given_player, const glm::vec3 & given_start, std::vector< glm::vec3 > given_orb_positions)
-:
-    player       (given_player),
-    start        (given_start ),
-    orb_positions(std::move(given_orb_positions))
-{
-}
-
 void Game_Rules::on_create ()
 {
-    orb_mesh = resources ()->mesh ("cube");
-
-    orb_material                    = std::make_shared< Material >();
-    orb_material->shader            = resources ()->shader ("lit");
-    orb_material->color             = { 1.f, 0.82f, 0.25f };
-    orb_material->receives_lighting = false;              // glows: always full colour
-
     subscribe< Trigger_Enter >([this] (const Trigger_Enter & event) { on_trigger (event); });
 
     start_round ();
@@ -58,26 +42,14 @@ void Game_Rules::start_round ()
 
     for (const glm::vec3 & position : orb_positions)
     {
-        const Entity orb = world.create ();
+        const Entity orb = spawn ("prefabs/orb.json");
 
-        world.add< Name          >(orb, "Orb");
-        world.add< Orb           >(orb);
-        world.add< Mesh_Renderer >(orb, orb_mesh, orb_material);
-        world.add< Velocity      >(orb, glm::vec3(0.f), glm::vec3(0.6f, 2.f, 0.3f));
-
-        Transform & transform = world.add< Transform >(orb);
-        transform.position = position;
-        transform.scale    = glm::vec3(0.35f);
-
-        // Bigger than the visible cube: easier to grab.
-        world.add< Box_Collider >(orb, glm::vec3(1.2f), glm::vec3(0.f), true, true);
-
-        world.add< Script_Component >(orb).bind< Bob >(0.2f, 2.5f);
+        world.get< Transform >(orb).position = position;
 
         orbs.push_back (orb);
     }
 
-    state = Game_State{};
+    state = { .time_limit = state.time_limit };
     state.total = int(orbs.size ());
 
     world.get< Transform >(player).position = start;

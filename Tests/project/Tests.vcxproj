@@ -50,10 +50,13 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalLibraryDirectories>$(EngineRoot)libraries\sdl\lib\windows\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>SDL2.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <PostBuildEvent>
       <Message>Running the unit tests</Message>
-      <Command>"$(TargetPath)"</Command>
+      <Command>if not exist "$(OutDir)SDL2.dll" copy /y "$(EngineRoot)libraries\sdl\lib\windows\x64\SDL2.dll" "$(OutDir)" &gt; nul
+"$(TargetPath)"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -67,10 +70,13 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
+      <AdditionalLibraryDirectories>$(EngineRoot)libraries\sdl\lib\windows\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>SDL2.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <PostBuildEvent>
       <Message>Running the unit tests</Message>
-      <Command>"$(TargetPath)"</Command>
+      <Command>if not exist "$(OutDir)SDL2.dll" copy /y "$(EngineRoot)libraries\sdl\lib\windows\x64\SDL2.dll" "$(OutDir)" &gt; nul
+"$(TargetPath)"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -84,6 +90,7 @@
     <ClCompile Include="..\code\Test_Systems.cpp" />
     <ClCompile Include="..\code\main.cpp" />
     <ClCompile Include="..\code\Test_Renderer.cpp" />
+    <ClCompile Include="..\code\Test_Scene.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Engine\project\Engine.vcxproj">

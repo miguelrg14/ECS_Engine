@@ -54,6 +54,9 @@
     <ClInclude Include="..\code\Benchmark.hpp">
       <Filter>code</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\Game_Types.hpp">
+      <Filter>code</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\Demo_Scene.cpp">
@@ -75,6 +78,9 @@
       <Filter>code\scripts</Filter>
     </ClCompile>
     <ClCompile Include="..\code\Benchmark.cpp">
+      <Filter>code</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\Game_Types.cpp">
       <Filter>code</Filter>
     </ClCompile>
   </ItemGroup>

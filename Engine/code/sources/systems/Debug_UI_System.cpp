@@ -12,6 +12,7 @@
 #include "renderer/Render_Command.hpp"
 #include "renderer/Renderer.hpp"
 #include "renderer/Shader.hpp"
+#include "scene/Scene.hpp"
 #include "systems/Collision_System.hpp"
 #include "systems/Physics_System.hpp"
 #include "systems/Input_System.hpp"
@@ -367,7 +368,7 @@ namespace engine
 
         if (ImGui::SmallButton ("Destroy"))
         {
-            registry.destroy (selected);
+            destroy_branch (registry, selected);
             selected = null_entity;
             ImGui::End ();
             return;

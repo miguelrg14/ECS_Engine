@@ -23,6 +23,12 @@ public:
     {
     }
 
+    void reflect (engine::Archive & archive)
+    {
+        archive.field ("amplitude", amplitude);
+        archive.field ("frequency", frequency);
+    }
+
     void on_create () override
     {
         base_height = get< engine::Transform >().position.y;

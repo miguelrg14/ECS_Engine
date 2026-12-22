@@ -12,8 +12,8 @@
 /// floor below, so they hold each other. R stacks them again, together with the new round.
 class Crate_Tower final : public engine::Script
 {
-    int   floors;
-    float size;                 // width and height of a crate
+    int   floors = 7;
+    float size   = 0.7f;        // width and height of a crate
 
     std::shared_ptr< engine::Mesh     > mesh;
     std::shared_ptr< engine::Material > light_material;
@@ -23,6 +23,8 @@ class Crate_Tower final : public engine::Script
 
 public:
 
+    Crate_Tower () = default;
+
     Crate_Tower (int given_floors, float given_size)
     :
         floors(given_floors),
@@ -30,11 +32,17 @@ public:
     {
     }
 
+    void reflect (engine::Archive & archive)
+    {
+        archive.field ("floors", floors);
+        archive.field ("size",   size);
+    }
+
     void on_create () override
     {
         mesh           = resources ()->mesh ("cube");
-        light_material = make_material ({ 1.00f, 0.80f, 0.50f });
-        dark_material  = make_material ({ 0.85f, 0.50f, 0.30f });
+        light_material = resources ()->material ("tower light");
+        dark_material  = resources ()->material ("tower dark");
 
         build ();
     }
@@ -45,15 +53,6 @@ public:
     }
 
 private:
-
-    std::shared_ptr< engine::Material > make_material (const glm::vec3 & color) const
-    {
-        auto material    = std::make_shared< engine::Material >();
-        material->shader = resources ()->shader  ("lit");
-        material->albedo = resources ()->texture ("textures/wood.png");
-        material->color  = color;
-        return material;
-    }
 
     void build ()
     {
@@ -73,6 +72,7 @@ private:
             const engine::Entity crate = world.create ();
 
             world.add< engine::Name          >(crate, "Tower crate");
+            world.add< engine::Transient     >(crate);
             world.add< engine::Mesh_Renderer >(crate, mesh, (floor / 2 + half) % 2 ? dark_material : light_material);
             world.add< engine::Box_Collider  >(crate);
             world.add< engine::Rigid_Body    >(crate);

@@ -64,6 +64,12 @@
     <Filter Include="libraries\imgui">
       <UniqueIdentifier>{A3F89CAB-C030-5888-8E1A-D2375A314460}</UniqueIdentifier>
     </Filter>
+    <Filter Include="code\headers\scene">
+      <UniqueIdentifier>{952BE16C-AAD0-5E03-AC6C-6C0F73ADC061}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="code\sources\scene">
+      <UniqueIdentifier>{F11E9C79-BCAC-5006-A13F-56235C762FDA}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\code\headers\Engine.hpp">
@@ -94,6 +100,9 @@
       <Filter>code\headers\components</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\components\Velocity.hpp">
+      <Filter>code\headers\components</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\components\Scene_Tags.hpp">
       <Filter>code\headers\components</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\core\Application.hpp">
@@ -204,6 +213,18 @@
     <ClInclude Include="..\code\headers\systems\Transform_System.hpp">
       <Filter>code\headers\systems</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\scene\Archive.hpp">
+      <Filter>code\headers\scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\scene\Scene.hpp">
+      <Filter>code\headers\scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\scene\Type_Registry.hpp">
+      <Filter>code\headers\scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\scene\Json_Archive.hpp">
+      <Filter>code\sources\scene</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp">
@@ -274,6 +295,15 @@
     </ClCompile>
     <ClCompile Include="..\code\sources\third_party\third_party.cpp">
       <Filter>code\sources\third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scene\Engine_Types.cpp">
+      <Filter>code\sources\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scene\Json_Archive.cpp">
+      <Filter>code\sources\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scene\Scene.cpp">
+      <Filter>code\sources\scene</Filter>
     </ClCompile>
     <ClCompile Include="..\..\libraries\imgui\source\imgui.cpp">
       <Filter>libraries\imgui</Filter>

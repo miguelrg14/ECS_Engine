@@ -1,0 +1,64 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#pragma once
+
+#include "ecs/Entity.hpp"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+#include <glm/gtc/quaternion.hpp>
+
+namespace engine
+{
+
+    class Mesh;
+    class Shader;
+    class Texture;
+
+    struct Material;
+
+    /// Visits the fields of a component or a script. Each type describes itself once:
+    ///
+    ///     void reflect (Archive & archive, Velocity & velocity)
+    ///     {
+    ///         archive.field ("linear",  velocity.linear);
+    ///         archive.field ("angular", velocity.angular);
+    ///     }
+    ///
+    /// and that one function saves it, loads it and draws its editor, depending on the
+    /// archive it is given. A field that is missing when loading keeps its value.
+    class Archive
+    {
+    public:
+
+        virtual ~Archive () = default;
+
+        virtual void field  (const char * name, bool                       & value) = 0;
+        virtual void field  (const char * name, int                        & value) = 0;
+        virtual void field  (const char * name, float                      & value) = 0;
+        virtual void field  (const char * name, std::string                & value) = 0;
+        virtual void field  (const char * name, glm::vec2                  & value) = 0;
+        virtual void field  (const char * name, glm::vec3                  & value) = 0;
+        virtual void field  (const char * name, glm::quat                  & value) = 0;
+        virtual void field  (const char * name, std::vector< glm::vec3 >   & value) = 0;
+        virtual void field  (const char * name, std::shared_ptr< Mesh     > & value) = 0;
+        virtual void field  (const char * name, std::shared_ptr< Material > & value) = 0;
+        virtual void field  (const char * name, std::shared_ptr< Shader   > & value) = 0;
+        virtual void field  (const char * name, std::shared_ptr< Texture  > & value) = 0;
+
+        /// An Entity is a number, so it needs a name of its own: in a file it is the
+        /// identifier of the entity inside that file, not its handle.
+        virtual void entity (const char * name, Entity & value) = 0;
+
+        /// Like `field` for a vec3, with the hint that it is a colour.
+        virtual void color  (const char * name, glm::vec3 & value) { field (name, value); }
+    };
+
+    void reflect (Archive & archive, Material & material);
+
+}

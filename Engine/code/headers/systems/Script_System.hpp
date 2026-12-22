@@ -13,6 +13,7 @@ namespace engine
 
     class Input;
     class Resource_Manager;
+    class Scene;
     class Window;
 
     /// Runs every Script of every Script_Component: on_create the first time,
@@ -29,6 +30,7 @@ namespace engine
         const Input      & input;
         Window           * window;
         Resource_Manager * resources;
+        Scene            * scene = nullptr;
 
         std::vector< Entity > snapshot;
         std::vector< Entity > to_destroy;
@@ -37,6 +39,9 @@ namespace engine
 
         Script_System (Registry & registry, Event_Bus & events, const Input & input,
                        Window * window = nullptr, Resource_Manager * resources = nullptr);
+
+        /// Lets scripts spawn prefabs.
+        void set_scene (Scene & given_scene) { scene = &given_scene; }
 
         void execute  (float delta_time) override;
 

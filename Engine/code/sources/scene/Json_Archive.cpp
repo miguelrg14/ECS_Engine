@@ -1,0 +1,213 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#include "Json_Archive.hpp"
+
+#include "resources/Resource_Manager.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <fstream>
+#include <stdexcept>
+#include <utility>
+
+namespace engine
+{
+
+    namespace
+    {
+
+        /// The double with the fewest digits that is still the same float: 0.3, not 0.30000001192092896.
+        double shortest (float value)
+        {
+            char text[32];
+            const auto written = std::to_chars (text, text + sizeof(text), value);
+
+            double result = 0.0;
+            std::from_chars (text, written.ptr, result);
+            return result;
+        }
+
+        Json to_json (const glm::vec3 & v) { return Json::array ({ shortest (v.x), shortest (v.y), shortest (v.z) }); }
+
+        glm::vec3 to_vec3 (const Json & json)
+        {
+            return { json.at (0).get< float >(), json.at (1).get< float >(), json.at (2).get< float >() };
+        }
+
+        template< typename T >
+        void write_resource (Json & object, const char * name, const std::shared_ptr< T > & value, const Resource_Manager * resources)
+        {
+            if (!value || !resources) return;
+
+            // Built in code and never given a name: it cannot be found again, so it is left out.
+            if (const std::string key = resources->name_of (*value); !key.empty ()) object[name] = key;
+        }
+
+    }
+
+    Json_Writer::Json_Writer (Json & given_object, const Resource_Manager * given_resources, std::function< int (Entity) > given_id_of)
+    :
+        object   (given_object   ),
+        resources(given_resources),
+        id_of    (std::move(given_id_of))
+    {
+    }
+
+    void Json_Writer::field (const char * name, bool        & value) { object[name] = value; }
+    void Json_Writer::field (const char * name, int         & value) { object[name] = value; }
+    void Json_Writer::field (const char * name, float       & value) { object[name] = shortest (value); }
+    void Json_Writer::field (const char * name, std::string & value) { object[name] = value; }
+    void Json_Writer::field (const char * name, glm::vec2   & value) { object[name] = Json::array ({ shortest (value.x), shortest (value.y) }); }
+    void Json_Writer::field (const char * name, glm::vec3   & value) { object[name] = to_json (value); }
+
+    void Json_Writer::field (const char * name, glm::quat & value)
+    {
+        object[name] = Json::array ({ shortest (value.x), shortest (value.y), shortest (value.z), shortest (value.w) });
+    }
+
+    void Json_Writer::field (const char * name, std::vector< glm::vec3 > & value)
+    {
+        Json list = Json::array ();
+        for (const glm::vec3 & item : value) list.push_back (to_json (item));
+        object[name] = std::move(list);
+    }
+
+    void Json_Writer::field (const char * name, std::shared_ptr< Mesh     > & value) { write_resource (object, name, value, resources); }
+    void Json_Writer::field (const char * name, std::shared_ptr< Material > & value) { write_resource (object, name, value, resources); }
+    void Json_Writer::field (const char * name, std::shared_ptr< Shader   > & value) { write_resource (object, name, value, resources); }
+    void Json_Writer::field (const char * name, std::shared_ptr< Texture  > & value) { write_resource (object, name, value, resources); }
+
+    void Json_Writer::entity (const char * name, Entity & value)
+    {
+        const int id = id_of ? id_of (value) : -1;
+
+        if (id >= 0) object[name] = id;
+    }
+
+    Json_Reader::Json_Reader (const Json & given_object, Resource_Manager * given_resources, std::function< Entity (int) > given_entity_of)
+    :
+        object   (given_object   ),
+        resources(given_resources),
+        entity_of(std::move(given_entity_of))
+    {
+    }
+
+    void Json_Reader::field (const char * name, bool        & value) { if (object.contains (name)) object[name].get_to (value); }
+    void Json_Reader::field (const char * name, int         & value) { if (object.contains (name)) object[name].get_to (value); }
+    void Json_Reader::field (const char * name, float       & value) { if (object.contains (name)) object[name].get_to (value); }
+    void Json_Reader::field (const char * name, std::string & value) { if (object.contains (name)) object[name].get_to (value); }
+    void Json_Reader::field (const char * name, glm::vec3   & value) { if (object.contains (name)) value = to_vec3 (object[name]); }
+
+    void Json_Reader::field (const char * name, glm::vec2 & value)
+    {
+        if (object.contains (name)) value = { object[name].at (0).get< float >(), object[name].at (1).get< float >() };
+    }
+
+    void Json_Reader::field (const char * name, glm::quat & value)
+    {
+        if (!object.contains (name)) return;
+
+        const Json & q = object[name];
+
+        value = glm::quat (q.at (3).get< float >(), q.at (0).get< float >(), q.at (1).get< float >(), q.at (2).get< float >());
+    }
+
+    void Json_Reader::field (const char * name, std::vector< glm::vec3 > & value)
+    {
+        if (!object.contains (name)) return;
+
+        value.clear ();
+        for (const Json & item : object[name]) value.push_back (to_vec3 (item));
+    }
+
+    void Json_Reader::field (const char * name, std::shared_ptr< Mesh > & value)
+    {
+        if (resources && object.contains (name)) value = resources->mesh (object[name].get< std::string >());
+    }
+
+    void Json_Reader::field (const char * name, std::shared_ptr< Material > & value)
+    {
+        if (resources && object.contains (name)) value = resources->material (object[name].get< std::string >());
+    }
+
+    void Json_Reader::field (const char * name, std::shared_ptr< Shader > & value)
+    {
+        if (resources && object.contains (name)) value = resources->shader (object[name].get< std::string >());
+    }
+
+    void Json_Reader::field (const char * name, std::shared_ptr< Texture > & value)
+    {
+        if (resources && object.contains (name)) value = resources->texture (object[name].get< std::string >());
+    }
+
+    void Json_Reader::entity (const char * name, Entity & value)
+    {
+        if (entity_of && object.contains (name)) value = entity_of (object[name].get< int >());
+    }
+
+    Json read_json_file (const std::string & path)
+    {
+        std::ifstream file (path, std::ios::binary);
+
+        if (!file) throw std::runtime_error ("JSON: cannot open '" + path + "'");
+
+        try
+        {
+            return Json::parse (file);
+        }
+        catch (const Json::exception & exception)
+        {
+            throw std::runtime_error ("JSON: '" + path + "': " + exception.what ());
+        }
+    }
+
+    namespace
+    {
+
+        void print (std::string & text, const Json & json, std::size_t indent)
+        {
+            const bool of_numbers = json.is_array () && std::ranges::all_of (json, [] (const Json & item) { return item.is_number (); });
+
+            if (!json.is_structured () || json.empty () || of_numbers)
+            {
+                text += json.dump ();
+                return;
+            }
+
+            const std::string margin (indent + 2, ' ');
+            bool              first = true;
+
+            text += json.is_object () ? "{" : "[";
+
+            for (const auto & [key, value] : json.items ())
+            {
+                text += first ? "\n" : ",\n";
+                text += margin;
+                if (json.is_object ()) text += Json(key).dump () + ": ";
+                print (text, value, indent + 2);
+                first = false;
+            }
+
+            text += '\n' + std::string(indent, ' ') + (json.is_object () ? '}' : ']');
+        }
+
+    }
+
+    std::string to_pretty_text (const Json & json)
+    {
+        std::string text;
+        print (text, json, 0);
+        return text + '\n';
+    }
+
+    void write_json_file (const std::string & path, const Json & json)
+    {
+        std::ofstream file (path, std::ios::binary);
+
+        file << to_pretty_text (json);
+
+        if (!file) throw std::runtime_error ("JSON: cannot write '" + path + "'");
+    }
+
+}

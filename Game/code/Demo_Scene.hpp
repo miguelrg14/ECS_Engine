@@ -7,8 +7,8 @@
 #include <memory>
 #include <vector>
 
-/// Builds the demo level and handles the keys that affect the whole program.
-/// The game itself is made of scripts and components:
+/// Loads the demo level (assets/scenes/arena.json) and handles the keys that affect the whole program.
+/// The game itself is made of the scripts and components named in that file:
 ///
 /// - Game_Rules          round, score and timer (on the "Game" entity, with Game_State).
 /// - Player_Controller   moves and jumps the player, publishes Jumped / Landed.
@@ -24,7 +24,6 @@ class Demo_Scene final : public engine::Task
 {
     engine::Application & application;
 
-    engine::Entity player        = engine::null_entity;
     engine::Entity follow_camera = engine::null_entity;
     engine::Entity fly_camera    = engine::null_entity;
     engine::Entity light_pivot   = engine::null_entity;
@@ -34,6 +33,7 @@ class Demo_Scene final : public engine::Task
     std::vector< std::shared_ptr< engine::Material > > crowd_materials;
 
     engine::Subscription landed_subscription;
+    engine::Subscription loaded_subscription;
 
     float title_timer = 0.f;
 
@@ -47,28 +47,7 @@ public:
 
 private:
 
-    engine::Entity create_object
-    (
-        const char * object_name,
-        std::shared_ptr< engine::Mesh > mesh,
-        std::shared_ptr< engine::Material > material,
-        const glm::vec3 & position,
-        const glm::vec3 & scale  = glm::vec3(1.f),
-        engine::Entity    parent = engine::null_entity
-    );
-
-    /// Visible, solid box: a unit cube scaled to `size` with a static collider.
-    engine::Entity create_block
-    (
-        const char * object_name,
-        const glm::vec3 & center,
-        const glm::vec3 & size,
-        std::shared_ptr< engine::Material > material
-    );
-
-    void build_arena   (std::shared_ptr< engine::Shader > shader);
-    void build_drone   (const std::vector< glm::vec3 > & route, float speed, std::shared_ptr< engine::Shader > shader);
-    void build_player  (std::shared_ptr< engine::Mesh > cube_mesh, std::shared_ptr< engine::Shader > shader);
+    void find_entities ();
     void switch_camera ();
     void toggle_crowd  ();
     void handle_input  ();

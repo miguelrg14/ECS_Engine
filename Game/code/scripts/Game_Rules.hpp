@@ -4,7 +4,6 @@
 #pragma once
 
 #include <Engine.hpp>
-#include <memory>
 #include <vector>
 
 /// The round: collect every orb before the time runs out; touching a drone
@@ -15,18 +14,21 @@
 /// results with Orb_Collected, Player_Caught and Round_Over.
 class Game_Rules final : public engine::Script
 {
-    engine::Entity player;
-    glm::vec3      start;
+    engine::Entity player = engine::null_entity;
+    glm::vec3      start { 0.f };
 
-    std::vector< glm::vec3 >          orb_positions;
-    std::shared_ptr< engine::Mesh     > orb_mesh;
-    std::shared_ptr< engine::Material > orb_material;
+    std::vector< glm::vec3 > orb_positions;
 
     std::vector< engine::Entity > orbs;
 
 public:
 
-    Game_Rules (engine::Entity given_player, const glm::vec3 & given_start, std::vector< glm::vec3 > given_orb_positions);
+    void reflect (engine::Archive & archive)
+    {
+        archive.entity ("player",        player);
+        archive.field  ("start",         start);
+        archive.field  ("orb_positions", orb_positions);
+    }
 
     void on_create ()                 override;
     void on_update (float delta_time) override;

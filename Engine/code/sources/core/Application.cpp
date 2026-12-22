@@ -25,6 +25,7 @@ namespace engine
     Application::Application (const Window::Settings & settings)
     :
         window          (settings),
+        scene           (registry, events, types, &resources),
         input_system    (input, window, kernel),
         script_system   (registry, events, input, &window, &resources),
         movement_system (registry),
@@ -36,6 +37,9 @@ namespace engine
         debug_ui_system (registry, kernel, window, input, input_system, renderer, render_system, physics_system, collision_system),
         present_system  (window)
     {
+        register_engine_types (types);
+        script_system.set_scene (scene);
+
         kernel.add (input_system    );
         kernel.add (script_system   );
         kernel.add (movement_system );

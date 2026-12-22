@@ -2,6 +2,8 @@
 // This code is released under the MIT License.
 
 #include "scripting/Script.hpp"
+#include "components/Scene_Tags.hpp"
+#include "scene/Scene.hpp"
 #include "systems/Script_System.hpp"
 
 namespace engine
@@ -14,6 +16,15 @@ namespace engine
         {
             for (Subscription & subscription : subscriptions) event_bus->unsubscribe (subscription);
         }
+    }
+
+    Entity Script::spawn (const std::string & prefab) const
+    {
+        if (!owner || !owner->scene) return null_entity;
+
+        const Entity root = owner->scene->instantiate (prefab);
+        registry ().add< Transient >(root);
+        return root;
     }
 
     void Script::destroy (Entity target) const

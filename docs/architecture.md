@@ -310,6 +310,21 @@ The normal matrix is computed in the vertex shader from the cofactors of the mod
 | 10,000 | 41.17 ms | 3.26 ms | 20 |
 | 50,000 | not measured | 8.42 ms | 22 |
 
+## Scenes and prefabs (phase 11)
+
+The level was C++ code. Now it is `assets/scenes/arena.json`, and the engine can save, load and copy entities.
+
+- **One description per type.** `reflect (Archive &, T &)` visits the fields of a component or a script. The same function saves it, loads it and (phase 13) draws its editor, depending on the archive: `Json_Writer`, `Json_Reader`, or the inspector.
+- **`Type_Registry`** finds types by the name used in the file. The engine registers its components and the game adds its own in `register_game_types`.
+- **References between entities** are saved as identifiers inside the file. Loading creates every entity first and fills them later, so the order does not matter.
+- **Assets** are saved by the name the `Resource_Manager` knows them by. Materials live in a library, `assets/materials.json`.
+- **Prefabs** use the same format. An instance stores the path and only the fields that differ, so a change in the prefab reaches every copy.
+- **`Transient`** marks what is created while playing (orbs, crates of the tower): it is not saved.
+
+After loading, every old handle is invalid. `Scene_Loaded` tells whoever kept one to look it up again. A file with broken JSON throws before the current entities are touched.
+
+The JSON library (nlohmann/json) is only included by the engine's `.cpp` files.
+
 ## Modules so far
 
 | Module | Files | Responsibility |

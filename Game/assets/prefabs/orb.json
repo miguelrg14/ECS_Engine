@@ -1,0 +1,40 @@
+{
+  "entities": [
+    {
+      "id": 0,
+      "components": {
+        "Name": {
+          "value": "Orb"
+        },
+        "Transform": {
+          "position": [0.0,1.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [0.35,0.35,0.35]
+        },
+        "Velocity": {
+          "linear": [0.0,0.0,0.0],
+          "angular": [0.6,2.0,0.3]
+        },
+        "Mesh_Renderer": {
+          "mesh": "cube",
+          "material": "orb",
+          "visible": true
+        },
+        "Box_Collider": {
+          "half_extents": [1.2,1.2,1.2],
+          "offset": [0.0,0.0,0.0],
+          "is_trigger": true,
+          "is_static": true
+        },
+        "Orb": {},
+        "Scripts": [
+          {
+            "type": "Bob",
+            "amplitude": 0.2,
+            "frequency": 2.5
+          }
+        ]
+      }
+    }
+  ]
+}

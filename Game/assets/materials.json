@@ -1,0 +1,84 @@
+{
+  "ground": {
+    "shader": "lit",
+    "albedo": "textures/wood.png",
+    "color": [1.0,1.0,1.0],
+    "uv_tiling": [15.0,15.0],
+    "specular": 0.1
+  },
+  "checker": {
+    "shader": "lit",
+    "albedo": "textures/uv-checker.png",
+    "color": [1.0,1.0,1.0],
+    "specular": 0.6,
+    "shininess": 64.0
+  },
+  "umbrella": {
+    "shader": "lit",
+    "albedo": "textures/umbrella.png",
+    "color": [1.0,1.0,1.0]
+  },
+  "plant": {
+    "shader": "lit",
+    "albedo": "textures/plant.png",
+    "color": [1.0,1.0,1.0],
+    "specular": 0.15
+  },
+  "light bulb": {
+    "shader": "lit",
+    "color": [1.0,0.9,0.6],
+    "receives_lighting": false
+  },
+  "wall": {
+    "shader": "lit",
+    "albedo": "textures/wood.png",
+    "color": [0.55,0.45,0.4],
+    "uv_tiling": [8.0,1.0]
+  },
+  "crate": {
+    "shader": "lit",
+    "albedo": "textures/wood.png",
+    "color": [1.0,0.85,0.65]
+  },
+  "tower light": {
+    "shader": "lit",
+    "albedo": "textures/wood.png",
+    "color": [1.0,0.8,0.5]
+  },
+  "tower dark": {
+    "shader": "lit",
+    "albedo": "textures/wood.png",
+    "color": [0.85,0.5,0.3]
+  },
+  "drone body": {
+    "shader": "lit",
+    "color": [0.25,0.27,0.32]
+  },
+  "drone rotor": {
+    "shader": "lit",
+    "color": [0.75,0.75,0.78]
+  },
+  "drone eye": {
+    "shader": "lit",
+    "color": [1.0,0.15,0.1],
+    "receives_lighting": false
+  },
+  "player body": {
+    "shader": "lit",
+    "color": [0.95,0.55,0.2]
+  },
+  "player head": {
+    "shader": "lit",
+    "albedo": "textures/uv-checker.png",
+    "color": [1.0,1.0,1.0]
+  },
+  "player eye": {
+    "shader": "lit",
+    "color": [0.1,0.1,0.12]
+  },
+  "orb": {
+    "shader": "lit",
+    "color": [1.0,0.82,0.25],
+    "receives_lighting": false
+  }
+}

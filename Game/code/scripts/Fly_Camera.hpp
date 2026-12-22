@@ -22,6 +22,12 @@ class Fly_Camera final : public engine::Script
 
 public:
 
+    void reflect (engine::Archive & archive)
+    {
+        archive.field ("speed",       speed);
+        archive.field ("sensitivity", sensitivity);
+    }
+
     void on_update (float delta_time) override;
 
 private:
