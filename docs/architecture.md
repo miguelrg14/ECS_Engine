@@ -396,6 +396,41 @@ Time per frame of `--benchmark`, without vsync, median of three runs of each ver
 
 With few entities there is nothing to gain: the loops fit in one piece. The first row is within the noise of the measurement.
 
+## Image (phase 16)
+
+A frame of the `Renderer` has more steps now:
+
+```text
+begin_frame   sky and its light, only if the sun or the settings changed
+flush         4 shadow maps → depth at half resolution → ambient occlusion → objects → sky behind them
+end_frame     resolve the samples → bloom → tone mapping
+```
+
+**Materials** can have a normal map, a surface map (red: light that reaches it, green: roughness, blue: metallic, as in glTF) and an emission map. The shader finds the axes of the texture from how it changes on the screen, so meshes do not store tangents. The glTF loader reads the three maps. `tools/make_surface_maps.js` computes them from a colour texture: that is where the relief of the wood comes from.
+
+**Sky.** `Sky` integrates the light that the air scatters along each direction (Rayleigh, Mie, ozone, and an approximation of the light that turns more than once) into a cube map. The sunlight that reaches the ground comes from the same numbers, so a low sun is orange by itself. Two more cube maps come from that one: the light on a matte surface, and the reflections, more blurred the rougher the surface. The fog takes the colour of the sky at the horizon.
+
+**Shadows.** Four maps of 2048 x 2048, each one around a slice of the view. A slice is wrapped in a sphere, whose size does not change when the camera turns, and moves in whole texels: the edges do not shimmer. The shader takes the first map that contains the point. An object that is entirely inside one map is not drawn in the next ones.
+
+**Ambient occlusion** only darkens the light of the sky, not the sun or the lamps. It is computed at half resolution, and each pixel takes the values of its own distance, so it does not leak from one object to another.
+
+**Bloom** has no threshold: the image is made smaller six times and added again.
+
+**In the scene file.** `Environment_Component` holds sky, fog, shadows and exposure, so each level keeps its own and the editor can undo its changes.
+
+A value that is not a number in one pixel becomes a black square after the bloom. Two operations could give it by rounding, a power of a number slightly under zero; both are fixed at the source, and the bloom also ignores such pixels, because a shader being edited can produce them.
+
+Time per frame of `--benchmark`, without vsync, median of three alternating runs (GTX 1660 Ti, 1280 x 720). Both columns were measured on the same day, with more background load than the table of phase 15:
+
+| Moving cubes | Phase 15 | Phase 16 |
+|---:|---:|---:|
+| 0 | 1.66 ms | 2.55 ms |
+| 1,000 | 1.68 ms | 2.60 ms |
+| 10,000 | 3.14 ms | 5.22 ms |
+| 50,000 | 7.72 ms | 9.70 ms |
+
+Limits: no transparency, no reflections of the scene itself (only of the sky), and no light from the moon.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
@@ -432,7 +467,9 @@ With few entities there is nothing to gain: the loops fit in one piece. The firs
 | `systems/Input_System` | `Input_System.hpp/.cpp` | Fills `Input` from the SDL event queue. |
 | `systems/Present_System` | `Present_System.hpp` | Swaps the window buffers at the end of the frame. |
 | `renderer/*` | `Shader`, `Texture`, `Mesh`, `Model_Loader`, `Material`, `Camera`, `Renderer`, `Render_Command` | See the renderer section above. |
-| `renderer/Frustum`, `Lighting`, `Render_Target` | | What a camera sees; lights and environment of a frame; HDR image and shadow map. |
+| `renderer/Frustum`, `Lighting`, `Render_Target` | | What a camera sees; lights and environment of a frame; HDR image and shadow maps. |
+| `renderer/Sky`, `Ambient_Occlusion`, `Bloom`, `Screen_Pass` | | Sky and the light that comes from it; effects over the whole screen. |
+| `components/Environment_Component` | `Environment_Component.hpp` | Sky, fog, shadows and exposure of a scene. |
 | `resources/Resource_Manager` | `Resource_Manager.hpp/.cpp` | Asset cache by path, material library, background loading of textures, hot reload. |
 | `systems/Loading_System` | `Loading_System.hpp` | Gives the GPU the textures that are ready. |
 | `scene/*` | `Archive`, `Type_Registry`, `Scene`, `Json_Archive` | Description of the types, and scenes and prefabs in JSON. |

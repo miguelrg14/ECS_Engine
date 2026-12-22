@@ -9,6 +9,7 @@
 #include "components/Audio_Source.hpp"
 #include "components/Box_Collider.hpp"
 #include "components/Camera_Component.hpp"
+#include "components/Environment_Component.hpp"
 #include "components/Light_Component.hpp"
 #include "components/Mesh_Renderer.hpp"
 #include "components/Name.hpp"

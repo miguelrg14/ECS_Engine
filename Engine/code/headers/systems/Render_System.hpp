@@ -4,6 +4,7 @@
 #pragma once
 
 #include "System.hpp"
+#include "components/Environment_Component.hpp"
 #include "renderer/Renderer.hpp"
 
 #include <functional>
@@ -26,12 +27,10 @@ namespace engine
         Renderer & renderer;
         Window   & window;
 
-        Fog         fog;
-        Environment environment;
+        Environment_Component own_environment;              // for scenes without one
 
         std::vector< std::function< void () > > passes;
 
-        glm::vec3  clear_color   { 0.08f, 0.10f, 0.14f };   // used when fog is off
         bool       warned_no_camera = false;
         bool       wireframe        = false;
 
@@ -47,10 +46,8 @@ namespace engine
 
     public:
 
-        Fog       & get_fog         ()       { return fog; }
-        Environment & get_environment () { return environment; }
-        glm::vec3 & get_clear_color ()       { return clear_color; }
-        void        set_clear_color (const glm::vec3 & color) { clear_color = color; }
+        /// The one of the scene, or the system's own if the scene has none. Do not keep the reference.
+        Environment_Component & get_environment ();
 
         bool        is_wireframe    () const { return wireframe; }
         void        set_wireframe   (bool enabled) { wireframe = enabled; }

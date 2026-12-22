@@ -27,6 +27,7 @@ class Demo_Scene final : public engine::Task
     engine::Entity follow_camera = engine::null_entity;
     engine::Entity fly_camera    = engine::null_entity;
     engine::Entity light_pivot   = engine::null_entity;
+    engine::Entity sun           = engine::null_entity;
     engine::Entity game          = engine::null_entity;
 
     std::vector< engine::Entity > crowd;
@@ -50,7 +51,7 @@ private:
     void find_entities ();
     void switch_camera ();
     void toggle_crowd  ();
-    void handle_input  ();
+    void handle_input  (float delta_time);
     void update_title  ();
     void draw_hud      ();
     void add_debug_ui  ();

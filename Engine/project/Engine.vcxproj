@@ -70,6 +70,7 @@
     <ClInclude Include="..\code\headers\components\Animator.hpp" />
     <ClInclude Include="..\code\headers\components\Audio_Source.hpp" />
     <ClInclude Include="..\code\headers\components\Particle_Emitter.hpp" />
+    <ClInclude Include="..\code\headers\components\Environment_Component.hpp" />
     <ClInclude Include="..\code\headers\core\Application.hpp" />
     <ClInclude Include="..\code\headers\core\Input.hpp" />
     <ClInclude Include="..\code\headers\core\Kernel.hpp" />
@@ -96,6 +97,9 @@
     <ClInclude Include="..\code\headers\renderer\Frustum.hpp" />
     <ClInclude Include="..\code\headers\renderer\Lighting.hpp" />
     <ClInclude Include="..\code\headers\renderer\Render_Target.hpp" />
+    <ClInclude Include="..\code\headers\renderer\Ambient_Occlusion.hpp" />
+    <ClInclude Include="..\code\headers\renderer\Bloom.hpp" />
+    <ClInclude Include="..\code\headers\renderer\Sky.hpp" />
     <ClInclude Include="..\code\headers\resources\Resource_Manager.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script_Component.hpp" />
@@ -126,6 +130,7 @@
     <ClInclude Include="..\code\headers\animation\Skeleton.hpp" />
     <ClInclude Include="..\code\headers\audio\Audio.hpp" />
     <ClInclude Include="..\code\headers\audio\Mixer.hpp" />
+    <ClInclude Include="..\code\sources\renderer\Screen_Pass.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp" />
@@ -143,6 +148,10 @@
     <ClCompile Include="..\code\sources\renderer\Shader.cpp" />
     <ClCompile Include="..\code\sources\renderer\Texture.cpp" />
     <ClCompile Include="..\code\sources\renderer\Render_Target.cpp" />
+    <ClCompile Include="..\code\sources\renderer\Ambient_Occlusion.cpp" />
+    <ClCompile Include="..\code\sources\renderer\Bloom.cpp" />
+    <ClCompile Include="..\code\sources\renderer\Screen_Pass.cpp" />
+    <ClCompile Include="..\code\sources\renderer\Sky.cpp" />
     <ClCompile Include="..\code\sources\resources\Resource_Manager.cpp" />
     <ClCompile Include="..\code\sources\scripting\Script.cpp" />
     <ClCompile Include="..\code\sources\systems\Collision_System.cpp" />

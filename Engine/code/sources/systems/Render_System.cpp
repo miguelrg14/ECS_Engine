@@ -40,10 +40,12 @@ namespace engine
                 warned_no_camera = true;
             }
 
-            Render_Command::set_clear_color (glm::vec4(clear_color, 1.f));
+            Render_Command::set_clear_color (glm::vec4(get_environment ().clear_color, 1.f));
             Render_Command::clear ();
             return;
         }
+
+        const auto & [environment, fog, clear_color] = get_environment ();
 
         frame.width                = int(window.get_width  ());
         frame.height               = int(window.get_height ());
@@ -72,6 +74,15 @@ namespace engine
         for (auto & pass : passes) pass ();
 
         renderer.end_frame ();
+    }
+
+    Environment_Component & Render_System::get_environment ()
+    {
+        Environment_Component * found = nullptr;
+
+        registry.view< Environment_Component >().each ([&found] (Environment_Component & component) { if (!found) found = &component; });
+
+        return found ? *found : own_environment;
     }
 
     bool Render_System::find_camera (glm::mat4 & view, glm::mat4 & projection)

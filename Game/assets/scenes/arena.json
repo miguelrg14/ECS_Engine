@@ -4,6 +4,30 @@
       "id": 0,
       "components": {
         "Name": {
+          "value": "Environment"
+        },
+        "Environment": {
+          "physical_sky": true,
+          "sky_brightness": 1.6,
+          "ground_color": [0.5,0.42,0.34],
+          "ambient": 1.0,
+          "exposure": 1.0,
+          "bloom": 0.05,
+          "shadows": true,
+          "shadow_distance": 70.0,
+          "occlusion": true,
+          "occlusion_radius": 0.7,
+          "occlusion_strength": 1.4,
+          "fog": true,
+          "fog_start": 25.0,
+          "fog_end": 65.0
+        }
+      }
+    },
+    {
+      "id": 1,
+      "components": {
+        "Name": {
           "value": "Ground"
         },
         "Transform": {
@@ -25,7 +49,7 @@
       }
     },
     {
-      "id": 1,
+      "id": 2,
       "components": {
         "Name": {
           "value": "Umbrella"
@@ -43,7 +67,7 @@
       }
     },
     {
-      "id": 2,
+      "id": 3,
       "components": {
         "Name": {
           "value": "Plant"
@@ -67,7 +91,7 @@
       }
     },
     {
-      "id": 3,
+      "id": 4,
       "components": {
         "Name": {
           "value": "Cube"
@@ -102,7 +126,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 5,
       "components": {
         "Name": {
           "value": "Moon"
@@ -111,7 +135,7 @@
           "position": [1.3,0.0,0.0],
           "rotation": [0.0,0.0,0.0,1.0],
           "scale": [0.3,0.3,0.3],
-          "parent": 3
+          "parent": 4
         },
         "Velocity": {
           "linear": [0.0,0.0,0.0],
@@ -125,7 +149,7 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "components": {
         "Name": {
           "value": "Light pivot"
@@ -142,7 +166,7 @@
       }
     },
     {
-      "id": 6,
+      "id": 7,
       "components": {
         "Name": {
           "value": "Light"
@@ -151,7 +175,7 @@
           "position": [6.0,0.0,0.0],
           "rotation": [0.0,0.0,0.0,1.0],
           "scale": [0.2,0.2,0.2],
-          "parent": 5
+          "parent": 6
         },
         "Mesh_Renderer": {
           "mesh": "cube",
@@ -166,7 +190,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 8,
       "components": {
         "Name": {
           "value": "Sun"
@@ -183,7 +207,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 9,
       "components": {
         "Name": {
           "value": "Wall north"
@@ -207,7 +231,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 10,
       "components": {
         "Name": {
           "value": "Wall south"
@@ -231,7 +255,7 @@
       }
     },
     {
-      "id": 10,
+      "id": 11,
       "components": {
         "Name": {
           "value": "Wall west"
@@ -255,7 +279,7 @@
       }
     },
     {
-      "id": 11,
+      "id": 12,
       "components": {
         "Name": {
           "value": "Wall east"
@@ -279,7 +303,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 13,
       "components": {
         "Name": {
           "value": "Crate 1"
@@ -303,7 +327,7 @@
       }
     },
     {
-      "id": 13,
+      "id": 14,
       "components": {
         "Name": {
           "value": "Crate 2"
@@ -327,7 +351,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 15,
       "components": {
         "Name": {
           "value": "Crate 3"
@@ -351,7 +375,7 @@
       }
     },
     {
-      "id": 15,
+      "id": 16,
       "components": {
         "Name": {
           "value": "Crate 4"
@@ -375,7 +399,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 17,
       "components": {
         "Name": {
           "value": "Crate 5"
@@ -399,7 +423,7 @@
       }
     },
     {
-      "id": 17,
+      "id": 18,
       "components": {
         "Name": {
           "value": "Crate 6"
@@ -423,7 +447,7 @@
       }
     },
     {
-      "id": 18,
+      "id": 19,
       "components": {
         "Name": {
           "value": "Crate tower"
@@ -443,7 +467,7 @@
       }
     },
     {
-      "id": 19,
+      "id": 20,
       "prefab": "prefabs/drone.json",
       "components": {
         "Transform": {
@@ -469,7 +493,7 @@
       }
     },
     {
-      "id": 20,
+      "id": 21,
       "prefab": "prefabs/drone.json",
       "components": {
         "Transform": {
@@ -493,7 +517,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 22,
       "prefab": "prefabs/drone.json",
       "components": {
         "Transform": {
@@ -517,7 +541,7 @@
       }
     },
     {
-      "id": 22,
+      "id": 23,
       "components": {
         "Name": {
           "value": "Follow camera"
@@ -536,7 +560,7 @@
         "Scripts": [
           {
             "type": "Follow_Camera",
-            "target": 24,
+            "target": 25,
             "pitch": -24.0,
             "distance": 6.5,
             "sensitivity": 0.15,
@@ -547,7 +571,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 24,
       "components": {
         "Name": {
           "value": "Fly camera"
@@ -573,7 +597,7 @@
       }
     },
     {
-      "id": 24,
+      "id": 25,
       "components": {
         "Name": {
           "value": "Player"
@@ -592,7 +616,7 @@
         "Scripts": [
           {
             "type": "Player_Controller",
-            "camera": 22,
+            "camera": 23,
             "walk_speed": 4.0,
             "run_speed": 7.5,
             "jump_speed": 8.0,
@@ -606,7 +630,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 26,
       "components": {
         "Name": {
           "value": "Player body"
@@ -615,7 +639,7 @@
           "position": [0.0,0.55,0.0],
           "rotation": [0.0,0.0,0.0,1.0],
           "scale": [0.7,1.1,0.45],
-          "parent": 24
+          "parent": 25
         },
         "Mesh_Renderer": {
           "mesh": "cube",
@@ -625,7 +649,7 @@
       }
     },
     {
-      "id": 26,
+      "id": 27,
       "components": {
         "Name": {
           "value": "Player head"
@@ -634,7 +658,7 @@
           "position": [0.0,1.35,0.0],
           "rotation": [0.0,0.0,0.0,1.0],
           "scale": [0.45,0.45,0.45],
-          "parent": 24
+          "parent": 25
         },
         "Mesh_Renderer": {
           "mesh": "cube",
@@ -644,7 +668,7 @@
       }
     },
     {
-      "id": 27,
+      "id": 28,
       "components": {
         "Name": {
           "value": "Player eye L"
@@ -653,26 +677,7 @@
           "position": [-0.18,0.08,-0.5],
           "rotation": [0.0,0.0,0.0,1.0],
           "scale": [0.16,0.16,0.06],
-          "parent": 26
-        },
-        "Mesh_Renderer": {
-          "mesh": "cube",
-          "material": "player eye",
-          "visible": true
-        }
-      }
-    },
-    {
-      "id": 28,
-      "components": {
-        "Name": {
-          "value": "Player eye R"
-        },
-        "Transform": {
-          "position": [0.18,0.08,-0.5],
-          "rotation": [0.0,0.0,0.0,1.0],
-          "scale": [0.16,0.16,0.06],
-          "parent": 26
+          "parent": 27
         },
         "Mesh_Renderer": {
           "mesh": "cube",
@@ -683,6 +688,25 @@
     },
     {
       "id": 29,
+      "components": {
+        "Name": {
+          "value": "Player eye R"
+        },
+        "Transform": {
+          "position": [0.18,0.08,-0.5],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [0.16,0.16,0.06],
+          "parent": 27
+        },
+        "Mesh_Renderer": {
+          "mesh": "cube",
+          "material": "player eye",
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": 30,
       "components": {
         "Name": {
           "value": "Fox"
@@ -701,7 +725,7 @@
         "Scripts": [
           {
             "type": "Companion",
-            "target": 24,
+            "target": 25,
             "near_distance": 1.8,
             "run_distance": 4.5,
             "walk_speed": 2.2,
@@ -711,7 +735,7 @@
       }
     },
     {
-      "id": 30,
+      "id": 31,
       "components": {
         "Name": {
           "value": "Fox body"
@@ -720,7 +744,7 @@
           "position": [0.0,0.0,0.0],
           "rotation": [0.0,1.0,0.0,0.0],
           "scale": [0.011,0.011,0.011],
-          "parent": 29
+          "parent": 30
         },
         "Mesh_Renderer": {
           "mesh": "models/Fox.glb",
@@ -736,7 +760,7 @@
       }
     },
     {
-      "id": 31,
+      "id": 32,
       "components": {
         "Name": {
           "value": "Game"
@@ -750,7 +774,7 @@
           },
           {
             "type": "Game_Rules",
-            "player": 24,
+            "player": 25,
             "start": [0.0,0.0,6.0],
             "orb_positions": [
               [9.0,1.0,9.0],
@@ -764,7 +788,7 @@
       }
     },
     {
-      "id": 32,
+      "id": 33,
       "components": {
         "Name": {
           "value": "Music"

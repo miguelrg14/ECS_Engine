@@ -38,7 +38,7 @@ namespace engine
     /// - Scene:     every entity as a tree that follows Transform::parent, with a filter.
     /// - Inspector: the selected entity's components, editable live. The ones registered in
     ///              Type_Registry can also be added and removed.
-    /// - Render:    fog, clear colour, wireframe, vsync and collider boxes.
+    /// - Render:    sky, fog, bloom, shadows, occlusion, wireframe, vsync and collider boxes.
     ///
     /// The game can add its own always-visible overlays (a HUD) with add_overlay
     /// and editors for its own components with add_inspector.

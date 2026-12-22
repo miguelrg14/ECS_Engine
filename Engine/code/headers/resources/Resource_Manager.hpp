@@ -11,6 +11,7 @@
 #include "renderer/Shader.hpp"
 #include "renderer/Texture.hpp"
 
+#include <array>
 #include <filesystem>
 #include <future>
 #include <memory>
@@ -31,7 +32,7 @@ namespace engine
         std::string root;
 
         std::unordered_map< std::string, std::shared_ptr< Shader  > > shaders;
-        std::unordered_map< std::string, std::shared_ptr< Texture > > textures;
+        std::array< std::unordered_map< std::string, std::shared_ptr< Texture > >, 4 > textures;        // one per Texture_Use
         std::unordered_map< std::string, std::shared_ptr< Mesh    > > meshes;
         std::unordered_map< std::string, std::shared_ptr< Material > > materials;
         std::unordered_map< std::string, std::shared_ptr< Model    > > models;
@@ -42,6 +43,7 @@ namespace engine
         {
             std::string                path;
             std::shared_ptr< Texture > texture;
+            Texture_Use                use;
             std::future< Image >       image;
         };
 
@@ -57,7 +59,7 @@ namespace engine
         /// "lit" loads shaders/lit.vert and shaders/lit.frag.
         std::shared_ptr< Shader  > shader  (const std::string & name);
 
-        /// From now on textures are read by the workers: texture () returns a white one at once,
+        /// From now on textures are read by the workers: texture () returns a neutral one at once,
         /// which becomes the real one some frames later.
         void set_jobs (Job_System & given_jobs) { jobs = &given_jobs; }
 
@@ -70,8 +72,8 @@ namespace engine
 
         std::size_t get_pending_loads () const { return loads.size (); }
 
-        /// "textures/wood.png", or "models/Fox.glb" for the texture inside a glTF file.
-        std::shared_ptr< Texture > texture (const std::string & path);
+        /// "textures/wood.png", or "models/Fox.glb" for the texture of that use inside a glTF file.
+        std::shared_ptr< Texture > texture (const std::string & path, Texture_Use use = Texture_Use::color);
 
         /// "models/Umbrella.obj", "models/Fox.glb", or the built-in "cube" and "plane", one unit in size.
         std::shared_ptr< Mesh    > mesh    (const std::string & path);
@@ -113,7 +115,7 @@ namespace engine
         std::vector< std::string > mesh_names     () const;
         std::vector< std::string > model_names    () const;
         std::vector< std::string > sound_names    () const;
-        std::vector< std::string > texture_names  () const;
+        std::vector< std::string > texture_names  (Texture_Use use) const;
 
         /// Releases every cached asset. Objects still held elsewhere stay alive.
         void clear ();
@@ -124,7 +126,8 @@ namespace engine
 
         void finish (Load & load);
 
-        bool has_changed (const std::string & path);
+        /// `reader` tells apart two assets made from the same file.
+        bool has_changed (const std::string & path, std::size_t reader = 0);
     };
 
 }

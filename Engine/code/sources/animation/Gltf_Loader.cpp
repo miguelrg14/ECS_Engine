@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -104,26 +105,75 @@ namespace engine
             }
         }
 
-        std::shared_ptr< Texture > load_texture (const cgltf_data & data, const std::string & path)
+        std::optional< Image > read_image (const cgltf_texture_view & view, const std::string & path)
+        {
+            if (!view.texture || !view.texture->image) return std::nullopt;
+
+            const cgltf_image & image = *view.texture->image;
+
+            // Rows are not turned over: glTF counts them from the top.
+
+            if (image.buffer_view)
+            {
+                const auto * bytes = static_cast< const std::uint8_t * >(image.buffer_view->buffer->data) + image.buffer_view->offset;
+                return Image::from_memory (bytes, image.buffer_view->size, path);
+            }
+
+            if (image.uri) return Image::from_file ((std::filesystem::path (path).parent_path () / image.uri).string (), false);
+
+            return std::nullopt;
+        }
+
+        /// Changes one channel (0 to 3) of every pixel.
+        template< typename Function >
+        void for_each_pixel (const Image & image, int channel, Function && change)
+        {
+            for (int i = 0; i < image.width * image.height; ++i)
+            {
+                std::uint8_t & value = image.pixels.get ()[i * 4 + channel];
+                value = change (value);
+            }
+        }
+
+        void load_textures (const cgltf_data & data, const std::string & path, Model & model)
         {
             for (cgltf_size i = 0; i < data.materials_count; ++i)
             {
-                const cgltf_texture * texture = data.materials[i].pbr_metallic_roughness.base_color_texture.texture;
+                const cgltf_material               & material = data.materials[i];
+                const cgltf_pbr_metallic_roughness & pbr      = material.pbr_metallic_roughness;
 
-                if (!texture || !texture->image) continue;
-
-                const cgltf_image & image = *texture->image;
-
-                if (image.buffer_view)
+                if (!model.texture)
                 {
-                    const auto * bytes = static_cast< const std::uint8_t * >(image.buffer_view->buffer->data) + image.buffer_view->offset;
-                    return Texture::from_memory (bytes, image.buffer_view->size, path);
+                    if (const auto image = read_image (pbr.base_color_texture, path)) model.texture = std::make_shared< Texture >(*image);
                 }
 
-                if (image.uri) return Texture::from_file ((std::filesystem::path (path).parent_path () / image.uri).string (), false);
-            }
+                if (!model.normal_map)
+                {
+                    if (const auto image = read_image (material.normal_texture, path))
+                    {
+                        // Its green points to the top of the image, which here is where v is 0.
+                        for_each_pixel (*image, 1, [] (std::uint8_t green) { return std::uint8_t(255 - green); });
+                        model.normal_map = std::make_shared< Texture >(*image, Texture_Use::normal);
+                    }
+                }
 
-            return nullptr;
+                if (!model.surface_map)
+                {
+                    if (const auto image = read_image (pbr.metallic_roughness_texture, path))
+                    {
+                        // Red is the occlusion only when the file says that it is the same image.
+                        const bool has_occlusion = material.occlusion_texture.texture && material.occlusion_texture.texture->image == pbr.metallic_roughness_texture.texture->image;
+
+                        if (!has_occlusion) for_each_pixel (*image, 0, [] (std::uint8_t ) { return std::uint8_t(255); });
+                        model.surface_map = std::make_shared< Texture >(*image, Texture_Use::surface);
+                    }
+                }
+
+                if (!model.emission_map)
+                {
+                    if (const auto image = read_image (material.emissive_texture, path)) model.emission_map = std::make_shared< Texture >(*image, Texture_Use::emission);
+                }
+            }
         }
 
         void add_node (const cgltf_node & node, int parent, Skeleton & skeleton, Node_Indices & indices)
@@ -257,8 +307,9 @@ namespace engine
             load_skeleton (*data, *skin, *model);
         }
 
-        model->mesh    = std::make_shared< Mesh >(vertices, indices, skin_vertices);
-        model->texture = load_texture (*data, path);
+        model->mesh = std::make_shared< Mesh >(vertices, indices, skin_vertices);
+
+        load_textures (*data, path, *model);
 
         log_info ("Model: %s (%zu vertices, %zu triangles, %zu bones, %zu clips)",
                   path.c_str (), vertices.size (), indices.size () / 3, model->skeleton.joints.size (), model->clips.size ());

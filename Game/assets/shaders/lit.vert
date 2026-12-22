@@ -20,9 +20,11 @@ struct Material
 {
     vec3  color;
     vec2  uv_tiling;
+    float normal_strength;
     float metallic;
     float roughness;
     float emission;
+    bool  has_emission_map;
 };
 
 uniform Material material;

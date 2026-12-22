@@ -123,11 +123,11 @@ namespace engine
 
     void Ui_Archive::field (const char * , std::shared_ptr< Shader > & ) {}          // chosen in the material library
 
-    void Ui_Archive::field (const char * name, std::shared_ptr< Texture > & value)
+    void Ui_Archive::field (const char * name, std::shared_ptr< Texture > & value, Texture_Use use)
     {
         if (!resources) return;
         std::string current = value ? resources->name_of (*value) : "";
-        if (choose (pretty (name), current, resources->texture_names ())) value = resources->texture (current);
+        if (choose (pretty (name), current, resources->texture_names (use))) value = resources->texture (current, use);
     }
 
     void Ui_Archive::entity (const char * name, Entity & value)

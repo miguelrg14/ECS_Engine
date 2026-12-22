@@ -76,15 +76,22 @@ namespace engine
         return shaders.emplace (name, std::move(loaded)).first->second;
     }
 
-    std::shared_ptr< Texture > Resource_Manager::texture (const std::string & path)
+    std::shared_ptr< Texture > Resource_Manager::texture (const std::string & path, Texture_Use use)
     {
-        if (auto found = textures.find (path); found != textures.end ()) return found->second;
+        auto & cache = textures[std::size_t(use)];
+
+        if (auto found = cache.find (path); found != cache.end ()) return found->second;
 
         if (is_gltf (path))
         {
-            const auto embedded = model (path)->texture;
-            if (!embedded) throw std::runtime_error ("Resources: '" + path + "' has no texture");
-            return textures.emplace (path, embedded).first->second;
+            const auto loaded   = model (path);
+            const auto embedded = use == Texture_Use::normal   ? loaded->normal_map
+                                : use == Texture_Use::surface  ? loaded->surface_map
+                                : use == Texture_Use::emission ? loaded->emission_map
+                                :                                loaded->texture;
+
+            if (!embedded) throw std::runtime_error ("Resources: '" + path + "' has no texture of that kind");
+            return cache.emplace (path, embedded).first->second;
         }
 
         if (jobs)
@@ -92,32 +99,32 @@ namespace engine
             // A missing file is a mistake in the scene: better to know now.
             if (!std::filesystem::exists (root + path)) throw std::runtime_error ("Resources: cannot open '" + root + path + "'");
 
-            auto blank = Texture::from_color (glm::vec4(1.f));
+            auto blank = Texture::neutral (use);
 
-            loads.push_back ({ path, blank, jobs->run ([file = root + path] { return Image::from_file (file); }) });
+            loads.push_back ({ path, blank, use, jobs->run ([file = root + path] { return Image::from_file (file); }) });
 
-            return textures.emplace (path, std::move(blank)).first->second;
+            return cache.emplace (path, std::move(blank)).first->second;
         }
 
-        auto loaded = Texture::from_file (root + path);
+        auto loaded = Texture::from_file (root + path, use);
 
         log_info ("Resources: texture %s (%dx%d)", path.c_str (), loaded->get_width (), loaded->get_height ());
 
-        return textures.emplace (path, std::move(loaded)).first->second;
+        return cache.emplace (path, std::move(loaded)).first->second;
     }
 
     void Resource_Manager::finish (Load & load)
     {
         try
         {
-            Texture loaded (load.image.get ());
+            Texture loaded (load.image.get (), load.use);
             load.texture->take (loaded);
 
             log_info ("Resources: texture %s (%dx%d)", load.path.c_str (), load.texture->get_width (), load.texture->get_height ());
         }
         catch (const std::exception & exception)
         {
-            log_error ("%s", exception.what ());                // it stays white
+            log_error ("%s", exception.what ());                // it stays neutral
         }
     }
 
@@ -231,14 +238,14 @@ namespace engine
         return to_pretty_text (library);
     }
 
-    bool Resource_Manager::has_changed (const std::string & path)
+    bool Resource_Manager::has_changed (const std::string & path, std::size_t reader)
     {
         std::error_code error;
         const auto time = std::filesystem::last_write_time (path, error);
 
         if (error) return false;                    // being replaced by an editor: next time
 
-        const auto [entry, is_new] = file_times.try_emplace (path, time);
+        const auto [entry, is_new] = file_times.try_emplace (std::to_string (reader) + path, time);
 
         return !is_new && std::exchange (entry->second, time) != time;
     }
@@ -266,24 +273,31 @@ namespace engine
             }
         }
 
-        for (auto & [path, texture] : textures)
+        for (std::size_t use = 0; use < textures.size (); ++use)
         {
-            if (is_gltf (path) || !has_changed (root + path)) continue;
+            for (auto & [path, texture] : textures[use])
+            {
+                if (is_gltf (path) || !has_changed (root + path, use)) continue;
 
-            try
-            {
-                texture->take (*Texture::from_file (root + path));
-                log_info ("Resources: texture %s reloaded", path.c_str ());
-            }
-            catch (const std::exception & exception)
-            {
-                log_error ("%s", exception.what ());
+                try
+                {
+                    texture->take (*Texture::from_file (root + path, Texture_Use(use)));
+                    log_info ("Resources: texture %s reloaded", path.c_str ());
+                }
+                catch (const std::exception & exception)
+                {
+                    log_error ("%s", exception.what ());
+                }
             }
         }
     }
 
     std::string Resource_Manager::name_of (const Shader   & shader  ) const { return key_of (shaders,   shader  ); }
-    std::string Resource_Manager::name_of (const Texture  & texture ) const { return key_of (textures,  texture ); }
+    std::string Resource_Manager::name_of (const Texture  & texture ) const
+    {
+        for (const auto & cache : textures) if (std::string key = key_of (cache, texture); !key.empty ()) return key;
+        return {};
+    }
     std::string Resource_Manager::name_of (const Mesh     & mesh    ) const { return key_of (meshes,    mesh    ); }
     std::string Resource_Manager::name_of (const Model    & model   ) const { return key_of (models,    model   ); }
     std::string Resource_Manager::name_of (const Sound    & sound   ) const { return key_of (sounds,    sound   ); }
@@ -293,7 +307,7 @@ namespace engine
     std::vector< std::string > Resource_Manager::model_names    () const { return sorted_keys (models);    }
     std::vector< std::string > Resource_Manager::sound_names    () const { return sorted_keys (sounds);    }
     std::vector< std::string > Resource_Manager::mesh_names     () const { return sorted_keys (meshes);    }
-    std::vector< std::string > Resource_Manager::texture_names  () const { return sorted_keys (textures);  }
+    std::vector< std::string > Resource_Manager::texture_names  (Texture_Use use) const { return sorted_keys (textures[std::size_t(use)]); }
 
     void Resource_Manager::clear ()
     {
@@ -302,7 +316,7 @@ namespace engine
         models   .clear ();
         sounds   .clear ();
         shaders  .clear ();
-        textures .clear ();
+        for (auto & cache : textures) cache.clear ();
         meshes   .clear ();
     }
 

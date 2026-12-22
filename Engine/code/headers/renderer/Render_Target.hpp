@@ -35,31 +35,33 @@ namespace engine
         /// Following draw calls go to this target.
         void bind    () const;
 
-        /// Averages the samples and binds the result to a texture unit.
-        void resolve (unsigned unit) const;
+        /// Averages the samples, binds the result to a texture unit and returns the texture.
+        std::uint32_t resolve (unsigned unit) const;
 
     private:
 
         void release ();
     };
 
-    /// Depth of the scene seen from a light, to know what the light does not reach.
+    /// Depth of the scene seen from a light, to know what the light does not reach. It has several
+    /// layers, each for one part of the scene.
     class Shadow_Map
     {
         std::uint32_t buffer  = 0;
         std::uint32_t texture = 0;
         int           size;
+        int           layers;
 
     public:
 
-        explicit Shadow_Map (int size);
+        Shadow_Map (int size, int layers);
        ~Shadow_Map ();
 
         Shadow_Map (const Shadow_Map & ) = delete;
         Shadow_Map & operator = (const Shadow_Map & ) = delete;
 
-        /// Following draw calls go to the map, cleared.
-        void bind         () const;
+        /// Following draw calls go to that layer, cleared.
+        void bind         (int layer) const;
         void bind_texture (unsigned unit) const;
 
         int  get_size     () const { return size; }

@@ -16,6 +16,8 @@
 namespace engine
 {
 
+    enum class Texture_Use;
+
     class Mesh;
     class Shader;
     class Texture;
@@ -53,7 +55,7 @@ namespace engine
         virtual void field  (const char * name, std::shared_ptr< Model    > & value) = 0;
         virtual void field  (const char * name, std::shared_ptr< Sound    > & value) = 0;
         virtual void field  (const char * name, std::shared_ptr< Shader   > & value) = 0;
-        virtual void field  (const char * name, std::shared_ptr< Texture  > & value) = 0;
+        virtual void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) = 0;
 
         /// An Entity is a number, so it needs a name of its own: in a file it is the
         /// identifier of the entity inside that file, not its handle.

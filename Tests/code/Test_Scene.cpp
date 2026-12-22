@@ -238,3 +238,34 @@ TEST (destroy_branch_takes_every_descendant)
     CHECK (world.registry.alive_count () == 1);
     CHECK (world.registry.valid (other));
 }
+
+TEST (scene_keeps_its_environment)
+{
+    Scene_World world;
+
+    Environment_Component & saved = world.registry.add< Environment_Component >(world.registry.create ());
+    saved.environment.physical_sky    = false;
+    saved.environment.bloom           = 0.2f;
+    saved.environment.shadow_distance = 45.f;
+    saved.environment.show_cascades   = true;               // a debug view: not part of the scene
+    saved.fog.enabled                 = false;
+    saved.fog.color                   = { 0.1f, 0.2f, 0.3f };
+
+    Scene_World copy;
+    copy.scene.from_text (world.scene.to_text ());
+
+    int count = 0;
+
+    copy.registry.view< Environment_Component >().each ([&count] (const Environment_Component & loaded)
+    {
+        ++count;
+        CHECK (!loaded.environment.physical_sky);
+        CHECK (loaded.environment.bloom           == 0.2f);
+        CHECK (loaded.environment.shadow_distance == 45.f);
+        CHECK (!loaded.environment.show_cascades);
+        CHECK (!loaded.fog.enabled);
+        CHECK (loaded.fog.color == glm::vec3(0.1f, 0.2f, 0.3f));
+    });
+
+    CHECK (count == 1);
+}

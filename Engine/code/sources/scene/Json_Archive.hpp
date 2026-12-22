@@ -42,7 +42,7 @@ namespace engine
         void field  (const char * name, std::shared_ptr< Model    > & value) override;
         void field  (const char * name, std::shared_ptr< Sound    > & value) override;
         void field  (const char * name, std::shared_ptr< Shader   > & value) override;
-        void field  (const char * name, std::shared_ptr< Texture  > & value) override;
+        void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) override;
         void entity (const char * name, Entity & value) override;
     };
 
@@ -70,7 +70,7 @@ namespace engine
         void field  (const char * name, std::shared_ptr< Model    > & value) override;
         void field  (const char * name, std::shared_ptr< Sound    > & value) override;
         void field  (const char * name, std::shared_ptr< Shader   > & value) override;
-        void field  (const char * name, std::shared_ptr< Texture  > & value) override;
+        void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) override;
         void entity (const char * name, Entity & value) override;
     };
 

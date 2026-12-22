@@ -530,7 +530,12 @@ namespace engine
             {
                 ImGui::TextDisabled ("Material shared by %ld renderers", long(mesh_renderer.material.use_count ()));
 
+                archive.field ("albedo",       material->albedo,       Texture_Use::color   );
+                archive.field ("normal_map",   material->normal_map,   Texture_Use::normal  );
+                archive.field ("surface_map",  material->surface_map,  Texture_Use::surface );
+
                 ImGui::ColorEdit3  ("Color",     glm::value_ptr (material->color));
+                ImGui::SliderFloat ("Relief",    &material->normal_strength, 0.f, 3.f);
                 ImGui::SliderFloat ("Metallic",  &material->metallic,  0.f, 1.f);
                 ImGui::SliderFloat ("Roughness", &material->roughness, 0.f, 1.f);
                 ImGui::SliderFloat ("Emission",  &material->emission,  0.f, 10.f);
@@ -648,35 +653,56 @@ namespace engine
 
         if (!ImGui::Begin ("Render")) { ImGui::End (); return; }
 
-        Fog & fog = render_system.get_fog ();
+        auto & [environment, fog, clear_color] = render_system.get_environment ();
 
         ImGui::Checkbox   ("Fog", &fog.enabled);
 
         if (fog.enabled)
         {
             ImGui::DragFloatRange2 ("Fog distance", &fog.start, &fog.end, 0.5f, 0.f, 500.f);
-            ImGui::ColorEdit3      ("Fog color",    glm::value_ptr (fog.color));
+            if (!environment.physical_sky) ImGui::ColorEdit3 ("Fog color", glm::value_ptr (fog.color));
+        }
+        else if (!environment.physical_sky)
+        {
+            ImGui::ColorEdit3 ("Clear color", glm::value_ptr (clear_color));
+        }
+
+        ImGui::Checkbox ("Physical sky", &environment.physical_sky);
+
+        if (environment.physical_sky)
+        {
+            ImGui::SameLine ();
+            ImGui::SetNextItemWidth (100.f);
+            ImGui::SliderFloat ("Brightness", &environment.sky_brightness, 0.f, 5.f);
         }
         else
         {
-            ImGui::ColorEdit3 ("Clear color", glm::value_ptr (render_system.get_clear_color ()));
+            ImGui::ColorEdit3 ("Sky color",    glm::value_ptr (environment.sky_color));
+            ImGui::ColorEdit3 ("Ground color", glm::value_ptr (environment.ground_color));
         }
-
-        Environment & environment = render_system.get_environment ();
 
         ImGui::SliderFloat ("Exposure",      &environment.exposure, 0.1f, 4.f);
         ImGui::SliderFloat ("Ambient light", &environment.ambient,  0.f,  2.f);
+        ImGui::SliderFloat ("Bloom",         &environment.bloom,    0.f,  0.5f);
         ImGui::Checkbox    ("Shadows",       &environment.shadows);
         ImGui::SameLine ();
         ImGui::SetNextItemWidth (120.f);
-        ImGui::SliderFloat ("Distance",      &environment.shadow_distance, 5.f, 80.f, "%.0f");
+        ImGui::SliderFloat ("Distance",      &environment.shadow_distance, 5.f, 200.f, "%.0f");
+        ImGui::Checkbox    ("Occlusion",     &environment.occlusion);
+        ImGui::SameLine ();
+        ImGui::SetNextItemWidth (120.f);
+        ImGui::SliderFloat ("Radius",        &environment.occlusion_radius, 0.1f, 3.f);
 
         bool wireframe = render_system.is_wireframe ();
         if (ImGui::Checkbox ("Wireframe", &wireframe)) render_system.set_wireframe (wireframe);
 
+        ImGui::SameLine (150.f);
+
         bool vsync = window.is_vsync ();
         if (ImGui::Checkbox ("Vsync", &vsync)) window.set_vsync (vsync);
 
+        ImGui::Checkbox ("Show cascades",  &environment.show_cascades);
+        ImGui::SameLine (150.f);
         ImGui::Checkbox ("Show colliders", &show_colliders);
 
         // Colour key, always there so the window never changes size.

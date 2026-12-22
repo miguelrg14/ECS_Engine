@@ -3,27 +3,14 @@
 
 #include "renderer/Render_Target.hpp"
 
+#include "Screen_Pass.hpp"
+
 #include <glad/glad.h>
 
 #include <algorithm>
-#include <stdexcept>
-#include <string>
 
 namespace engine
 {
-
-    namespace
-    {
-
-        void check_complete (const char * name)
-        {
-            if (glCheckFramebufferStatus (GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-            {
-                throw std::runtime_error (std::string("Render_Target: the driver rejects the ") + name);
-            }
-        }
-
-    }
 
     // ------------------------------------------------------------------------
     // Hdr_Target
@@ -69,21 +56,15 @@ namespace engine
         glRenderbufferStorageMultisample (GL_RENDERBUFFER, samples, GL_DEPTH_COMPONENT24, width, height);
         glFramebufferRenderbuffer        (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, scene_depth);
 
-        check_complete ("scene buffer");
+        check_framebuffer ("scene buffer");
 
         glGenFramebuffers  (1, &resolved_buffer);
         glBindFramebuffer  (GL_FRAMEBUFFER, resolved_buffer);
 
-        glGenTextures   (1, &resolved_color);
-        glBindTexture   (GL_TEXTURE_2D, resolved_color);
-        glTexImage2D    (GL_TEXTURE_2D, 0, GL_RGBA16F, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
-        glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        resolved_color = create_target_texture (GL_RGBA16F, width, height);
         glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, resolved_color, 0);
 
-        check_complete ("resolved buffer");
+        check_framebuffer ("resolved buffer");
 
         glBindFramebuffer (GL_FRAMEBUFFER, 0);
     }
@@ -94,7 +75,7 @@ namespace engine
         glViewport        (0, 0, width, height);
     }
 
-    void Hdr_Target::resolve (unsigned unit) const
+    std::uint32_t Hdr_Target::resolve (unsigned unit) const
     {
         glBindFramebuffer (GL_READ_FRAMEBUFFER, scene_buffer   );
         glBindFramebuffer (GL_DRAW_FRAMEBUFFER, resolved_buffer);
@@ -103,38 +84,41 @@ namespace engine
 
         glActiveTexture (GL_TEXTURE0 + unit);
         glBindTexture   (GL_TEXTURE_2D, resolved_color);
+
+        return resolved_color;
     }
 
     // ------------------------------------------------------------------------
     // Shadow_Map
 
-    Shadow_Map::Shadow_Map (int given_size)
+    Shadow_Map::Shadow_Map (int given_size, int given_layers)
     :
-        size(given_size)
+        size  (given_size  ),
+        layers(given_layers)
     {
         glGenTextures   (1, &texture);
-        glBindTexture   (GL_TEXTURE_2D, texture);
-        glTexImage2D    (GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, size, size, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+        glBindTexture   (GL_TEXTURE_2D_ARRAY, texture);
+        glTexImage3D    (GL_TEXTURE_2D_ARRAY, 0, GL_DEPTH_COMPONENT24, size, size, layers, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
 
         // Outside the map everything is lit.
         const float far_away[] = { 1.f, 1.f, 1.f, 1.f };
-        glTexParameteri  (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
-        glTexParameteri  (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
-        glTexParameterfv (GL_TEXTURE_2D, GL_TEXTURE_BORDER_COLOR, far_away);
+        glTexParameteri  (GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+        glTexParameteri  (GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+        glTexParameterfv (GL_TEXTURE_2D_ARRAY, GL_TEXTURE_BORDER_COLOR, far_away);
 
         // Sampling compares with a depth, and the filter averages the four results.
-        glTexParameteri  (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,   GL_LINEAR);
-        glTexParameteri  (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER,   GL_LINEAR);
-        glTexParameteri  (GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
-        glTexParameteri  (GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+        glTexParameteri  (GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER,   GL_LINEAR);
+        glTexParameteri  (GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER,   GL_LINEAR);
+        glTexParameteri  (GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+        glTexParameteri  (GL_TEXTURE_2D_ARRAY, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
 
         glGenFramebuffers      (1, &buffer);
         glBindFramebuffer      (GL_FRAMEBUFFER, buffer);
-        glFramebufferTexture2D (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, texture, 0);
+        glFramebufferTextureLayer (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, texture, 0, 0);
         glDrawBuffer           (GL_NONE);
         glReadBuffer           (GL_NONE);
 
-        check_complete ("shadow map");
+        check_framebuffer ("shadow map");
 
         glBindFramebuffer (GL_FRAMEBUFFER, 0);
     }
@@ -145,17 +129,18 @@ namespace engine
         glDeleteTextures     (1, &texture);
     }
 
-    void Shadow_Map::bind () const
+    void Shadow_Map::bind (int layer) const
     {
-        glBindFramebuffer (GL_FRAMEBUFFER, buffer);
-        glViewport        (0, 0, size, size);
-        glClear           (GL_DEPTH_BUFFER_BIT);
+        glBindFramebuffer         (GL_FRAMEBUFFER, buffer);
+        glFramebufferTextureLayer (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, texture, 0, layer);
+        glViewport                (0, 0, size, size);
+        glClear                   (GL_DEPTH_BUFFER_BIT);
     }
 
     void Shadow_Map::bind_texture (unsigned unit) const
     {
         glActiveTexture (GL_TEXTURE0 + unit);
-        glBindTexture   (GL_TEXTURE_2D, texture);
+        glBindTexture   (GL_TEXTURE_2D_ARRAY, texture);
     }
 
 }

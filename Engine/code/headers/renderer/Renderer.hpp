@@ -3,13 +3,17 @@
 
 #pragma once
 
+#include "Ambient_Occlusion.hpp"
+#include "Bloom.hpp"
 #include "Frustum.hpp"
 #include "Lighting.hpp"
 #include "Material.hpp"
 #include "Mesh.hpp"
 #include "Render_Target.hpp"
+#include "Sky.hpp"
 #include "core/Job_System.hpp"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -24,10 +28,10 @@ namespace engine
 
     /// Draws meshes with materials. It knows nothing about entities. A frame is:
     ///
-    ///     begin_frame   camera and lights
+    ///     begin_frame   camera and lights; the sky, if it changed
     ///     submit        once per object: only records it
-    ///     flush         shadow map of the sun, then the objects
-    ///     end_frame     tone mapping, from the HDR target to the window
+    ///     flush         shadow maps of the sun, ambient occlusion, the objects and the sky behind them
+    ///     end_frame     bloom and tone mapping, from the HDR target to the window
     ///
     /// flush skips what the camera (or the sun) does not see, groups the rest by shader,
     /// material and mesh, and draws each group with one instanced call: a thousand equal
@@ -36,7 +40,8 @@ namespace engine
     {
     public:
 
-        static constexpr std::size_t max_lights = 16;           // same number as in lit.frag
+        static constexpr std::size_t max_lights    = 16;        // same numbers as in lit.frag
+        static constexpr std::size_t cascade_count = 4;
 
         struct Frame
         {
@@ -73,17 +78,24 @@ namespace engine
         Frame       frame;
         Frustum     frustum;
         glm::vec3   camera_position { 0.f };
-        glm::mat4   shadow_matrix   { 1.f };                    // world to shadow map, 0..1
-        bool        shadows_ready   = false;
+        glm::vec3   sun_light       { 0.f };                    // that reaches the ground, linear
+        bool        first_flush     = true;                     // of the frame
+        bool        has_occlusion   = false;
 
-        std::shared_ptr< Texture > white_texture;
-        std::uint32_t              instance_buffer = 0;
-        std::uint32_t              empty_vao       = 0;         // the full-screen triangle has no vertices
+        std::array< glm::mat4, cascade_count > shadow_matrices {};      // world to each shadow map, 0..1
+        std::array< float,     cascade_count > shadow_texels   {};      // size of its texels in the world
 
-        Hdr_Target target;
-        Shadow_Map shadow_map { 2048 };
-        Shader     shadow_shader;
-        Shader     tone_shader;
+        std::array< std::shared_ptr< Texture >, 4 > neutral_textures;   // one per Texture_Use
+        std::uint32_t instance_buffer = 0;
+        std::uint32_t empty_vao       = 0;                      // the full-screen triangle has no vertices
+
+        Hdr_Target        target;
+        Shadow_Map        shadow_map { 2048, int(cascade_count) };
+        Sky               sky;
+        Ambient_Occlusion ambient_occlusion;
+        Bloom             bloom;
+        Shader            depth_shader;                         // shadow maps and ambient occlusion
+        Shader            tone_shader;
 
         std::uint32_t bone_buffer   = 0;                        // bones of the frame, one object after another
         std::uint32_t bone_texture  = 0;                        // the shaders read them as a texture
@@ -94,9 +106,11 @@ namespace engine
         std::vector< Batch >          batches;                  // reused between frames to keep their memory
         std::vector< std::uint32_t >  slots;                    // per object: its batch and then its place in the instance buffer
         std::vector< std::uint32_t >  next_slot;                // per batch id
+        std::vector< std::uint8_t >   shadow_done;              // per object: its shadow is complete in a nearer map
         Job_System                  * jobs = nullptr;
         std::vector< const Shader * > prepared_shaders;         // shaders that got this frame's uniforms
         std::vector< std::string >    light_uniforms;           // "lights[0].position"...
+        std::vector< std::string >    cascade_uniforms;
 
         unsigned draw_calls = 0;
         unsigned triangles  = 0;
@@ -121,7 +135,7 @@ namespace engine
         void submit      (const Mesh & mesh, const Material & material, const glm::mat4 & model_matrix, std::span< const glm::mat4 > bones = {});
 
         /// Draws everything submitted since the last flush. The first one of the frame also
-        /// draws the shadow map, so later ones (debug boxes) do not cast shadows.
+        /// draws the shadow maps and the sky, so later ones (debug boxes) do not cast shadows.
         void flush       (bool wireframe = false);
 
         void end_frame   ();
@@ -129,7 +143,7 @@ namespace engine
     public:
 
         const Frame & get_frame      () const { return frame;      }
-        unsigned      get_draw_calls () const { return draw_calls; }        // shadows included
+        unsigned      get_draw_calls () const { return draw_calls; }        // shadows and ambient occlusion included
         unsigned      get_triangles  () const { return triangles;  }
         unsigned      get_submitted  () const { return submitted;  }
         unsigned      get_culled     () const { return culled;     }        // by the camera
@@ -137,7 +151,10 @@ namespace engine
     private:
 
         void        draw_shadows     ();
-        void        gather_batches   (const Frustum & visible, unsigned & rejected);
+        void        draw_occlusion   ();
+        void        draw_depth       (const glm::mat4 & matrix);
+        bool        has_sky          () const;
+        void        gather_batches   (const Frustum & visible, unsigned & rejected, const Frustum * shadow_area = nullptr);
         void        parallel_for     (std::size_t count, const Job_System::Loop_Body & body) const;
         void        upload_bones     ();
         void        upload_batches   ();
@@ -152,5 +169,15 @@ namespace engine
     /// Matrix that takes world positions to the shadow map of a light with that direction
     /// (clip space). It moves in whole texels, so the edges do not shimmer with the camera.
     glm::mat4 compute_shadow_projection (const glm::vec3 & direction, const glm::vec3 & center, float half_side, int map_size);
+
+    /// Where each shadow map ends, in distance to the camera. The near ones are shorter, because there
+    /// a texel covers more pixels: halfway between equal parts and equal proportions.
+    std::array< float, Renderer::cascade_count > compute_cascade_ends (float near_distance, float far_distance);
+
+    struct Sphere { glm::vec3 center; float radius; };
+
+    /// Around what a camera sees between two distances. Its size does not depend on where the camera looks,
+    /// so neither does the size of the shadow's texels.
+    Sphere compute_view_sphere (const glm::mat4 & view, const glm::mat4 & projection, float from, float to);
 
 }

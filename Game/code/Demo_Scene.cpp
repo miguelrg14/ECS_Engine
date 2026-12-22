@@ -56,7 +56,7 @@ void Demo_Scene::initialize ()
 
     log_info ("Demo_Scene: %zu entities. Collect the 5 orbs before time runs out, avoid the drones, knock the tower down. "
               "WASD = move, Space = jump, Shift = run, right mouse = orbit, wheel = zoom, R = restart, "
-              "Tab = fly camera, F1 = debug tools, F2 = editor, C = 1000 cubes, L = light, F = fog, X = wireframe, V = vsync, M = mute, Esc = quit",
+              "Tab = fly camera, F1 = debug tools, F2 = editor, C = 1000 cubes, L = light, T (hold) = time of day, F = fog, X = wireframe, V = vsync, M = mute, Esc = quit",
               application.get_registry ().alive_count ());
 }
 
@@ -67,6 +67,7 @@ void Demo_Scene::find_entities ()
     follow_camera = scene.find ("Follow camera");
     fly_camera    = scene.find ("Fly camera");
     light_pivot   = scene.find ("Light pivot");
+    sun           = scene.find ("Sun");
     game          = scene.find ("Game");
 
     crowd.clear ();
@@ -74,7 +75,7 @@ void Demo_Scene::find_entities ()
 
 void Demo_Scene::execute (float delta_time)
 {
-    handle_input ();
+    handle_input (delta_time);
 
     title_timer += delta_time;
 
@@ -156,7 +157,7 @@ void Demo_Scene::toggle_crowd ()
     log_info ("Demo_Scene: added %zu cubes, %zu entities", crowd.size (), registry.alive_count ());
 }
 
-void Demo_Scene::handle_input ()
+void Demo_Scene::handle_input (float delta_time)
 {
     const Input & input    = application.get_input    ();
     Window      & window   = application.get_window   ();
@@ -172,8 +173,15 @@ void Demo_Scene::handle_input ()
 
     if (input.was_key_pressed (SDL_SCANCODE_F))
     {
-        Fog & fog = application.get_render_system ().get_fog ();
+        Fog & fog = application.get_render_system ().get_environment ().fog;
         fog.enabled = !fog.enabled;
+    }
+
+    if (input.is_key_down (SDL_SCANCODE_T) && registry.valid (sun))
+    {
+        // A whole day in 20 seconds. The sky, its light and the shadows follow the sun by themselves.
+        Transform & transform = registry.get< Transform >(sun);
+        transform.rotation = glm::normalize (glm::angleAxis (glm::radians (18.f) * delta_time, glm::normalize (glm::vec3(-0.8f, 0.f, 0.6f))) * transform.rotation);
     }
 
     if (input.was_key_pressed (SDL_SCANCODE_L))

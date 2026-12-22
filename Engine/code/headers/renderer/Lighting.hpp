@@ -34,20 +34,28 @@ namespace engine
         bool      enabled   = true;
         float     start     = 25.f;                  // distance from the camera
         float     end       = 60.f;
-        glm::vec3 color     { 0.75f, 0.80f, 0.88f };
+        glm::vec3 color     { 0.75f, 0.80f, 0.88f }; // not used with a physical sky: the fog has its colour
     };
 
-    /// Light that comes from everywhere, and how the image is exposed.
+    /// Light that comes from everywhere, shadows and how the image is developed.
     struct Environment
     {
-        glm::vec3 sky_color       { 0.62f, 0.74f, 0.92f };
-        glm::vec3 ground_color    { 0.42f, 0.36f, 0.32f };
-        float     ambient         = 0.55f;
+        bool      physical_sky    = true;            // the air scatters the sun; it needs a sun
+        float     sky_brightness  = 1.6f;
+        glm::vec3 sky_color       { 0.47f, 0.56f, 0.70f };      // without a physical sky
+        glm::vec3 ground_color    { 0.32f, 0.27f, 0.24f };
+        float     ambient         = 1.f;             // multiplies the light of the sky, not its image
 
         float     exposure        = 1.f;             // multiplies the light before tone mapping
+        float     bloom           = 0.05f;           // part of the image that turns into glow
 
         bool      shadows         = true;
-        float     shadow_distance = 26.f;            // half the side of the area with shadows
+        float     shadow_distance = 70.f;            // from the camera
+        bool      show_cascades   = false;           // tints each shadow map, to see where they end
+
+        bool      occlusion          = true;         // darker corners and contacts
+        float     occlusion_radius   = 0.7f;
+        float     occlusion_strength = 1.4f;
     };
 
     struct Lighting

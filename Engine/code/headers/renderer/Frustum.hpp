@@ -4,6 +4,7 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
@@ -55,6 +56,26 @@ namespace engine
                 const glm::vec3 normal (plane);
 
                 if (glm::dot (normal, center) + plane.w + glm::dot (glm::abs (normal), reach) < 0.f) return false;
+            }
+
+            return true;
+        }
+
+        /// True when the box is entirely between the four planes at the sides, whatever its depth.
+        bool encloses (const Bounds & bounds, const glm::mat4 & model) const
+        {
+            const glm::vec3 center = glm::vec3(model * glm::vec4(bounds.get_center (), 1.f));
+            const glm::vec3 half   = bounds.get_size () * 0.5f;
+
+            const glm::vec3 x = glm::vec3(model[0]) * half.x, y = glm::vec3(model[1]) * half.y, z = glm::vec3(model[2]) * half.z;
+
+            for (std::size_t i = 0; i < 4; ++i)
+            {
+                const glm::vec3 normal (planes[i]);
+
+                const float reach = std::abs (glm::dot (normal, x)) + std::abs (glm::dot (normal, y)) + std::abs (glm::dot (normal, z));
+
+                if (glm::dot (normal, center) + planes[i].w < reach) return false;
             }
 
             return true;

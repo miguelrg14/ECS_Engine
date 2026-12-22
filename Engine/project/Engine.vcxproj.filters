@@ -132,6 +132,9 @@
     <ClInclude Include="..\code\headers\components\Particle_Emitter.hpp">
       <Filter>code\headers\components</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\components\Environment_Component.hpp">
+      <Filter>code\headers\components</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\core\Application.hpp">
       <Filter>code\headers\core</Filter>
     </ClInclude>
@@ -208,6 +211,15 @@
       <Filter>code\headers\renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\renderer\Render_Target.hpp">
+      <Filter>code\headers\renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\renderer\Ambient_Occlusion.hpp">
+      <Filter>code\headers\renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\renderer\Bloom.hpp">
+      <Filter>code\headers\renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\renderer\Sky.hpp">
       <Filter>code\headers\renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\resources\Resource_Manager.hpp">
@@ -300,6 +312,9 @@
     <ClInclude Include="..\code\headers\audio\Mixer.hpp">
       <Filter>code\headers\audio</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\sources\renderer\Screen_Pass.hpp">
+      <Filter>code\sources\renderer</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp">
@@ -345,6 +360,18 @@
       <Filter>code\sources\renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\renderer\Render_Target.cpp">
+      <Filter>code\sources\renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\renderer\Ambient_Occlusion.cpp">
+      <Filter>code\sources\renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\renderer\Bloom.cpp">
+      <Filter>code\sources\renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\renderer\Screen_Pass.cpp">
+      <Filter>code\sources\renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\renderer\Sky.cpp">
       <Filter>code\sources\renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\resources\Resource_Manager.cpp">

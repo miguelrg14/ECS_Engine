@@ -20,10 +20,11 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 |---|---|
 | **ECS core** | Entities are 32-bit IDs with a generation counter. One sparse-set pool per component type: O(1) add, remove and lookup, components packed contiguously. `view<A, B>()` walks the rarest component first. |
 | **Task kernel** | Systems run in priority order every frame, with a clamped delta time and per-task timing. Those that declare what they read and write, and do not conflict, run at the same time. |
-| **Threads** | Job system with parallel loops for movement, transforms, animation, particles and culling; textures are decoded in the background. 50,000 moving cubes: from 8.6 to 4.2 ms per frame. |
+| **Threads** | Job system with parallel loops for movement, transforms, animation, particles and culling; textures are decoded in the background. With 50,000 moving cubes they cut the frame time by half. |
 | **Transforms** | Position, quaternion rotation and scale with parent/child hierarchy; world matrices resolved once per frame in any creation order. |
-| **Renderer** | OpenGL 3.3 Core: shaders with cached uniforms, interleaved meshes, mipmapped textures, materials shared between entities. Instancing and frustum culling: 50,000 cubes take 36 draw calls. Independent of the ECS. |
-| **Lighting** | Physically based materials (Cook-Torrance, GGX), 16 point lights, sun with a soft shadow map, HDR with 4x MSAA, ACES tone mapping and distance fog. |
+| **Renderer** | OpenGL 3.3 Core: shaders with cached uniforms, interleaved meshes, mipmapped textures, materials shared between entities. Instancing and frustum culling: 50,000 cubes take 64 draw calls, shadows included. Independent of the ECS. |
+| **Lighting** | Physically based materials (Cook-Torrance, GGX) with normal, roughness and metallic maps, 16 point lights, sun with 4 cascaded shadow maps, HDR with 4x MSAA. |
+| **Sky and image** | Physical sky that follows the sun and lights the scene (image-based lighting), ambient occlusion, bloom, distance fog, ACES tone mapping. |
 | **Animation** | glTF models with skeleton and clips, cross-fades, skinning on the GPU. |
 | **Scenes** | Levels, prefabs and materials are JSON files. One `reflect` function per type is enough to save it, load it and edit it. |
 | **Editor** | F2: play, pause and step; selection with the mouse, gizmos, undo, prefabs, inspector for any component or script, hot reload of shaders and textures. |
@@ -34,11 +35,16 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Collisions** | Axis-aligned box colliders (static, dynamic, trigger), sweep-and-prune broad phase, separation along the least-penetration axis, enter/exit events. |
 | **Physics** | Optional rigid bodies simulated with Bullet: add a `Rigid_Body` to an entity with a box collider and it falls, stacks and gets pushed. Fixed time step, same components and events as the collision system. |
 | **Debug tools** | Dear ImGui (F1): frame-time graph and time per system, scene hierarchy, render settings, collider boxes. |
-| **Tests and CI** | 106 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Tests and CI** | 112 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
   <img src="docs/images/editor.png" alt="The editor over the arena: stats with the time spent in each system, render settings, the scene hierarchy, the fox selected with the move gizmo, and the inspector showing its transform, box collider and Companion script" width="800">
   <br><em>The editor: move gizmo, scene hierarchy, and an inspector that also edits scripts</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/sky.png" alt="The arena at midday and at sunset: in the second image the sun is low over the horizon, the sky is orange around it, the shadows are long and the wood of the floor shines" width="800">
+  <br><em>The same scene with the sun in two places: sky, ambient light, fog and shadows follow it</em>
 </p>
 
 ---
@@ -64,6 +70,7 @@ Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you ba
 | `F2` / `F3` | Editor: stop or play / pause |
 | `Tab` | Free fly camera (`W` `A` `S` `D` + `Q` / `E`, right mouse to look) |
 | `C` | Add / remove 1,000 spinning cubes (stress test) |
+| `T` (hold) | Time of day: the sun moves, and the sky, the light and the shadows with it |
 | `L` / `F` / `X` / `V` / `M` | Pause light / fog / wireframe / vsync / mute |
 | `Esc` | Quit |
 
@@ -154,6 +161,7 @@ registry.get< engine::Script_Component >(player).bind< Squash_And_Stretch >();
 - **Own collision system for the game, Bullet only for rigid bodies.** Blocking, standing on platforms and trigger zones need a few hundred lines of tested code, not a physics library. Rigid bodies do need one, so `Physics_System` wraps Bullet behind the same `Box_Collider` and the same events: `Game_Rules` did not change by a line when it was added.
 - **One description per type.** The `reflect` function of a component or script serves the scene files, the inspector, undo and duplicating. A new script is editable without any editor code.
 - **Safe by default with threads.** A system that declares nothing runs alone. Forgetting to declare is slow, never wrong.
+- **The sky is computed, not loaded.** Moving the sun is enough to change the time of day, and there is no image whose light contradicts the scene.
 - **Undo by copies of the scene.** Slower and heavier than recording commands, but no change can be forgotten.
 - **Bullet stays behind one source file.** No engine header includes it, and the Bullet world exists only while some entity has a `Rigid_Body`.
 - **Tests on every build.** A failing test fails the build locally and on GitHub.
@@ -184,7 +192,7 @@ ECS_Engine/
 ├── Engine/                   # static library: core/, ecs/, components/, systems/, scripting/, events/, scene/, renderer/, animation/, audio/, editor/, resources/
 ├── Game/                     # the demo: scene, gameplay scripts, assets and shaders
 ├── Tests/                    # unit tests, run after every build
-├── tools/                    # script that generates the sounds of the demo
+├── tools/                    # scripts that generate the sounds and the relief of the textures
 ├── libraries/                # third-party code, each with its license
 ├── docs/                     # architecture, building, images
 └── .github/workflows/        # Windows build, tests and releases
@@ -225,6 +233,7 @@ ECS_Engine/
 | 13 · Editor | Play mode, gizmos, undo, generic inspector, hot reload | ✅ |
 | 14 · Content | glTF animation, sound, particles, gamepad | ✅ |
 | 15 · Threads | Job system, parallel systems, background loading | ✅ |
+| 16 · Image | Normal maps, physical sky with image-based lighting, cascaded shadows, ambient occlusion, bloom | ✅ |
 
 ---
 
@@ -232,6 +241,7 @@ ECS_Engine/
 
 - **Fox** (`Game/assets/models/Fox.glb`), from the [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox): model by PixelMannen (CC0 1.0), rigging and animation by tomkranis (CC BY 4.0), conversion to glTF by @AsoboStudio and @scurest (CC BY 4.0).
 - Umbrella and plant models, their textures, and the wood and UV-checker textures: from my [VS_3D-Renderer](https://github.com/miguelrg14/VS_3D-Renderer) assignment, as was the Blinn-Phong and fog shader the first versions of this engine used.
+- Normal and roughness maps of the wood: generated by [`tools/make_surface_maps.js`](tools/make_surface_maps.js).
 - Sounds: generated by [`tools/make_sounds.js`](tools/make_sounds.js).
 - Third-party libraries listed above, each under its own license in `libraries/`.
 

@@ -4,6 +4,7 @@
 #include "scene/Type_Registry.hpp"
 
 #include "components.hpp"
+#include "renderer/Material.hpp"
 
 #include <algorithm>
 
@@ -113,15 +114,42 @@ namespace engine
         archive.field ("destroy_when_done", emitter.destroy_when_done);
     }
 
+    static void reflect (Archive & archive, Environment_Component & component)
+    {
+        auto & [environment, fog, clear_color] = component;
+
+        archive.field ("physical_sky",       environment.physical_sky      );
+        archive.field ("sky_brightness",     environment.sky_brightness    );
+        archive.color ("sky_color",          environment.sky_color         );
+        archive.color ("ground_color",       environment.ground_color      );
+        archive.field ("ambient",            environment.ambient           );
+        archive.field ("exposure",           environment.exposure          );
+        archive.field ("bloom",              environment.bloom             );
+        archive.field ("shadows",            environment.shadows           );
+        archive.field ("shadow_distance",    environment.shadow_distance   );
+        archive.field ("occlusion",          environment.occlusion         );
+        archive.field ("occlusion_radius",   environment.occlusion_radius  );
+        archive.field ("occlusion_strength", environment.occlusion_strength);
+        archive.field ("fog",                fog.enabled                   );
+        archive.field ("fog_start",          fog.start                     );
+        archive.field ("fog_end",            fog.end                       );
+        archive.color ("fog_color",          fog.color                     );
+        archive.color ("clear_color",        clear_color                   );
+    }
+
     void reflect (Archive & archive, Material & material)
     {
-        archive.field ("shader",    material.shader   );
-        archive.field ("albedo",    material.albedo   );
-        archive.color ("color",     material.color    );
-        archive.field ("uv_tiling", material.uv_tiling);
-        archive.field ("metallic",  material.metallic );
-        archive.field ("roughness", material.roughness);
-        archive.field ("emission",  material.emission );
+        archive.field ("shader",          material.shader         );
+        archive.field ("albedo",          material.albedo,       Texture_Use::color   );
+        archive.field ("normal_map",      material.normal_map,   Texture_Use::normal  );
+        archive.field ("surface_map",     material.surface_map,  Texture_Use::surface );
+        archive.field ("emission_map",    material.emission_map, Texture_Use::emission);
+        archive.color ("color",           material.color          );
+        archive.field ("uv_tiling",       material.uv_tiling      );
+        archive.field ("normal_strength", material.normal_strength);
+        archive.field ("metallic",        material.metallic       );
+        archive.field ("roughness",       material.roughness      );
+        archive.field ("emission",        material.emission       );
     }
 
     void register_engine_types (Type_Registry & types)
@@ -136,6 +164,7 @@ namespace engine
         types.component< Camera_Component >("Camera");
         types.component< Light_Component  >("Light");
         types.component< Directional_Light >("Directional_Light");
+        types.component< Environment_Component >("Environment");
         types.component< Box_Collider     >("Box_Collider");
         types.component< Rigid_Body       >("Rigid_Body");
     }
