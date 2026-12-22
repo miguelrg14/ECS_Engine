@@ -17,6 +17,10 @@
 
 `Tests` is a console project in the same solution. It links `Engine` and its post-build step runs the test executable, so building the solution runs the tests, and a failing test makes the build fail with the test's name, file and line in the Output window. To run them by hand: `binaries/<Configuration>/ECS_Engine_Tests.exe`.
 
+## Benchmark
+
+`ECS_Engine.exe --benchmark`, with `Game/` as working directory, fills the view with 0, 1,000, 10,000 and 50,000 moving cubes without vsync, writes the time of each system to `benchmark.csv` and quits. Use Release.
+
 ## Continuous integration
 
 Every push to `main` runs [`.github/workflows/build.yml`](../.github/workflows/build.yml) on a GitHub Windows runner with Visual Studio 2026: Debug and Release builds plus the unit tests. The badge at the top of the README shows the result of the last run.

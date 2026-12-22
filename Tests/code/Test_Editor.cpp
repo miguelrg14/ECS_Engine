@@ -99,6 +99,11 @@ TEST (raycast_returns_the_nearest_solid)
     CHECK (raycast (registry, ray, 100.f, near_box)->entity == far_box);
     CHECK (raycast (registry, ray, 100.f, null_entity, true)->entity == far_box);
     CHECK (!raycast (registry, ray, 4.f));
+
+    // A body moves even if its collider is marked as static, as it is by default.
+    registry.add< Rigid_Body >(far_box);
+    CHECK (!raycast (registry, ray, 100.f, null_entity, true));
+    CHECK (raycast (registry, ray, 100.f, near_box)->entity == far_box);
 }
 
 TEST (ray_through_screen_goes_where_the_camera_looks)

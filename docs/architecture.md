@@ -423,13 +423,24 @@ With few entities there is nothing to gain: the loops fit in one piece. The firs
 | `components/Rigid_Body` | `Rigid_Body.hpp` | Mass, friction, restitution, kinematic flag. |
 | `systems/Physics_System` | `Physics_System.hpp/.cpp` | Bullet world, fixed step, transforms and contact events. |
 | `systems/Debug_UI_System` | `Debug_UI_System.hpp/.cpp` | Dear ImGui tools, overlays and inspectors. |
-| `core/Task` | `Task.hpp` | Base class of every per-frame task: name, priority, `initialize` / `execute(dt)` / `finalize`. Priority constants. |
+| `core/Job_System` | `Job_System.hpp/.cpp` | Worker threads, parallel loops and background tasks. |
+| `core/Task` | `Task.hpp` | Base class of every per-frame task: name, priority, access, `initialize` / `execute(dt)` / `complete` / `finalize`. Priority constants. |
 | `core/Kernel` | `Kernel.hpp/.cpp` | Main loop, priority-sorted task list, deferred add/remove, delta time, FPS. |
 | `core/Timer` | `Timer.hpp` | Elapsed seconds over `std::chrono::steady_clock`. |
-| `core/Input` | `Input.hpp` | Keyboard and mouse state for the current frame. |
+| `core/Input` | `Input.hpp` | Keyboard, mouse and gamepad state for the current frame. |
 | `core/Application` | `Application.hpp/.cpp` | Owns SDL, window, resources, renderer, registry, input and kernel; registers the engine systems. |
 | `systems/Input_System` | `Input_System.hpp/.cpp` | Fills `Input` from the SDL event queue. |
 | `systems/Present_System` | `Present_System.hpp` | Swaps the window buffers at the end of the frame. |
 | `renderer/*` | `Shader`, `Texture`, `Mesh`, `Model_Loader`, `Material`, `Camera`, `Renderer`, `Render_Command` | See the renderer section above. |
-| `resources/Resource_Manager` | `Resource_Manager.hpp/.cpp` | Asset cache by path. |
+| `renderer/Frustum`, `Lighting`, `Render_Target` | | What a camera sees; lights and environment of a frame; HDR image and shadow map. |
+| `resources/Resource_Manager` | `Resource_Manager.hpp/.cpp` | Asset cache by path, material library, background loading of textures, hot reload. |
+| `systems/Loading_System` | `Loading_System.hpp` | Gives the GPU the textures that are ready. |
+| `scene/*` | `Archive`, `Type_Registry`, `Scene`, `Json_Archive` | Description of the types, and scenes and prefabs in JSON. |
+| `editor/*` | `Editor`, `Gizmo`, `Ui_Archive` | Level editor. |
+| `systems/Raycast` | `Raycast.hpp/.cpp` | Rays against the box colliders. |
+| `animation/*` | `Skeleton`, `Model`, `Gltf_Loader` | Skeletons, clips and glTF files. |
+| `systems/Animation_System` | `Animation_System.hpp/.cpp` | Poses of every `Animator`. |
+| `audio/*` | `Mixer`, `Audio` | Mixing, and the sound card. |
+| `systems/Audio_System` | `Audio_System.hpp/.cpp` | Listener and `Audio_Source` components. |
+| `systems/Particle_System` | `Particle_System.hpp/.cpp` | Moves and draws the particles of every `Particle_Emitter`. |
 | `Game` | `main.cpp`, `Demo_Scene`, `Game_Events.hpp`, `Game_Components.hpp`, `scripts/` | Builds the level and handles global keys; the game itself is scripts, components and events. |

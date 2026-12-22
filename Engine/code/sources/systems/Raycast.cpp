@@ -4,6 +4,7 @@
 #include "systems/Raycast.hpp"
 
 #include "components/Box_Collider.hpp"
+#include "components/Rigid_Body.hpp"
 #include "components/Transform.hpp"
 
 #include <glm/geometric.hpp>
@@ -63,7 +64,10 @@ namespace engine
 
         registry.view< Transform, Box_Collider >().each ([&] (Entity entity, const Transform & transform, const Box_Collider & collider)
         {
-            if (entity == ignored || collider.is_trigger || (only_static && !collider.is_static)) return;
+            if (entity == ignored || collider.is_trigger) return;
+
+            // Physics_System moves a body whatever its collider says.
+            if (only_static && (!collider.is_static || registry.has< Rigid_Body >(entity))) return;
 
             const auto hit = intersect (ray, Collision_System::compute_oriented_box (transform, collider));
 

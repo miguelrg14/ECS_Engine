@@ -53,7 +53,7 @@ namespace engine
             return glm::angleAxis (glm::radians (yaw), glm::vec3(0.f, 1.f, 0.f)) * glm::angleAxis (glm::radians (pitch), glm::vec3(1.f, 0.f, 0.f));
         }
 
-        /// Box around what the entity draws, or a small one when it draws nothing.
+        /// Box around what the entity draws, or else its collider, or else a small one.
         Oriented_Box box_of (Registry & registry, Entity entity)
         {
             const Transform     & transform     = registry.get< Transform >(entity);
@@ -69,6 +69,8 @@ namespace engine
 
                 return Collision_System::compute_oriented_box (transform, shape);
             }
+
+            if (const Box_Collider * collider = registry.try_get< Box_Collider >(entity)) return Collision_System::compute_oriented_box (transform, *collider);
 
             // Without the scale: a light with a scale of 0.01 has to be visible too.
             return { transform.get_world_position (), glm::mat3(1.f), shape.half_extents };

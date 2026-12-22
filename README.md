@@ -2,10 +2,10 @@
 
 [![Build](https://github.com/miguelrg14/ECS_Engine/actions/workflows/build.yml/badge.svg)](https://github.com/miguelrg14/ECS_Engine/actions/workflows/build.yml)
 
-A small game engine written from scratch in **C++20 and OpenGL 3.3 (Core Profile)**, built around a data-oriented **Entity Component System**, with a playable demo, live debug tools and unit tests.
+A small game engine written from scratch in **C++20 and OpenGL 3.3 (Core Profile)**, built around a data-oriented **Entity Component System**, with physically based rendering, skeletal animation, a level editor, a playable demo and unit tests.
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="Gameplay: a blocky character runs across a wooden arena, collects a glowing orb, gets caught by a patrolling drone and is sent back to the start; then the debug tools appear with stats, the scene hierarchy and the render settings" width="720">
+  <img src="docs/images/demo.gif" alt="Gameplay: a blocky character runs across a wooden arena followed by a fox, collects two glowing orbs that burst into sparks, jumps over a crate, and is caught by a patrolling drone" width="720">
 </p>
 
 It revisits the final assignment of the *Graphics Engines and Plugins* course (Game Design & Development degree): a task kernel, an entity/component subsystem and a messaging subsystem, split into an `Engine` static library and a `Game` executable. This version replaces the object-oriented entity model of the original assignment with a real ECS, and draws with my own renderer from [VS_3D-Renderer](https://github.com/miguelrg14/VS_3D-Renderer).
@@ -19,33 +19,40 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | Area | What it does |
 |---|---|
 | **ECS core** | Entities are 32-bit IDs with a generation counter. One sparse-set pool per component type: O(1) add, remove and lookup, components packed contiguously. `view<A, B>()` walks the rarest component first. |
-| **Task kernel** | Systems run in priority order every frame, with a clamped delta time and per-task timing. Tasks added or removed mid-frame are applied at the next frame. |
+| **Task kernel** | Systems run in priority order every frame, with a clamped delta time and per-task timing. Those that declare what they read and write, and do not conflict, run at the same time. |
+| **Threads** | Job system with parallel loops for movement, transforms, animation, particles and culling; textures are decoded in the background. 50,000 moving cubes: from 8.6 to 4.2 ms per frame. |
 | **Transforms** | Position, quaternion rotation and scale with parent/child hierarchy; world matrices resolved once per frame in any creation order. |
-| **Renderer** | OpenGL 3.3 Core: shaders with cached uniforms, interleaved meshes, mipmapped textures, materials shared between entities, Blinn-Phong lighting and distance fog. Independent of the ECS. |
+| **Renderer** | OpenGL 3.3 Core: shaders with cached uniforms, interleaved meshes, mipmapped textures, materials shared between entities. Instancing and frustum culling: 50,000 cubes take 36 draw calls. Independent of the ECS. |
+| **Lighting** | Physically based materials (Cook-Torrance, GGX), 16 point lights, sun with a soft shadow map, HDR with 4x MSAA, ACES tone mapping and distance fog. |
+| **Animation** | glTF models with skeleton and clips, cross-fades, skinning on the GPU. |
+| **Scenes** | Levels, prefabs and materials are JSON files. One `reflect` function per type is enough to save it, load it and edit it. |
+| **Editor** | F2: play, pause and step; selection with the mouse, gizmos, undo, prefabs, inspector for any component or script, hot reload of shaders and textures. |
+| **Sound and particles** | Own mixer with volume, pitch and position over SDL audio; instanced particles with emitters in the scene. |
+| **Input** | Keyboard, mouse and gamepad. |
 | **Scripts** | Gameplay logic as C++ classes attached to entities (`on_create`, `on_update`, `on_destroy`), several per entity, deferred destruction. |
 | **Events** | Typed publish/subscribe: any struct is an event, delivered once per frame; subscribing and unsubscribing from inside a handler is safe. |
 | **Collisions** | Axis-aligned box colliders (static, dynamic, trigger), sweep-and-prune broad phase, separation along the least-penetration axis, enter/exit events. |
 | **Physics** | Optional rigid bodies simulated with Bullet: add a `Rigid_Body` to an entity with a box collider and it falls, stacks and gets pushed. Fixed time step, same components and events as the collision system. |
-| **Debug tools** | Dear ImGui (F1): frame-time graph and time per system, scene hierarchy, live component inspector, render settings, collider boxes. |
-| **Tests and CI** | 66 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Debug tools** | Dear ImGui (F1): frame-time graph and time per system, scene hierarchy, render settings, collider boxes. |
+| **Tests and CI** | 106 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
-  <img src="docs/images/08-debug-tools.png" alt="Debug tools over the game: stats with the time spent in each system, the render settings with collider boxes shown (red static, green dynamic, yellow triggers), the scene hierarchy and the inspector showing the player's transform, box collider and scripts" width="800">
-  <br><em>Debug tools: time per system, live inspector, collider boxes</em>
+  <img src="docs/images/editor.png" alt="The editor over the arena: stats with the time spent in each system, render settings, the scene hierarchy, the fox selected with the move gizmo, and the inspector showing its transform, box collider and Companion script" width="800">
+  <br><em>The editor: move gizmo, scene hierarchy, and an inspector that also edits scripts</em>
 </p>
 
 ---
 
 ## The demo
 
-Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you back to the start; one orb waits on top of the crate stairs. The tower of crates at the back is there to be knocked down.
+Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you back to the start; one orb waits on top of the crate stairs. The tower of crates at the back is there to be knocked down, and the fox follows you around.
 
 <p align="center">
   <img src="docs/images/physics.gif" alt="The player walks into a tower of wooden crates, which topples over and scatters across the arena floor" width="640">
   <br><em>Rigid bodies: the player pushes the base and the tower comes down</em>
 </p>
 
-| Input | Action |
+| Keyboard and mouse | Action |
 |---|---|
 | `W` `A` `S` `D` | Move (relative to the camera) |
 | `Shift` (hold) | Run |
@@ -54,10 +61,15 @@ Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you ba
 | Mouse wheel | Zoom |
 | `R` | New round |
 | `F1` | Show / hide the debug tools |
+| `F2` / `F3` | Editor: stop or play / pause |
 | `Tab` | Free fly camera (`W` `A` `S` `D` + `Q` / `E`, right mouse to look) |
 | `C` | Add / remove 1,000 spinning cubes (stress test) |
-| `L` / `F` / `X` / `V` | Pause light / fog / wireframe / vsync |
+| `L` / `F` / `X` / `V` / `M` | Pause light / fog / wireframe / vsync / mute |
 | `Esc` | Quit |
+
+With a gamepad: left stick to move, right stick to orbit, `A` to jump and `Start` for a new round.
+
+In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (`Ctrl` snaps), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save.
 
 ---
 
@@ -65,18 +77,20 @@ Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you ba
 
 ```mermaid
 flowchart LR
-    A["Input_System<br/>10"] --> B["Script_System<br/>20"]
-    B --> C["Movement_System<br/>30"]
+    L["Loading_System<br/>5"] --> A["Input_System<br/>10"]
+    A --> B["Script_System<br/>20"]
+    B --> C["Movement_System 30<br/>Animation_System 40"]
     C --> D["Transform_System<br/>50"]
     D --> P["Physics_System<br/>52"]
     P --> E["Collision_System<br/>55"]
-    E --> F["Event_System<br/>60"]
+    E --> K["Particle_System 57<br/>Audio_System 58"]
+    K --> F["Event_System<br/>60"]
     F --> G["Render_System<br/>90"]
     G --> H["Debug_UI_System<br/>100"]
     H --> I["Present_System<br/>1000"]
 ```
 
-Every box is a `Task` registered in the `Kernel` with its priority. Scripts move things, transforms are resolved, rigid bodies are simulated, collisions push solids apart and queue trigger events, events are delivered, and only then is the frame drawn, so what you see is always consistent with that frame's logic.
+Every name is a `Task` registered in the `Kernel` with its priority; the two in the same box run at the same time. Scripts move things, transforms are resolved, rigid bodies are simulated, collisions push solids apart and queue trigger events, events are delivered, and only then is the frame drawn, so what you see is always consistent with that frame's logic.
 
 ---
 
@@ -138,6 +152,9 @@ registry.get< engine::Script_Component >(player).bind< Squash_And_Stretch >();
 - **The renderer knows nothing about entities.** `Render_System` is the only place where the ECS meets OpenGL; the renderer can be tested or reused without the ECS.
 - **Typed, queued events.** A typo in an event name is a compile error, and handlers run at a fixed point of the frame instead of in the middle of the sender's update.
 - **Own collision system for the game, Bullet only for rigid bodies.** Blocking, standing on platforms and trigger zones need a few hundred lines of tested code, not a physics library. Rigid bodies do need one, so `Physics_System` wraps Bullet behind the same `Box_Collider` and the same events: `Game_Rules` did not change by a line when it was added.
+- **One description per type.** The `reflect` function of a component or script serves the scene files, the inspector, undo and duplicating. A new script is editable without any editor code.
+- **Safe by default with threads.** A system that declares nothing runs alone. Forgetting to declare is slow, never wrong.
+- **Undo by copies of the scene.** Slower and heavier than recording commands, but no change can be forgotten.
 - **Bullet stays behind one source file.** No engine header includes it, and the Bullet world exists only while some entity has a `Rigid_Body`.
 - **Tests on every build.** A failing test fails the build locally and on GitHub.
 
@@ -164,9 +181,10 @@ Full write-up of each part in **[docs/architecture.md](docs/architecture.md)**.
 ECS_Engine/
 ├── ECS_Engine.sln
 ├── props/Common.props        # settings shared by every project (C++20, /W4, paths)
-├── Engine/                   # static library: core/, ecs/, components/, systems/, scripting/, events/, renderer/, resources/
+├── Engine/                   # static library: core/, ecs/, components/, systems/, scripting/, events/, scene/, renderer/, animation/, audio/, editor/, resources/
 ├── Game/                     # the demo: scene, gameplay scripts, assets and shaders
 ├── Tests/                    # unit tests, run after every build
+├── tools/                    # script that generates the sounds of the demo
 ├── libraries/                # third-party code, each with its license
 ├── docs/                     # architecture, building, images
 └── .github/workflows/        # Windows build, tests and releases
@@ -176,12 +194,14 @@ ECS_Engine/
 
 | Library | Use |
 |---|---|
-| [SDL2](https://www.libsdl.org/) 2.30.9 | Window, OpenGL context, input |
+| [SDL2](https://www.libsdl.org/) 2.30.9 | Window, OpenGL context, input, audio output |
 | [GLAD](https://glad.dav1d.de/) 0.1.36 | OpenGL 3.3 Core loader (compiled from source) |
 | [GLM](https://github.com/g-truc/glm) 1.0.1 | Vectors, matrices, quaternions |
 | [stb_image](https://github.com/nothings/stb) 2.34 | Image decoding (header-only) |
 | [tinyobjloader](https://github.com/tinyobjloader/tinyobjloader) 2.0.0rc13 | .obj loading (header-only) |
-| [Dear ImGui](https://github.com/ocornut/imgui) 1.93.0 | Debug tools and HUD |
+| [cgltf](https://github.com/jkuhlmann/cgltf) 1.15 | glTF parsing (header-only) |
+| [nlohmann/json](https://github.com/nlohmann/json) 3.12.0 | Scene, prefab and material files (header-only) |
+| [Dear ImGui](https://github.com/ocornut/imgui) 1.93.0 | Debug tools, editor and HUD |
 | [Bullet](https://github.com/bulletphysics/bullet3) 3.25 | Rigid-body simulation (compiled from source) |
 
 ---
@@ -199,13 +219,20 @@ ECS_Engine/
 | 7 · Collisions and demo | Box colliders and triggers, the orb arena | ✅ |
 | 8 · Debug tools and release | Dear ImGui tools, CI, packaged build, documentation | ✅ |
 | 9 · Physics | Optional Bullet `Physics_System` with rigid bodies, behind the same components and events | ✅ |
+| 10 · Performance | Instanced rendering, frustum culling, benchmark | ✅ |
+| 11 · Scenes | Levels, prefabs and materials as JSON, type registry | ✅ |
+| 12 · Lighting | Physically based materials, shadows, 16 lights, HDR | ✅ |
+| 13 · Editor | Play mode, gizmos, undo, generic inspector, hot reload | ✅ |
+| 14 · Content | glTF animation, sound, particles, gamepad | ✅ |
+| 15 · Threads | Job system, parallel systems, background loading | ✅ |
 
 ---
 
 ## Credits
 
 - **Fox** (`Game/assets/models/Fox.glb`), from the [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox): model by PixelMannen (CC0 1.0), rigging and animation by tomkranis (CC BY 4.0), conversion to glTF by @AsoboStudio and @scurest (CC BY 4.0).
-- Umbrella and plant models, their textures, and the wood and UV-checker textures: from my [VS_3D-Renderer](https://github.com/miguelrg14/VS_3D-Renderer) assignment, as is the Blinn-Phong and fog shader this engine's lit shader is ported from.
+- Umbrella and plant models, their textures, and the wood and UV-checker textures: from my [VS_3D-Renderer](https://github.com/miguelrg14/VS_3D-Renderer) assignment, as was the Blinn-Phong and fog shader the first versions of this engine used.
+- Sounds: generated by [`tools/make_sounds.js`](tools/make_sounds.js).
 - Third-party libraries listed above, each under its own license in `libraries/`.
 
 ## License
