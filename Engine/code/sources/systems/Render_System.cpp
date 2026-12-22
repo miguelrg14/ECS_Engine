@@ -73,6 +73,13 @@ namespace engine
     {
         current_camera = null_entity;
 
+        if (free_view)
+        {
+            view       = *free_view;
+            projection = glm::perspective (glm::radians (60.f), window.get_aspect (), 0.1f, 300.f);
+            return true;
+        }
+
         registry.view< Transform, Camera_Component >().each ([&] (Entity entity, const Transform & transform, const Camera_Component & camera)
         {
             if (current_camera != null_entity || !camera.active) return;

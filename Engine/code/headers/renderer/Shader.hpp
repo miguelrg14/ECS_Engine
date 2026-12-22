@@ -38,6 +38,9 @@ namespace engine
 
         void bind () const;
 
+        /// Takes the program of another shader. Whoever has a pointer to this one uses the new code.
+        void take (Shader & other);
+
         void set (const std::string & uniform, int               value) const;
         void set (const std::string & uniform, float             value) const;
         void set (const std::string & uniform, const glm::vec2 & value) const;

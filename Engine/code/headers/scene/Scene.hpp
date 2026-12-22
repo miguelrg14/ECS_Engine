@@ -30,6 +30,7 @@ namespace engine
         Registry            & registry;
         Event_Bus           & events;
         const Type_Registry & types;
+        std::string           path;             // of the last load
         Resource_Manager    * resources;        // null in the unit tests: meshes and materials are skipped
 
     public:
@@ -46,6 +47,19 @@ namespace engine
         void save (const std::string & path) const;
         void load (const std::string & path);
 
+        /// Loads again the last file that was loaded.
+        void reload () { load (path); }
+
+        const std::string & get_path () const { return path; }
+
+        /// Place of an entity in the file, or -1: a handle that survives saving and loading.
+        int    position_of (Entity entity) const;
+        Entity entity_at   (int position)  const;
+
+        /// Copies an entity and its children, next to it in the hierarchy. References to
+        /// other entities of the scene are kept.
+        Entity duplicate   (Entity root);
+
         /// Saves an entity and its children as a prefab.
         void   save_prefab (Entity root, const std::string & path) const;
 
@@ -57,11 +71,16 @@ namespace engine
 
     private:
 
+        std::vector< Entity > branch_of (Entity root) const;
         std::string full_path (const std::string & path) const;
     };
 
     /// Entities whose Transform has `parent` as its parent.
     std::vector< Entity > children_of    (Registry & registry, Entity parent);
+
+    /// Changes the parent of an entity without moving it in the world (parents with a rotation
+    /// and a non-uniform scale are approximated). Does nothing if it would make a loop.
+    void                  set_parent     (Registry & registry, Entity child, Entity parent);
 
     /// Destroys an entity with its children, and theirs. Scripts do not get on_destroy.
     void                  destroy_branch (Registry & registry, Entity root);

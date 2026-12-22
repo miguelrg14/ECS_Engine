@@ -56,7 +56,7 @@ void Demo_Scene::initialize ()
 
     log_info ("Demo_Scene: %zu entities. Collect the 5 orbs before time runs out, avoid the drones, knock the tower down. "
               "WASD = move, Space = jump, Shift = run, right mouse = orbit, wheel = zoom, R = restart, "
-              "Tab = fly camera, F1 = debug tools, C = 1000 cubes, L = light, F = fog, X = wireframe, V = vsync, Esc = quit",
+              "Tab = fly camera, F1 = debug tools, F2 = editor, C = 1000 cubes, L = light, F = fog, X = wireframe, V = vsync, Esc = quit",
               application.get_registry ().alive_count ());
 }
 
@@ -163,6 +163,8 @@ void Demo_Scene::handle_input ()
     Registry    & registry = application.get_registry ();
 
     if (input.was_key_pressed (SDL_SCANCODE_ESCAPE)) application.quit ();
+    if (!application.get_editor ().is_playing ()) return;          // the same keys belong to the editor
+
     if (input.was_key_pressed (SDL_SCANCODE_TAB))    switch_camera ();
     if (input.was_key_pressed (SDL_SCANCODE_C))      toggle_crowd ();
     if (input.was_key_pressed (SDL_SCANCODE_V))      window.set_vsync (!window.is_vsync ());
@@ -216,7 +218,7 @@ void Demo_Scene::add_debug_ui ()
 
 void Demo_Scene::draw_hud ()
 {
-    if (!application.get_registry ().valid (game)) return;
+    if (application.get_editor ().get_mode () == Editor::Mode::editing || !application.get_registry ().valid (game)) return;
 
     const Game_State & state   = application.get_registry ().get< Game_State >(game);
     const ImVec2       display = ImGui::GetIO ().DisplaySize;
@@ -262,7 +264,7 @@ void Demo_Scene::draw_hud ()
 
         ImGui::PopFont ();
 
-        ImGui::TextDisabled ("WASD move  Space jump  Right mouse orbit  R restart  F1 debug tools");
+        ImGui::TextDisabled ("WASD move  Space jump  Right mouse orbit  R restart  F1 tools  F2 editor");
     }
 
     ImGui::End ();

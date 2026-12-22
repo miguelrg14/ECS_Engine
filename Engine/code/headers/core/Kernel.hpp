@@ -37,6 +37,9 @@ namespace engine
         bool running        = false;
         bool stop_requested = false;
 
+        bool simulation_running = true;
+        bool simulation_step    = false;
+
         Timer frame_timer;
         float delta_time     = 0.f;
         float max_delta_time = 0.25f;           // avoids huge steps after a breakpoint or a window drag
@@ -56,8 +59,15 @@ namespace engine
         void run  ();
         void stop () { stop_requested = true; }
 
+        /// While it is false, the tasks marked with set_simulation are skipped.
+        void set_simulation_running (bool value) { simulation_running = value; }
+
+        /// Runs those tasks in the next frame only.
+        void step_simulation        ()           { simulation_step = true; }
+
     public:
 
+        bool          is_simulation_running () const { return simulation_running; }
         bool          is_running      () const { return running;     }
         float         get_delta_time  () const { return delta_time;  }
         float         get_fps         () const { return fps;         }

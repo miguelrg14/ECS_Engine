@@ -8,9 +8,11 @@
 #include "renderer/Model_Loader.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace engine
 {
@@ -111,7 +113,14 @@ namespace engine
 
     void Resource_Manager::load_materials (const std::string & path)
     {
-        const Json library = read_json_file (root + path);
+        materials_from_text (read_text_file (root + path));
+
+        log_info ("Resources: %zu materials", materials.size ());
+    }
+
+    void Resource_Manager::materials_from_text (const std::string & text)
+    {
+        const Json library = Json::parse (text);
 
         for (const auto & [name, object] : library.items ())
         {
@@ -122,11 +131,18 @@ namespace engine
             Json_Reader reader (object, this);
             reflect (reader, *material);
         }
-
-        log_info ("Resources: %zu materials", library.size ());
     }
 
     void Resource_Manager::save_materials (const std::string & path) const
+    {
+        std::ofstream file (root + path, std::ios::binary);
+
+        file << materials_to_text ();
+
+        if (!file) throw std::runtime_error ("Resources: cannot write '" + root + path + "'");
+    }
+
+    std::string Resource_Manager::materials_to_text () const
     {
         Json library = Json::object ();
 
@@ -138,7 +154,58 @@ namespace engine
             library[name] = std::move(object);
         }
 
-        write_json_file (root + path, library);
+        return to_pretty_text (library);
+    }
+
+    bool Resource_Manager::has_changed (const std::string & path)
+    {
+        std::error_code error;
+        const auto time = std::filesystem::last_write_time (path, error);
+
+        if (error) return false;                    // being replaced by an editor: next time
+
+        const auto [entry, is_new] = file_times.try_emplace (path, time);
+
+        return !is_new && std::exchange (entry->second, time) != time;
+    }
+
+    void Resource_Manager::reload_changed ()
+    {
+        for (auto & [name, shader] : shaders)
+        {
+            const std::string base = root + "shaders/" + name;
+
+            const bool vertex   = has_changed (base + ".vert");
+            const bool fragment = has_changed (base + ".frag");
+
+            if (!vertex && !fragment) continue;
+
+            try
+            {
+                Shader fresh (read_text_file (base + ".vert"), read_text_file (base + ".frag"), name);
+                shader->take (fresh);
+                log_info ("Resources: shader %s reloaded", name.c_str ());
+            }
+            catch (const std::exception & exception)
+            {
+                log_error ("%s", exception.what ());
+            }
+        }
+
+        for (auto & [path, texture] : textures)
+        {
+            if (!has_changed (root + path)) continue;
+
+            try
+            {
+                texture->take (*Texture::from_file (root + path));
+                log_info ("Resources: texture %s reloaded", path.c_str ());
+            }
+            catch (const std::exception & exception)
+            {
+                log_error ("%s", exception.what ());
+            }
+        }
     }
 
     std::string Resource_Manager::name_of (const Shader   & shader  ) const { return key_of (shaders,   shader  ); }
@@ -148,6 +215,7 @@ namespace engine
 
     std::vector< std::string > Resource_Manager::material_names () const { return sorted_keys (materials); }
     std::vector< std::string > Resource_Manager::mesh_names     () const { return sorted_keys (meshes);    }
+    std::vector< std::string > Resource_Manager::texture_names  () const { return sorted_keys (textures);  }
 
     void Resource_Manager::clear ()
     {

@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace engine
 {
@@ -73,6 +74,13 @@ namespace engine
     Texture::~Texture ()
     {
         glDeleteTextures (1, &texture_id);
+    }
+
+    void Texture::take (Texture & other)
+    {
+        std::swap (texture_id, other.texture_id);
+        std::swap (width,      other.width);
+        std::swap (height,     other.height);
     }
 
     void Texture::bind (unsigned unit) const

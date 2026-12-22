@@ -39,6 +39,9 @@ namespace engine
 
         void bind (unsigned unit = 0) const;
 
+        /// Takes the image of another texture. Whoever has a pointer to this one sees the new image.
+        void take (Texture & other);
+
         int           get_width  () const { return width;      }
         int           get_height () const { return height;     }
         std::uint32_t get_id     () const { return texture_id; }

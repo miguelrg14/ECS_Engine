@@ -35,10 +35,12 @@ namespace engine
         event_system    (events),
         render_system   (registry, renderer, window),
         debug_ui_system (registry, kernel, window, input, input_system, renderer, render_system, physics_system, collision_system),
+        editor          (registry, kernel, window, scene, resources, renderer, render_system, debug_ui_system),
         present_system  (window)
     {
         register_engine_types (types);
         script_system.set_scene (scene);
+        debug_ui_system.set_editor (types, resources, editor);
 
         kernel.add (input_system    );
         kernel.add (script_system   );

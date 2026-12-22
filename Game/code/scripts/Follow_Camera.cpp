@@ -47,6 +47,10 @@ void Follow_Camera::on_update (float delta_time)
         if (back[axis] < -0.0001f) reach = std::min (reach, (-bounds_half - focus[axis]) / back[axis]);
     }
 
+    // The same with anything solid that does not move between the target and the camera.
+
+    if (const auto hit = raycast (registry (), { focus, back }, reach, target, true)) reach = hit->distance - 0.25f;
+
     glm::vec3 desired = focus + back * std::max (reach, 1.f);
     desired.y = std::max (desired.y, 0.3f);                  // never below the floor
 

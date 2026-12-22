@@ -23,6 +23,7 @@ namespace engine
         window   (given_window   ),
         resources(given_resources)
     {
+        set_simulation (true);
     }
 
     void Script_System::execute (float delta_time)

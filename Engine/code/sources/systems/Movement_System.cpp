@@ -15,6 +15,7 @@ namespace engine
     :
         System ("Movement_System", Priority::movement, given_registry)
     {
+        set_simulation (true);
     }
 
     void Movement_System::execute (float delta_time)

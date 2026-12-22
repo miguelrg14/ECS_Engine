@@ -70,6 +70,12 @@
     <Filter Include="code\sources\scene">
       <UniqueIdentifier>{F11E9C79-BCAC-5006-A13F-56235C762FDA}</UniqueIdentifier>
     </Filter>
+    <Filter Include="code\headers\editor">
+      <UniqueIdentifier>{E1E5D12C-2EF1-579E-A6BA-97C5D903F70D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="code\sources\editor">
+      <UniqueIdentifier>{430FC798-042D-5C8B-A3CC-1C622FD391C1}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\code\headers\Engine.hpp">
@@ -219,6 +225,9 @@
     <ClInclude Include="..\code\headers\systems\Transform_System.hpp">
       <Filter>code\headers\systems</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\systems\Raycast.hpp">
+      <Filter>code\headers\systems</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\scene\Archive.hpp">
       <Filter>code\headers\scene</Filter>
     </ClInclude>
@@ -230,6 +239,15 @@
     </ClInclude>
     <ClInclude Include="..\code\sources\scene\Json_Archive.hpp">
       <Filter>code\sources\scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Editor.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Gizmo.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Ui_Archive.hpp">
+      <Filter>code\headers\editor</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -302,6 +320,9 @@
     <ClCompile Include="..\code\sources\systems\Transform_System.cpp">
       <Filter>code\sources\systems</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\sources\systems\Raycast.cpp">
+      <Filter>code\sources\systems</Filter>
+    </ClCompile>
     <ClCompile Include="..\code\sources\third_party\third_party.cpp">
       <Filter>code\sources\third_party</Filter>
     </ClCompile>
@@ -313,6 +334,15 @@
     </ClCompile>
     <ClCompile Include="..\code\sources\scene\Scene.cpp">
       <Filter>code\sources\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Editor.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Gizmo.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Ui_Archive.cpp">
+      <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\..\libraries\imgui\source\imgui.cpp">
       <Filter>libraries\imgui</Filter>

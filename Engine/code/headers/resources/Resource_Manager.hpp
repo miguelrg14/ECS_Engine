@@ -8,6 +8,7 @@
 #include "renderer/Shader.hpp"
 #include "renderer/Texture.hpp"
 
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -29,6 +30,8 @@ namespace engine
         std::unordered_map< std::string, std::shared_ptr< Texture > > textures;
         std::unordered_map< std::string, std::shared_ptr< Mesh    > > meshes;
         std::unordered_map< std::string, std::shared_ptr< Material > > materials;
+
+        std::unordered_map< std::string, std::filesystem::file_time_type > file_times;       // of what reload_changed watches
 
     public:
 
@@ -55,6 +58,13 @@ namespace engine
         void load_materials (const std::string & path);
         void save_materials (const std::string & path) const;
 
+        std::string materials_to_text   () const;
+        void        materials_from_text (const std::string & text);
+
+        /// Loads again the shaders and textures whose file changed since the last call. If a
+        /// file is not valid (a shader that does not compile) the error is logged and the old one stays.
+        void reload_changed ();
+
         /// The name an asset was loaded with, or an empty string if it is not cached here.
         std::string name_of (const Shader   & shader  ) const;
         std::string name_of (const Texture  & texture ) const;
@@ -63,11 +73,16 @@ namespace engine
 
         std::vector< std::string > material_names () const;       // sorted
         std::vector< std::string > mesh_names     () const;
+        std::vector< std::string > texture_names  () const;
 
         /// Releases every cached asset. Objects still held elsewhere stay alive.
         void clear ();
 
         const std::string & get_root () const { return root; }
+
+    private:
+
+        bool has_changed (const std::string & path);
     };
 
 }

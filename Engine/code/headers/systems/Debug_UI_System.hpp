@@ -10,12 +10,14 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace engine
 {
 
     class Collision_System;
+    class Editor;
     class Input;
     class Input_System;
     class Kernel;
@@ -23,6 +25,8 @@ namespace engine
     class Physics_System;
     class Renderer;
     class Render_System;
+    class Resource_Manager;
+    class Type_Registry;
     class Window;
 
     struct Material;
@@ -32,7 +36,8 @@ namespace engine
     /// - Stats:     FPS and frame-time graph, time spent in each task, entity,
     ///              draw call, rigid body, collider and broad-phase counts.
     /// - Scene:     every entity as a tree that follows Transform::parent, with a filter.
-    /// - Inspector: the selected entity's components, editable live.
+    /// - Inspector: the selected entity's components, editable live. The ones registered in
+    ///              Type_Registry can also be added and removed.
     /// - Render:    fog, clear colour, wireframe, vsync and collider boxes.
     ///
     /// The game can add its own always-visible overlays (a HUD) with add_overlay
@@ -59,11 +64,16 @@ namespace engine
         Physics_System   & physics_system;
         Collision_System & collision_system;
 
+        const Type_Registry * types     = nullptr;          // null: only the engine's inspectors
+        Resource_Manager    * resources = nullptr;
+        Editor              * editor    = nullptr;
+
         bool        initialized    = false;
         bool        visible        = true;
         bool        show_colliders = false;
         Entity      selected       = null_entity;
         std::string filter;
+        std::pair< Entity, Entity > dropped { null_entity, null_entity };       // child and its new parent
 
         std::array< float, 120 > frame_times {};
         std::size_t              frame_index = 0;
@@ -108,9 +118,18 @@ namespace engine
             });
         }
 
+        /// Lets the inspector edit any registered type, add components and scripts, and draws the editor.
+        void set_editor (const Type_Registry & given_types, Resource_Manager & given_resources, Editor & given_editor)
+        {
+            types     = &given_types;
+            resources = &given_resources;
+            editor    = &given_editor;
+        }
+
         bool   is_visible   () const { return visible; }
         void   set_visible  (bool value) { visible = value; }
         Entity get_selected () const { return selected; }
+        void   set_selected (Entity entity) { selected = entity; }
 
     private:
 
@@ -120,6 +139,8 @@ namespace engine
         void draw_scene     ();
         void draw_entity    (Entity entity, const std::unordered_map< Entity, std::vector< Entity > > & children);
         void draw_inspector ();
+        void draw_scripts   ();
+        void draw_add_menu  ();
         void draw_render    ();
         void draw_colliders ();
 

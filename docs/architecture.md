@@ -339,6 +339,21 @@ A frame of the `Renderer` is now `begin_frame`, `submit`, `flush` (shadow map, t
 
 It is not free. With the same benchmark as phase 10, 10,000 cubes went from 3.3 ms to 9.8 ms per frame, because every object is culled and drawn twice and there are 4 samples per pixel.
 
+## Editor (phase 13)
+
+F2 stops the game and turns the debug tools into a level editor. F2 again plays the level as it is; stopping brings back what was there before playing.
+
+- **Simulation on and off.** Tasks marked with `set_simulation` (scripts, movement, physics, collisions) are skipped by the `Kernel` while the game is stopped or paused. The rest keep running, so the image and the tools stay alive. *Step* runs them for one frame.
+- **Selection** is a ray against the boxes of what is drawn. The first click takes the whole object; the next one, the part under the mouse.
+- **Gizmos** to move, rotate and scale. Every frame of a drag is computed from the state at its start, so errors do not add up, and Ctrl snaps.
+- **Undo** keeps copies of the whole scene as text. A step is recorded when a widget or a gizmo is released and the text is different. It takes more memory than recording commands, but no change can be forgotten and it needs no code per operation.
+- **Inspector for any type.** `Ui_Archive` draws a widget for every field that `reflect` visits, so scripts and game components are editable without writing an editor for them. Components and scripts can be added and removed.
+- **Hot reload.** Shaders and textures are loaded again when their file changes. A shader that does not compile logs the error and the old one stays.
+
+`raycast` is also available to the game: the follow camera uses it to come closer when something solid is in the way.
+
+Loading a scene destroys every entity, so undo, redo and stop wait for the start of the next frame of the editor instead of acting in the middle of a window.
+
 ## Modules so far
 
 | Module | Files | Responsibility |

@@ -204,6 +204,7 @@ namespace engine
         events    (given_events    ),
         transforms(given_transforms)
     {
+        set_simulation (true);
     }
 
     Physics_System::~Physics_System () = default;

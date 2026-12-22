@@ -105,10 +105,14 @@
     <ClInclude Include="..\code\headers\systems\Script_System.hpp" />
     <ClInclude Include="..\code\headers\systems\System.hpp" />
     <ClInclude Include="..\code\headers\systems\Transform_System.hpp" />
+    <ClInclude Include="..\code\headers\systems\Raycast.hpp" />
     <ClInclude Include="..\code\headers\scene\Archive.hpp" />
     <ClInclude Include="..\code\headers\scene\Scene.hpp" />
     <ClInclude Include="..\code\headers\scene\Type_Registry.hpp" />
     <ClInclude Include="..\code\sources\scene\Json_Archive.hpp" />
+    <ClInclude Include="..\code\headers\editor\Editor.hpp" />
+    <ClInclude Include="..\code\headers\editor\Gizmo.hpp" />
+    <ClInclude Include="..\code\headers\editor\Ui_Archive.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp" />
@@ -136,6 +140,7 @@
     <ClCompile Include="..\code\sources\systems\Render_System.cpp" />
     <ClCompile Include="..\code\sources\systems\Script_System.cpp" />
     <ClCompile Include="..\code\sources\systems\Transform_System.cpp" />
+    <ClCompile Include="..\code\sources\systems\Raycast.cpp" />
     <ClCompile Include="..\code\sources\third_party\third_party.cpp">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <SDLCheck>false</SDLCheck>
@@ -147,6 +152,9 @@
     </ClCompile>
     <ClCompile Include="..\code\sources\scene\Json_Archive.cpp" />
     <ClCompile Include="..\code\sources\scene\Scene.cpp" />
+    <ClCompile Include="..\code\sources\editor\Editor.cpp" />
+    <ClCompile Include="..\code\sources\editor\Gizmo.cpp" />
+    <ClCompile Include="..\code\sources\editor\Ui_Archive.cpp" />
     <ClCompile Include="..\..\libraries\imgui\source\imgui.cpp">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <SDLCheck>false</SDLCheck>

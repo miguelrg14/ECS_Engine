@@ -7,6 +7,7 @@
 #include "Kernel.hpp"
 #include "Window.hpp"
 #include "ecs/Registry.hpp"
+#include "editor/Editor.hpp"
 #include "events/Event_Bus.hpp"
 #include "renderer/Renderer.hpp"
 #include "resources/Resource_Manager.hpp"
@@ -59,6 +60,7 @@ namespace engine
         Event_System     event_system;
         Render_System    render_system;
         Debug_UI_System  debug_ui_system;
+        Editor           editor;
         Present_System   present_system;
 
     public:
@@ -81,6 +83,7 @@ namespace engine
         Render_System    & get_render_system ()   { return render_system; }
         Input_System     & get_input_system  ()   { return input_system;  }
         Debug_UI_System  & get_debug_ui      ()   { return debug_ui_system; }
+        Editor           & get_editor    ()       { return editor; }
         Physics_System   & get_physics_system   () { return physics_system;   }
         Collision_System & get_collision_system () { return collision_system; }
         const Input  & get_input  () const { return input;  }

@@ -5,6 +5,8 @@
 
 #include "components.hpp"
 #include "core/Input.hpp"
+#include "editor/Editor.hpp"
+#include "editor/Ui_Archive.hpp"
 #include "core/Kernel.hpp"
 #include "core/Window.hpp"
 #include "renderer/Material.hpp"
@@ -12,6 +14,7 @@
 #include "renderer/Renderer.hpp"
 #include "renderer/Shader.hpp"
 #include "scene/Scene.hpp"
+#include "scene/Type_Registry.hpp"
 #include "systems/Collision_System.hpp"
 #include "systems/Physics_System.hpp"
 #include "systems/Input_System.hpp"
@@ -170,6 +173,8 @@ namespace engine
 
         render_system.add_pass ([this] { if (show_colliders) draw_colliders (); });
 
+        if (editor) editor->initialize ();
+
         add_engine_inspectors ();
 
         initialized = true;
@@ -180,7 +185,7 @@ namespace engine
         frame_times[frame_index] = delta_time * 1000.f;
         frame_index = (frame_index + 1) % frame_times.size ();
 
-        if (input.was_key_pressed (SDL_SCANCODE_F1)) visible = !visible;
+        if (input.was_key_pressed (SDL_SCANCODE_F1)) visible = !visible || (editor && editor->get_mode () == Editor::Mode::editing);
 
         ImGui_ImplOpenGL3_NewFrame ();
         ImGui_ImplSDL2_NewFrame    ();
@@ -195,6 +200,8 @@ namespace engine
             draw_inspector ();
             draw_render    ();
         }
+
+        if (editor) editor->update (delta_time);
 
         ImGui::Render ();
         ImGui_ImplOpenGL3_RenderDrawData (ImGui::GetDrawData ());
@@ -314,6 +321,24 @@ namespace engine
             draw_entity (entity, children);
         }
 
+        // The empty space under the tree: leaves the entity without a parent.
+        ImGui::Dummy ({ -1.f, std::max (ImGui::GetContentRegionAvail ().y, 20.f) });
+
+        if (ImGui::BeginDragDropTarget ())
+        {
+            if (const ImGuiPayload * payload = ImGui::AcceptDragDropPayload ("entity"))
+            {
+                Entity child;
+                std::memcpy (&child, payload->Data, sizeof(child));
+                dropped = { child, null_entity };
+            }
+
+            ImGui::EndDragDropTarget ();
+        }
+
+        if (registry.valid (dropped.first)) set_parent (registry, dropped.first, dropped.second);
+        dropped = { null_entity, null_entity };
+
         ImGui::EndChild ();
         ImGui::End ();
     }
@@ -333,6 +358,27 @@ namespace engine
         const bool open = ImGui::TreeNodeEx (reinterpret_cast< void * >(std::uintptr_t(entity)), flags, "%s", label.c_str ());
 
         if (ImGui::IsItemClicked () && !ImGui::IsItemToggledOpen ()) selected = entity;
+
+        // Dropping an entity on another makes it its child.
+
+        if (ImGui::BeginDragDropSource ())
+        {
+            ImGui::SetDragDropPayload ("entity", &entity, sizeof(entity));
+            ImGui::TextUnformatted (label.c_str ());
+            ImGui::EndDragDropSource ();
+        }
+
+        if (ImGui::BeginDragDropTarget ())
+        {
+            if (const ImGuiPayload * payload = ImGui::AcceptDragDropPayload ("entity"))
+            {
+                Entity child;
+                std::memcpy (&child, payload->Data, sizeof(child));
+                dropped = { child, entity };                    // applied after drawing the tree
+            }
+
+            ImGui::EndDragDropTarget ();
+        }
 
         if (has_childs && open)
         {
@@ -381,12 +427,54 @@ namespace engine
 
             ImGui::PushID (inspector.label.c_str ());
 
-            if (ImGui::CollapsingHeader (inspector.label.c_str (), ImGuiTreeNodeFlags_DefaultOpen))
+            std::string type_key = inspector.label;
+            std::ranges::replace (type_key, ' ', '_');
+
+            const Type_Registry::Component_Type * type = types ? types->find_component (type_key) : nullptr;
+
+            // The cross in the header removes the component.
+            bool keep = true;
+
+            if (ImGui::CollapsingHeader (inspector.label.c_str (), type ? &keep : nullptr, ImGuiTreeNodeFlags_DefaultOpen))
             {
                 inspector.draw (registry, selected);
             }
 
+            if (!keep) type->remove (registry, selected);
+
             ImGui::PopID ();
+        }
+
+        if (types)
+        {
+            // Types without an inspector of their own.
+
+            for (const Type_Registry::Component_Type & type : types->components ())
+            {
+                const auto is_same = [&type] (const Inspector & inspector)
+                {
+                    return std::ranges::equal (inspector.label, type.name, [] (char a, char b) { return a == b || (a == ' ' && b == '_'); });
+                };
+
+                if (!type.has (registry, selected) || std::ranges::any_of (inspectors, is_same)) continue;
+
+                ImGui::PushID (type.name.c_str ());
+
+                bool keep = true;
+
+                if (ImGui::CollapsingHeader (type.name.c_str (), &keep, ImGuiTreeNodeFlags_DefaultOpen))
+                {
+                    Ui_Archive archive (registry, resources);
+                    type.visit (registry, selected, archive);
+                }
+
+                if (!keep) type.remove (registry, selected);
+
+                ImGui::PopID ();
+            }
+
+            draw_scripts  ();
+            draw_add_menu ();
         }
 
         ImGui::End ();
@@ -429,9 +517,12 @@ namespace engine
             edit_vec3 ("Angular", velocity.angular, 0.01f);
         });
 
-        add_inspector< Mesh_Renderer >("Mesh Renderer", [] (Mesh_Renderer & mesh_renderer)
+        add_inspector< Mesh_Renderer >("Mesh Renderer", [this] (Mesh_Renderer & mesh_renderer)
         {
-            ImGui::Checkbox ("Visible", &mesh_renderer.visible);
+            Ui_Archive archive (registry, resources);
+            archive.field ("visible",  mesh_renderer.visible );
+            archive.field ("mesh",     mesh_renderer.mesh    );
+            archive.field ("material", mesh_renderer.material);
 
             if (mesh_renderer.mesh) ImGui::TextDisabled ("%d triangles", mesh_renderer.mesh->get_index_count () / 3);
 
@@ -485,14 +576,65 @@ namespace engine
             ImGui::SliderFloat ("Restitution", &body.restitution, 0.f, 1.f);
             ImGui::Checkbox    ("Kinematic",   &body.is_kinematic);
         });
+    }
 
-        add_inspector< Script_Component >("Scripts", [] (Script_Component & component)
+    void Debug_UI_System::draw_scripts ()
+    {
+        Script_Component * component = registry.try_get< Script_Component >(selected);
+
+        if (!component) return;
+
+        for (std::size_t i = 0; i < component->scripts.size (); ++i)
         {
-            for (const auto & script : component.scripts)
+            Script * script = component->scripts[i].get ();
+
+            if (!script) continue;
+
+            const Type_Registry::Script_Type * type = types->find_script (*script);
+
+            ImGui::PushID (int(i));
+
+            bool keep = true;
+
+            if (ImGui::CollapsingHeader ((type_name (*script) + "  (script)").c_str (), &keep, ImGuiTreeNodeFlags_DefaultOpen) && type)
             {
-                if (script) ImGui::BulletText ("%s", type_name (*script).c_str ());
+                Ui_Archive archive (registry, resources);
+                type->visit (*script, archive);
             }
-        });
+
+            ImGui::PopID ();
+
+            if (!keep) { component->scripts.erase (component->scripts.begin () + std::ptrdiff_t(i)); break; }
+        }
+    }
+
+    void Debug_UI_System::draw_add_menu ()
+    {
+        ImGui::Separator ();
+
+        if (ImGui::Button ("Add...", { -1.f, 0.f })) ImGui::OpenPopup ("add");
+
+        if (!ImGui::BeginPopup ("add")) return;
+
+        ImGui::SeparatorText ("Components");
+
+        for (const Type_Registry::Component_Type & type : types->components ())
+        {
+            if (!type.has (registry, selected) && ImGui::Selectable (type.name.c_str ())) type.add (registry, selected);
+        }
+
+        ImGui::SeparatorText ("Scripts");
+
+        for (const Type_Registry::Script_Type & type : types->scripts ())
+        {
+            if (!ImGui::Selectable (type.name.c_str ())) continue;
+
+            if (!registry.has< Script_Component >(selected)) registry.add< Script_Component >(selected);
+
+            registry.get< Script_Component >(selected).scripts.push_back (type.make ());
+        }
+
+        ImGui::EndPopup ();
     }
 
     // ------------------------------------------------------------------------

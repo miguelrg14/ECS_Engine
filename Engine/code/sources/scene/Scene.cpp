@@ -12,6 +12,10 @@
 #include "scene/Type_Registry.hpp"
 #include "scripting/Script_Component.hpp"
 
+#include <glm/geometric.hpp>
+#include <glm/gtc/quaternion.hpp>
+#include <glm/matrix.hpp>
+
 #include <algorithm>
 #include <iterator>
 #include <stdexcept>
@@ -34,6 +38,9 @@ namespace engine
             Resource_Manager    * resources;
             std::string           root;             // assets folder
         };
+
+        /// Entities outside the file that it can refer to, with identifiers no file uses.
+        using Outside = std::unordered_map< Entity, int >;
 
         // ------------------------------------------------------------------ Saving
 
@@ -104,11 +111,13 @@ namespace engine
             }
         }
 
-        Json entities_to_json (const Context & context, const std::vector< Entity > & entities, bool as_prefab)
+        Json entities_to_json (const Context & context, const std::vector< Entity > & entities, bool as_prefab, const Outside & outside = {})
         {
             std::unordered_map< Entity, int > ids;
 
             for (const Entity entity : entities) ids.emplace (entity, int(ids.size ()));
+
+            ids.insert (outside.begin (), outside.end ());
 
             Json list = Json::array ();
 
@@ -163,7 +172,7 @@ namespace engine
 
         // ------------------------------------------------------------------ Loading
 
-        std::vector< Entity > create_from_json (const Context & context, const Json & file, int depth);
+        std::vector< Entity > create_from_json (const Context & context, const Json & file, int depth, const Outside & outside = {});
 
         void read_components (const Context & context, Entity entity, const Json & components, const std::unordered_map< int, Entity > & ids)
         {
@@ -220,12 +229,14 @@ namespace engine
             return entities.front ();
         }
 
-        std::vector< Entity > create_from_json (const Context & context, const Json & file, int depth)
+        std::vector< Entity > create_from_json (const Context & context, const Json & file, int depth, const Outside & outside)
         {
             // Create first and fill later: an entity can refer to one that comes after it.
 
             std::unordered_map< int, Entity > ids;
             std::vector< Entity >             entities;
+
+            for (const auto & [entity, id] : outside) ids.emplace (id, entity);
 
             for (const Json & entry : file.at ("entities"))
             {
@@ -252,13 +263,14 @@ namespace engine
         registry (given_registry ),
         events   (given_events   ),
         types    (given_types    ),
+        path     (),
         resources(given_resources)
     {
     }
 
-    std::string Scene::full_path (const std::string & path) const
+    std::string Scene::full_path (const std::string & file) const
     {
-        return resources ? resources->get_root () + path : path;
+        return resources ? resources->get_root () + file : file;
     }
 
     std::string Scene::to_text () const
@@ -288,21 +300,40 @@ namespace engine
         events.emit (Scene_Loaded{});
     }
 
-    void Scene::save (const std::string & path) const
+    void Scene::save (const std::string & given_path) const
     {
-        write_json_file (full_path (path), entities_to_json ({ registry, types, resources, full_path ("") }, entities_to_save (registry), false));
+        write_json_file (full_path (given_path), entities_to_json ({ registry, types, resources, full_path ("") }, entities_to_save (registry), false));
 
-        log_info ("Scene: saved %s", path.c_str ());
+        log_info ("Scene: saved %s", full_path (given_path).c_str ());
     }
 
-    void Scene::load (const std::string & path)
+    void Scene::load (const std::string & given_path)
     {
-        from_text (read_json_file (full_path (path)).dump ());
+        const std::string file = given_path;             // it can be a reference to `path`
+
+        from_text (read_json_file (full_path (file)).dump ());
+
+        path = file;
 
         log_info ("Scene: loaded %s (%zu entities)", path.c_str (), registry.alive_count ());
     }
 
-    void Scene::save_prefab (Entity root, const std::string & path) const
+    int Scene::position_of (Entity entity) const
+    {
+        const std::vector< Entity > entities = entities_to_save (registry);
+        const auto                  found    = std::ranges::find (entities, entity);
+
+        return found != entities.end () ? int(found - entities.begin ()) : -1;
+    }
+
+    Entity Scene::entity_at (int position) const
+    {
+        const std::vector< Entity > entities = entities_to_save (registry);
+
+        return position >= 0 && std::size_t(position) < entities.size () ? entities[std::size_t(position)] : null_entity;
+    }
+
+    std::vector< Entity > Scene::branch_of (Entity root) const
     {
         std::vector< Entity > branch { root };
 
@@ -314,20 +345,44 @@ namespace engine
             for (const Entity child : children_of (registry, branch[i])) branch.push_back (child);
         }
 
-        write_json_file (full_path (path), entities_to_json ({ registry, types, resources, full_path ("") }, branch, true));
-
-        log_info ("Scene: saved prefab %s", path.c_str ());
+        return branch;
     }
 
-    Entity Scene::instantiate (const std::string & path)
+    Entity Scene::duplicate (Entity root)
+    {
+        std::vector< Entity > branch { root };
+
+        // The children of a prefab come with it.
+        if (!registry.has< Prefab_Instance >(root)) branch = branch_of (root);
+
+        Outside outside;
+
+        registry.each ([&] (Entity entity)
+        {
+            if (std::ranges::find (branch, entity) == branch.end ()) outside.emplace (entity, 1'000'000 + int(outside.size ()));
+        });
+
+        const Context context { registry, types, resources, full_path ("") };
+
+        return create_from_json (context, entities_to_json (context, branch, false, outside), 0, outside).front ();
+    }
+
+    void Scene::save_prefab (Entity root, const std::string & prefab_path) const
+    {
+        write_json_file (full_path (prefab_path), entities_to_json ({ registry, types, resources, full_path ("") }, branch_of (root), true));
+
+        log_info ("Scene: saved prefab %s", prefab_path.c_str ());
+    }
+
+    Entity Scene::instantiate (const std::string & prefab)
     {
         try
         {
-            return create_prefab ({ registry, types, resources, full_path ("") }, path, 0);
+            return create_prefab ({ registry, types, resources, full_path ("") }, prefab, 0);
         }
         catch (const Json::exception & exception)
         {
-            throw std::runtime_error ("Scene: prefab '" + path + "': " + exception.what ());
+            throw std::runtime_error ("Scene: prefab '" + prefab + "': " + exception.what ());
         }
     }
 
@@ -357,6 +412,32 @@ namespace engine
         std::sort (children.begin (), children.end ());
 
         return children;
+    }
+
+    void set_parent (Registry & registry, Entity child, Entity parent)
+    {
+        Transform * transform = registry.try_get< Transform >(child);
+
+        if (!transform) return;
+
+        // The new parent cannot be the child or one of its descendants.
+        for (Entity ancestor = parent; registry.has< Transform >(ancestor); ancestor = registry.get< Transform >(ancestor).parent)
+        {
+            if (ancestor == child) return;
+        }
+
+        const Transform * new_parent = registry.try_get< Transform >(parent);
+        const glm::mat4   matrix     = new_parent ? glm::inverse (new_parent->world) * transform->world : transform->world;
+
+        transform->parent   = new_parent ? parent : null_entity;
+        transform->position = glm::vec3(matrix[3]);
+        transform->scale    = { glm::length (glm::vec3(matrix[0])), glm::length (glm::vec3(matrix[1])), glm::length (glm::vec3(matrix[2])) };
+
+        for (int axis = 0; axis < 3; ++axis) if (transform->scale[axis] <= 0.f) return;
+
+        transform->rotation = glm::normalize (glm::quat_cast (glm::mat3(glm::vec3(matrix[0]) / transform->scale.x,
+                                                                        glm::vec3(matrix[1]) / transform->scale.y,
+                                                                        glm::vec3(matrix[2]) / transform->scale.z)));
     }
 
     void destroy_branch (Registry & registry, Entity root)

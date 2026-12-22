@@ -126,6 +126,7 @@ namespace engine
         events    (given_events    ),
         transforms(given_transforms)
     {
+        set_simulation (true);
     }
 
     void Collision_System::execute (float )

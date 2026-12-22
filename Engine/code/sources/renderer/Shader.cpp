@@ -7,6 +7,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 namespace engine
 {
@@ -109,6 +110,12 @@ namespace engine
     Shader::~Shader ()
     {
         glDeleteProgram (program_id);
+    }
+
+    void Shader::take (Shader & other)
+    {
+        std::swap (program_id, other.program_id);
+        std::swap (locations,  other.locations);
     }
 
     void Shader::bind () const

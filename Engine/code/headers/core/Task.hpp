@@ -31,6 +31,7 @@ namespace engine
     {
         std::string name;
         int         priority;
+        bool        simulation = false;
 
     public:
 
@@ -58,6 +59,10 @@ namespace engine
         virtual void finalize () {}
 
     public:
+
+        /// Part of the game world: it stops while the game is paused or being edited.
+        bool is_simulation  () const        { return simulation;  }
+        void set_simulation (bool value)    { simulation = value; }
 
         const std::string & get_name     () const { return name;     }
         int                 get_priority () const { return priority; }

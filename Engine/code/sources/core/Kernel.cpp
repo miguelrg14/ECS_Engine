@@ -5,6 +5,7 @@
 #include "core/Log.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace engine
 {
@@ -57,11 +58,13 @@ namespace engine
 
             task_times.resize (tasks.size (), 0.f);
 
+            const bool simulate = simulation_running || std::exchange (simulation_step, false);
+
             for (std::size_t i = 0; i < tasks.size (); ++i)
             {
                 Timer task_timer;
 
-                tasks[i]->execute (delta_time);
+                if (simulate || !tasks[i]->is_simulation ()) tasks[i]->execute (delta_time);
 
                 // Exponential moving average: readable numbers that still react within a second.
                 const float milliseconds = task_timer.elapsed_seconds () * 1000.f;

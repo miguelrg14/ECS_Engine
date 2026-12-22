@@ -7,6 +7,7 @@
 #include "renderer/Renderer.hpp"
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 namespace engine
@@ -36,6 +37,8 @@ namespace engine
 
         Entity     current_camera = null_entity;
 
+        std::optional< glm::mat4 > free_view;
+
     public:
 
         Render_System (Registry & registry, Renderer & renderer, Window & window);
@@ -54,6 +57,9 @@ namespace engine
 
         /// Called every frame after the objects are drawn and before tone mapping.
         void add_pass (std::function< void () > pass) { passes.push_back (std::move(pass)); }
+
+        /// Looks from here instead of from a camera of the scene (editor), or from the camera again.
+        void set_free_view (const std::optional< glm::mat4 > & view) { free_view = view; }
 
         /// Camera used in the last frame, or null_entity.
         Entity      get_camera      () const { return current_camera; }

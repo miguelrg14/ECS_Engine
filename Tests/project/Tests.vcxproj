@@ -91,6 +91,7 @@
     <ClCompile Include="..\code\main.cpp" />
     <ClCompile Include="..\code\Test_Renderer.cpp" />
     <ClCompile Include="..\code\Test_Scene.cpp" />
+    <ClCompile Include="..\code\Test_Editor.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Engine\project\Engine.vcxproj">
