@@ -87,6 +87,9 @@
     <ClInclude Include="..\code\headers\components\Name.hpp">
       <Filter>code\headers\components</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\components\Rigid_Body.hpp">
+      <Filter>code\headers\components</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\components\Transform.hpp">
       <Filter>code\headers\components</Filter>
     </ClInclude>
@@ -180,6 +183,9 @@
     <ClInclude Include="..\code\headers\systems\Movement_System.hpp">
       <Filter>code\headers\systems</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\systems\Physics_System.hpp">
+      <Filter>code\headers\systems</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\systems\Present_System.hpp">
       <Filter>code\headers\systems</Filter>
     </ClInclude>
@@ -249,6 +255,9 @@
       <Filter>code\sources\systems</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\systems\Movement_System.cpp">
+      <Filter>code\sources\systems</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\systems\Physics_System.cpp">
       <Filter>code\sources\systems</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\systems\Render_System.cpp">

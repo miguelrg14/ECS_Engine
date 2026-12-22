@@ -91,6 +91,7 @@ exit 0</Command>
     <ClInclude Include="..\code\Game_Events.hpp" />
     <ClInclude Include="..\code\scripts\Bob.hpp" />
     <ClInclude Include="..\code\scripts\Camera_Math.hpp" />
+    <ClInclude Include="..\code\scripts\Crate_Tower.hpp" />
     <ClInclude Include="..\code\scripts\Fly_Camera.hpp" />
     <ClInclude Include="..\code\scripts\Follow_Camera.hpp" />
     <ClInclude Include="..\code\scripts\Game_Rules.hpp" />

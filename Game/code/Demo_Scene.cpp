@@ -6,6 +6,7 @@
 #include "Game_Components.hpp"
 #include "Game_Events.hpp"
 #include "scripts/Bob.hpp"
+#include "scripts/Crate_Tower.hpp"
 #include "scripts/Fly_Camera.hpp"
 #include "scripts/Follow_Camera.hpp"
 #include "scripts/Game_Rules.hpp"
@@ -42,6 +43,7 @@ namespace
 
     constexpr float     arena_half   = 14.f;
     const     glm::vec3 player_start { 0.f, 0.f, 6.f };
+    const     glm::vec3 tower_place  { 1.8f, 0.f, -9.f };
 
     const std::vector< glm::vec3 > orb_positions
     {
@@ -93,9 +95,13 @@ void Demo_Scene::initialize ()
 
     for (const glm::vec3 & color : palette) crowd_materials.push_back (make_material (lit, nullptr, color));
 
+    // The ground's collider is for the rigid bodies: a slab whose top is at y = 0.
+
+    const Entity ground = create_object ("Ground", plane_mesh, ground_material, { 0.f, 0.f, 0.f });
+    registry.add< Box_Collider >(ground, glm::vec3(30.f, 0.5f, 30.f), glm::vec3(0.f, -0.5f, 0.f));
+
     // Props from the earlier phases. The plant's pot is solid; the umbrella is decoration.
 
-    create_object ("Ground",   plane_mesh,                             ground_material,   { 0.f, 0.f, 0.f });
     create_object ("Umbrella", resources.mesh ("models/Umbrella.obj"), umbrella_material, { -2.5f, 0.f, 0.5f }, glm::vec3(1.4f));
 
     const Entity plant = create_object ("Plant", resources.mesh ("models/Plant.obj"), plant_material, { 3.f, 0.f, -1.5f }, glm::vec3(0.4f));
@@ -122,6 +128,13 @@ void Demo_Scene::initialize ()
     registry.add< Light_Component >(light, glm::vec3(1.f, 0.95f, 0.85f), 1.f);
 
     build_arena (lit);
+
+    // A tower of rigid bodies to knock down.
+
+    const Entity tower = registry.create ();
+    registry.add< Name             >(tower, "Crate tower");
+    registry.add< Transform        >(tower).position = tower_place;
+    registry.add< Script_Component >(tower).bind< Crate_Tower >(7, 0.7f);
 
     // Drones: triggers that patrol. Touching one sends the player back to the start.
 
@@ -162,7 +175,7 @@ void Demo_Scene::initialize ()
 
     add_debug_ui ();
 
-    log_info ("Demo_Scene: %zu entities. Collect the 5 orbs before time runs out, avoid the drones. "
+    log_info ("Demo_Scene: %zu entities. Collect the 5 orbs before time runs out, avoid the drones, knock the tower down. "
               "WASD = move, Space = jump, Shift = run, right mouse = orbit, wheel = zoom, R = restart, "
               "Tab = fly camera, F1 = debug tools, C = 1000 cubes, L = light, F = fog, X = wireframe, V = vsync, Esc = quit",
               registry.alive_count ());

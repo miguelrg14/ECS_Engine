@@ -30,6 +30,9 @@
     <ClInclude Include="..\code\scripts\Camera_Math.hpp">
       <Filter>code\scripts</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\scripts\Crate_Tower.hpp">
+      <Filter>code\scripts</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\scripts\Fly_Camera.hpp">
       <Filter>code\scripts</Filter>
     </ClInclude>

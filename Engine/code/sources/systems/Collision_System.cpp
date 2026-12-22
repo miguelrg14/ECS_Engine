@@ -4,16 +4,21 @@
 #include "systems/Collision_System.hpp"
 
 #include "components/Box_Collider.hpp"
+#include "components/Rigid_Body.hpp"
 #include "components/Transform.hpp"
 #include "events/Collision_Events.hpp"
 #include "systems/Transform_System.hpp"
 
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <glm/mat3x3.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <iterator>
+#include <limits>
 #include <numeric>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -42,6 +47,77 @@ namespace engine
                              + glm::abs (axes[2]) * collider.half_extents.z;
 
         return { center - half, center + half };
+    }
+
+    Oriented_Box Collision_System::compute_oriented_box (const Transform & transform, const Box_Collider & collider)
+    {
+        Oriented_Box box;
+
+        box.center = glm::vec3(transform.world * glm::vec4(collider.offset, 1.f));
+        box.axes   = glm::mat3(transform.world);
+
+        for (int i = 0; i < 3; ++i)
+        {
+            const float scale = glm::length (box.axes[i]);
+
+            box.half[i] = collider.half_extents[i] * scale;
+
+            // An axis scaled to zero has no direction left: use the world's.
+            box.axes[i] = scale > 0.f ? box.axes[i] / scale : glm::mat3(1.f)[i];
+        }
+
+        return box;
+    }
+
+    std::optional< glm::vec3 > Collision_System::find_separation (const Oriented_Box & box, const Oriented_Box & other)
+    {
+        const glm::vec3 between = box.center - other.center;
+
+        float     least = std::numeric_limits< float >::max ();
+        glm::vec3 result (0.f);
+
+        // False when the boxes are apart along this axis: then they do not overlap.
+        auto overlaps_along = [&] (glm::vec3 axis, float bias)
+        {
+            const float length = glm::length (axis);
+
+            if (length < 1e-4f) return true;            // cross product of parallel edges: nothing to test
+
+            axis /= length;
+
+            float reach = 0.f;
+
+            for (int i = 0; i < 3; ++i)
+            {
+                reach += std::abs (glm::dot (box  .axes[i], axis)) * box  .half[i];
+                reach += std::abs (glm::dot (other.axes[i], axis)) * other.half[i];
+            }
+
+            const float distance = glm::dot (between, axis);
+            const float depth    = reach - std::abs (distance);
+
+            if (depth <= 0.f) return false;
+
+            if (depth * bias < least)
+            {
+                least  = depth * bias;
+                result = axis * (distance >= 0.f ? depth : -depth);
+            }
+
+            return true;
+        };
+
+        for (int i = 0; i < 3; ++i) if (!overlaps_along (other.axes[i], 1.f)) return std::nullopt;
+        for (int i = 0; i < 3; ++i) if (!overlaps_along (box  .axes[i], 1.f)) return std::nullopt;
+
+        // Edge against edge. Slightly penalized: on a tie, the direction of a face is steadier.
+        for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+        {
+            if (!overlaps_along (glm::cross (box.axes[i], other.axes[j]), 1.05f)) return std::nullopt;
+        }
+
+        return result;
     }
 
     Collision_System::Collision_System (Registry & given_registry, Event_Bus & given_events, Transform_System & given_transforms)
@@ -94,6 +170,16 @@ namespace engine
 
             if (a.collider->is_static && b.collider->is_static) continue;   // walls touching walls
 
+            if (a.is_rigid || b.is_rigid)
+            {
+                Body & rigid = a.is_rigid ? a : b;
+                Body & other = a.is_rigid ? b : a;
+
+                // Bodies against bodies and against static colliders are Physics_System's.
+                if (!other.is_rigid && !other.collider->is_static) resolve_rigid (other, rigid, moved);
+                continue;
+            }
+
             contact_pairs.push_back (make_ordered_pair (a.entity, b.entity));
             resolve (a, b, moved);
         }
@@ -111,7 +197,7 @@ namespace engine
         registry.view< Transform, Box_Collider >().each ([this] (Entity entity, Transform & transform, Box_Collider & collider)
         {
             collider.last_push = glm::vec3(0.f);
-            bodies.push_back ({ entity, compute_world_box (transform, collider), &collider });
+            bodies.push_back ({ entity, compute_world_box (transform, collider), &collider, registry.has< Rigid_Body >(entity) });
         });
 
         // The view walks pools backwards; sort for a stable, creation-ordered result.
@@ -181,27 +267,62 @@ namespace engine
         const float a_share = a_moves ? (b_moves ? 0.5f : 1.f) : 0.f;
         const float b_share = b_moves ? (a_moves ? 0.5f : 1.f) : 0.f;
 
-        auto push = [&] (Body & body, const glm::vec3 & delta)
-        {
-            if (delta == glm::vec3(0.f)) return;
-
-            Transform & transform = registry.get< Transform >(body.entity);
-
-            transform.position   += delta;          // dynamic colliders are roots: local == world
-            transform.world[3]   += glm::vec4(delta, 0.f);
-            body.box.min         += delta;
-            body.box.max         += delta;
-            body.collider->last_push += delta;
-
-            moved = true;
-        };
-
-        push (a,  normal * depth[axis] * a_share);
-        push (b, -normal * depth[axis] * b_share);
+        push (a,  normal * depth[axis] * a_share, moved);
+        push (b, -normal * depth[axis] * b_share, moved);
 
         // Remember the normal for the enter event (published later, only for new pairs).
         // Stored for the (lower, higher) order of the pair: from the higher entity towards the lower.
         last_normal_of_pair[make_ordered_pair (a.entity, b.entity)] = a.entity < b.entity ? normal : -normal;
+    }
+
+    void Collision_System::resolve_rigid (Body & character, Body & rigid, bool & moved)
+    {
+        const Oriented_Box character_box = compute_oriented_box (registry.get< Transform >(character.entity), *character.collider);
+        const Oriented_Box rigid_box     = compute_oriented_box (registry.get< Transform >(rigid    .entity), *rigid    .collider);
+
+        const std::optional< glm::vec3 > separation = find_separation (character_box, rigid_box);
+
+        if (!separation) return;                        // only their axis-aligned boxes overlap
+
+        const float     depth  = glm::length (*separation);
+        const glm::vec3 normal = *separation / depth;
+
+        // A character stands or is blocked, it does not slide: the push is either vertical or
+        // horizontal, stretched to clear the same depth. Slopes up to 45 degrees hold it up.
+        constexpr float steepest = 0.7f;
+
+        if (normal.y > steepest)
+        {
+            push (character, { 0.f, depth / normal.y, 0.f }, moved);
+        }
+        else if (normal.y > -steepest)
+        {
+            const glm::vec3 flat { normal.x, 0.f, normal.z };
+
+            push (character, flat * (depth / glm::dot (flat, flat)), moved);
+        }
+        // else: the body is on top of the character. Pushing down would bury the character
+        // in the floor; Physics_System lifts the body instead.
+
+        const Pair pair = make_ordered_pair (character.entity, rigid.entity);
+
+        contact_pairs.push_back (pair);
+        last_normal_of_pair[pair] = character.entity < rigid.entity ? normal : -normal;
+    }
+
+    void Collision_System::push (Body & body, const glm::vec3 & delta, bool & moved)
+    {
+        if (delta == glm::vec3(0.f)) return;
+
+        Transform & transform = registry.get< Transform >(body.entity);
+
+        transform.position   += delta;          // dynamic colliders are roots: local == world
+        transform.world[3]   += glm::vec4(delta, 0.f);
+        body.box.min         += delta;
+        body.box.max         += delta;
+        body.collider->last_push += delta;
+
+        moved = true;
     }
 
     void Collision_System::publish_changes ()

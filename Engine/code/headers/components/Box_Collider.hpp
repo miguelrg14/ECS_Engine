@@ -17,6 +17,9 @@ namespace engine
     ///               still move it.
     /// - otherwise:  solid and dynamic: pushed out of what it overlaps. Dynamic
     ///               colliders should be on root entities (no parent).
+    ///
+    /// With a Rigid_Body it is also the shape that Physics_System simulates, and it
+    /// keeps its rotation instead of being wrapped.
     struct Box_Collider
     {
         glm::vec3 half_extents { 0.5f };

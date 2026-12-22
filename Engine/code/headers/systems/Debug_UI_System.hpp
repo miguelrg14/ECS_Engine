@@ -20,6 +20,7 @@ namespace engine
     class Input_System;
     class Kernel;
     class Mesh;
+    class Physics_System;
     class Renderer;
     class Render_System;
     class Window;
@@ -29,7 +30,7 @@ namespace engine
     /// Dear ImGui tools drawn over the game, toggled with F1:
     ///
     /// - Stats:     FPS and frame-time graph, time spent in each task, entity,
-    ///              draw call, collider and broad-phase counts.
+    ///              draw call, rigid body, collider and broad-phase counts.
     /// - Scene:     every entity as a tree that follows Transform::parent, with a filter.
     /// - Inspector: the selected entity's components, editable live.
     /// - Render:    fog, clear colour, wireframe, vsync and collider boxes.
@@ -55,6 +56,7 @@ namespace engine
         Input_System     & input_system;
         Renderer         & renderer;
         Render_System    & render_system;
+        Physics_System   & physics_system;
         Collision_System & collision_system;
 
         bool        initialized    = false;
@@ -73,13 +75,15 @@ namespace engine
         std::shared_ptr< Material > static_box_material;
         std::shared_ptr< Material > dynamic_box_material;
         std::shared_ptr< Material > trigger_box_material;
+        std::shared_ptr< Material > rigid_box_material;
 
     public:
 
         Debug_UI_System
         (
             Registry & registry, Kernel & kernel, Window & window, const Input & input, Input_System & input_system,
-            Renderer & renderer, Render_System & render_system, Collision_System & collision_system
+            Renderer & renderer, Render_System & render_system,
+            Physics_System & physics_system, Collision_System & collision_system
         );
 
        ~Debug_UI_System () override;

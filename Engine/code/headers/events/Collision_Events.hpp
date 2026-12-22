@@ -10,7 +10,7 @@
 namespace engine
 {
 
-    // Published by Collision_System and delivered by Event_System in the same frame.
+    // Published by Collision_System (Collision_Enter also by Physics_System) and delivered by Event_System in the same frame.
     // An entity destroyed while overlapping produces an exit event with its old
     // handle: check registry.valid() before using it.
 

@@ -10,14 +10,14 @@ Game (executable)        main.cpp, scenes, scripts
    ▼
 Engine (static library)
    ├── Kernel            runs the systems in priority order every frame        (phase 2)
-   ├── Systems           Input → Script → Movement → Transform → Collision
-   │                     → Event → Render → Debug UI                         (phases 2–8)
+   ├── Systems           Input → Script → Movement → Transform → Physics
+   │                     → Collision → Event → Render → Debug UI             (phases 2–9)
    ├── Registry (ECS)    entity IDs + one sparse-set pool per component type  (phase 4)
    ├── Event_Bus         typed publish / subscribe, dispatched once per frame (phase 6)
    └── Renderer          OpenGL 3.3: shaders, meshes, textures, materials     (phases 1, 3)
                          It does not know about the ECS; Render_System translates.
    ▼
-libraries/               SDL2 · GLAD · GLM · stb_image · tinyobjloader · Dear ImGui
+libraries/               SDL2 · GLAD · GLM · stb_image · tinyobjloader · Dear ImGui · Bullet
 ```
 
 ## Design rules
@@ -54,6 +54,7 @@ When `stop()` is called the loop ends and every task is finalized in reverse ord
 | 20 | `Script_System`, then the game's `Demo_Scene` task | 6 |
 | 30 | `Movement_System` | 5 |
 | 50 | `Transform_System` | 5 |
+| 52 | `Physics_System` | 9 |
 | 55 | `Collision_System` | 7 |
 | 60 | `Event_System` | 6 |
 | 90 | `Render_System` | 5 |
@@ -120,7 +121,7 @@ Owns the entity slots, the free list and one pool per component type. A type get
 
 ### Tests
 
-`Tests/` holds a minimal test runner (`TEST` / `CHECK`). `Test_Registry.cpp` has 18 tests: unique and valid handles, version reuse, `clear`, add/get/remove, swap-and-pop integrity, destroy removing every component, view membership, smallest-pool selection, destroying during iteration, 10,000 entities with half destroyed, and (phase 8) `Registry::each`. `Test_Systems.cpp` (phase 5) has 10 more for the transform hierarchy (parent rotation and scale, creation order, destroyed parents, cycles) and for `Movement_System`. `Test_Events_Scripts.cpp` (phase 6) has 14 more: event queueing and delivery, unsubscribing from inside a handler, events published during dispatch, the script lifecycle, deferred destruction, automatic unsubscription and scripts created during an update. `Test_Collisions.cpp` (phase 7) has 9 more: sweep and prune against brute force on 400 random boxes, separation along the least-penetration axis, standing on a platform, two dynamic boxes, static pairs, trigger enter/exit, exit on destruction and rotated boxes.
+`Tests/` holds a minimal test runner (`TEST` / `CHECK`). `Test_Registry.cpp` has 18 tests: unique and valid handles, version reuse, `clear`, add/get/remove, swap-and-pop integrity, destroy removing every component, view membership, smallest-pool selection, destroying during iteration, 10,000 entities with half destroyed, and (phase 8) `Registry::each`. `Test_Systems.cpp` (phase 5) has 10 more for the transform hierarchy (parent rotation and scale, creation order, destroyed parents, cycles) and for `Movement_System`. `Test_Events_Scripts.cpp` (phase 6) has 14 more: event queueing and delivery, unsubscribing from inside a handler, events published during dispatch, the script lifecycle, deferred destruction, automatic unsubscription and scripts created during an update. `Test_Collisions.cpp` (phase 7) has 9 more: sweep and prune against brute force on 400 random boxes, separation along the least-penetration axis, standing on a platform, two dynamic boxes, static pairs, trigger enter/exit, exit on destruction and rotated boxes. `Test_Physics.cpp` (phase 9) has 15 more: separation of rotated boxes in 200 orientations, falling and resting, the same fall at 30, 60 and 240 FPS, a stack that stays up and falls asleep, waking when the support is removed, teleports, kinematic bodies, characters pushing and standing on bodies, and contact and trigger events.
 
 ### Differences from the original assignment
 
@@ -209,7 +210,7 @@ It runs after `Transform_System` because it needs this frame's world matrices.
 4. If anything moved, world matrices are recomputed so children (the player's body and head) follow in the same frame.
 5. **Events**: pairs are compared with the previous frame's to publish `Trigger_Enter`, `Trigger_Exit` and `Collision_Enter` only when something changes. A destroyed entity produces an exit event with its old handle.
 
-Limitations, by design for this scope: axis-aligned boxes only, no continuous detection (a very fast object can cross a thin wall in one frame), no rigid-body physics.
+Limitations, by design for this scope: axis-aligned boxes only, no continuous detection (a very fast object can cross a thin wall in one frame). Rigid bodies are in phase 9.
 
 ### How the player uses it
 
@@ -233,10 +234,10 @@ Dear ImGui is compiled into `Engine` with its SDL2 and OpenGL 3 backends. `Debug
 
 | Window | Contents |
 |---|---|
-| Stats | Frame-time graph, FPS, entities, draw calls and triangles, colliders and the boxes tested by the broad phase against all possible pairs, and the time spent in each task (the `Kernel` measures every `execute` and keeps a moving average). |
+| Stats | Frame-time graph, FPS, entities, draw calls and triangles, rigid bodies and how many are awake, colliders and the boxes tested by the broad phase against all possible pairs, and the time spent in each task (the `Kernel` measures every `execute` and keeps a moving average). |
 | Scene | Every live entity (`Registry::each`) as a tree built from `Transform::parent`, with a name filter and a button to create entities. |
-| Inspector | The selected entity's components, editable while the game runs: name, transform (rotation as Euler angles, written back only when edited), velocity, mesh renderer and its shared material, camera, light, box collider, the names of its scripts. Entities can be destroyed from here. |
-| Render | Fog, clear colour, wireframe, vsync, and collider boxes drawn in wireframe (red static, green dynamic, yellow trigger) with a flat-colour shader embedded in the engine. |
+| Inspector | The selected entity's components, editable while the game runs: name, transform (rotation as Euler angles, written back only when edited), velocity, mesh renderer and its shared material, camera, light, box collider, rigid body, the names of its scripts. Entities can be destroyed from here. |
+| Render | Fog, clear colour, wireframe, vsync, and collider boxes drawn in wireframe (red static, green dynamic, yellow trigger, blue rigid body) with a flat-colour shader embedded in the engine. |
 
 Two extension points let the game use the same tools without the engine knowing about it:
 
@@ -254,6 +255,41 @@ ImGui needs the window's events. `Input_System` accepts an event filter that see
 ### Continuous integration and releases
 
 `.github/workflows/build.yml` runs on GitHub's Windows runners with Visual Studio 2026 on every push and pull request: it builds Debug and Release, and the `Tests` project runs the unit tests as part of the build, so a failing test fails the workflow. Pushing a tag such as `v1.0.0` also packages `ECS_Engine.exe`, `SDL2.dll`, the assets and the third-party licenses into a zip and publishes it as a GitHub release.
+
+## Physics (phase 9)
+
+### Rigid_Body
+
+A component with `mass`, `friction`, `restitution` and `is_kinematic`. The shape is the entity's `Box_Collider`, so making a crate fall is one line: `registry.add< Rigid_Body >(crate)`. Who moves an entity depends on what it has:
+
+| Entity | Moved by | In the Bullet world |
+|---|---|---|
+| `Box_Collider` + `Rigid_Body` | Bullet | Dynamic body |
+| `Box_Collider` + kinematic `Rigid_Body` | Its `Transform` | Kinematic: pushes, is never pushed |
+| Static `Box_Collider` | Nothing, or a script | Static; becomes kinematic the first time it moves |
+| Dynamic `Box_Collider` (the player) | Its script and `Collision_System` | Kinematic, without friction |
+| Trigger | — | Absent: `Collision_System` handles every trigger |
+
+### Physics_System (priority 52)
+
+1. **Mirror**: bodies are created, resized, moved or removed to match the solid colliders. A `Transform` that does not hold what physics last wrote was changed by someone else: the body is teleported there and stopped. Bullet does not wake a body whose support disappears, so any such change wakes them all.
+2. **Step**: `stepSimulation` in fixed steps of 1/60 s, up to 8 per frame. Bullet interpolates between steps, so motion is smooth at any frame rate.
+3. **Copy**: poses go back to the `Transform`s and the world matrices are recomputed.
+4. **Events**: `Collision_Enter` for new contacts between bodies or with static colliders. A contact lasts while Bullet keeps the pair together, so a resting crate does not report one every frame.
+
+The Bullet world is created with the first `Rigid_Body` and destroyed with the last. Bullet types only appear in `Physics_System.cpp`.
+
+### Sharing the work with Collision_System
+
+Pairs of rigid bodies, and bodies against static colliders, belong to Bullet; `Collision_System` skips them. A character against a body needs both: Bullet sees the character's box moving into the crate and pushes the crate, then `Collision_System` takes the character out of what still overlaps.
+
+That last step cannot use the axis-aligned boxes of phase 7: a crate turned 45 degrees would stop the player before Bullet saw any contact, and could never be pushed. `find_separation` tests the rotated boxes with the separating axis theorem (3 + 3 face axes and 9 edge pairs). The push is then made vertical or horizontal, so the player stands on a tilted crate instead of sliding off.
+
+### The tower
+
+`Crate_Tower` is a script that stacks seven floors of two long crates, each floor turned 90 degrees from the one below. Like `Game_Rules`, it listens to R and builds the tower again.
+
+Limitations: boxes only, no joints, no continuous detection, and the player pushes with unlimited strength whatever the mass.
 
 ## Modules so far
 
@@ -279,6 +315,8 @@ ImGui needs the window's events. `Input_System` accepts an event filter that see
 | `components/Box_Collider` | `Box_Collider.hpp` | Collision box, trigger and static flags. |
 | `events/Collision_Events` | `Collision_Events.hpp` | `Trigger_Enter`, `Trigger_Exit`, `Collision_Enter`. |
 | `systems/Collision_System` | `Collision_System.hpp/.cpp` | Sweep and prune, separation, collision events. |
+| `components/Rigid_Body` | `Rigid_Body.hpp` | Mass, friction, restitution, kinematic flag. |
+| `systems/Physics_System` | `Physics_System.hpp/.cpp` | Bullet world, fixed step, transforms and contact events. |
 | `systems/Debug_UI_System` | `Debug_UI_System.hpp/.cpp` | Dear ImGui tools, overlays and inspectors. |
 | `core/Task` | `Task.hpp` | Base class of every per-frame task: name, priority, `initialize` / `execute(dt)` / `finalize`. Priority constants. |
 | `core/Kernel` | `Kernel.hpp/.cpp` | Main loop, priority-sorted task list, deferred add/remove, delta time, FPS. |

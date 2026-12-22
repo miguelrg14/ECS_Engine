@@ -13,6 +13,7 @@
 #include "renderer/Renderer.hpp"
 #include "renderer/Shader.hpp"
 #include "systems/Collision_System.hpp"
+#include "systems/Physics_System.hpp"
 #include "systems/Input_System.hpp"
 #include "systems/Render_System.hpp"
 
@@ -90,7 +91,7 @@ namespace engine
     (
         Registry & given_registry, Kernel & given_kernel, Window & given_window, const Input & given_input,
         Input_System & given_input_system, Renderer & given_renderer, Render_System & given_render_system,
-        Collision_System & given_collision_system
+        Physics_System & given_physics_system, Collision_System & given_collision_system
     )
     :
         System          ("Debug_UI_System", Priority::debug_ui, given_registry),
@@ -100,6 +101,7 @@ namespace engine
         input_system    (given_input_system    ),
         renderer        (given_renderer        ),
         render_system   (given_render_system   ),
+        physics_system  (given_physics_system  ),
         collision_system(given_collision_system)
     {
     }
@@ -163,6 +165,7 @@ namespace engine
         static_box_material  = make ({ 0.95f, 0.35f, 0.30f });
         dynamic_box_material = make ({ 0.35f, 0.90f, 0.40f });
         trigger_box_material = make ({ 1.00f, 0.85f, 0.20f });
+        rigid_box_material   = make ({ 0.35f, 0.65f, 1.00f });
 
         add_engine_inspectors ();
 
@@ -217,6 +220,7 @@ namespace engine
 
         ImGui::Text ("Entities     %zu", registry.alive_count ());
         ImGui::Text ("Draw calls   %u  (%u triangles)", renderer.get_draw_calls (), renderer.get_triangles ());
+        ImGui::Text ("Rigid bodies %zu  (%zu awake)", physics_system.get_body_count (), physics_system.get_awake_count ());
         ImGui::Text ("Colliders    %zu", colliders);
         ImGui::Text ("Box tests    %zu of %zu pairs", collision_system.get_pair_tests (), colliders * (colliders > 0 ? colliders - 1 : 0) / 2);
 
@@ -467,6 +471,14 @@ namespace engine
                                  double(collider.last_push.x), double(collider.last_push.y), double(collider.last_push.z));
         });
 
+        add_inspector< Rigid_Body >("Rigid Body", [] (Rigid_Body & body)
+        {
+            ImGui::DragFloat   ("Mass",        &body.mass, 0.1f, 0.01f, 1000.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SliderFloat ("Friction",    &body.friction,    0.f, 1.f);
+            ImGui::SliderFloat ("Restitution", &body.restitution, 0.f, 1.f);
+            ImGui::Checkbox    ("Kinematic",   &body.is_kinematic);
+        });
+
         add_inspector< Script_Component >("Scripts", [] (Script_Component & component)
         {
             for (const auto & script : component.scripts)
@@ -509,10 +521,11 @@ namespace engine
 
         ImGui::Checkbox ("Show colliders", &show_colliders);
 
-        // Colour key on the same line, so the window never changes size.
-        ImGui::SameLine (); ImGui::TextColored ({ 0.95f, 0.35f, 0.30f, 1.f }, "static");
+        // Colour key, always there so the window never changes size.
+        ImGui::TextColored ({ 0.95f, 0.35f, 0.30f, 1.f }, "static");
         ImGui::SameLine (); ImGui::TextColored ({ 0.35f, 0.90f, 0.40f, 1.f }, "dynamic");
         ImGui::SameLine (); ImGui::TextColored ({ 1.00f, 0.85f, 0.20f, 1.f }, "trigger");
+        ImGui::SameLine (); ImGui::TextColored ({ 0.35f, 0.65f, 1.00f, 1.f }, "rigid");
 
         ImGui::End ();
     }
@@ -524,8 +537,20 @@ namespace engine
 
         Render_Command::set_wireframe (true);
 
-        registry.view< Transform, Box_Collider >().each ([this] (const Transform & transform, const Box_Collider & collider)
+        registry.view< Transform, Box_Collider >().each ([this] (Entity entity, Transform & transform, Box_Collider & collider)
         {
+            if (registry.has< Rigid_Body >(entity) && !collider.is_trigger)
+            {
+                // Simulated with its rotation: drawn with it.
+                const Oriented_Box oriented = Collision_System::compute_oriented_box (transform, collider);
+
+                glm::mat4 rotated = glm::translate (glm::mat4(1.f), oriented.center) * glm::mat4(oriented.axes);
+                rotated = glm::scale (rotated, oriented.half * 2.f);
+
+                renderer.submit (*box_mesh, *rigid_box_material, rotated);
+                return;
+            }
+
             const Aabb box = Collision_System::compute_world_box (transform, collider);
 
             const glm::mat4 model = glm::scale (glm::translate (glm::mat4(1.f), (box.min + box.max) * 0.5f), box.max - box.min);

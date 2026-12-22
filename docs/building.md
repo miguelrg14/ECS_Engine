@@ -11,7 +11,7 @@
 1. Clone the repository.
 2. Open `ECS_Engine.sln`.
 3. Pick the `x64` platform and `Debug` or `Release`.
-4. Press **F5**. `Game` is the startup project; it references `Engine`, so the library builds first.
+4. Press **F5**. `Game` is the startup project; it references `Engine`, which references `Bullet`, so the libraries build first. The first build compiles Bullet (about 150 files); later ones reuse it.
 
 ## Tests
 
@@ -35,6 +35,7 @@ The workflow builds Release, packages `ECS_Engine.exe`, `SDL2.dll`, `assets/`, t
 | Path | Content |
 |---|---|
 | `build/lib/<Configuration>/Engine.lib` | The engine static library |
+| `build/lib/<Configuration>/Bullet.lib` | Bullet, built by `libraries/bullet/project/Bullet.vcxproj` |
 | `build/<Project>/<Configuration>/` | Intermediate files (`.obj`, logs) |
 | `binaries/<Configuration>/` | `ECS_Engine.exe`, `ECS_Engine_Tests.exe`, `SDL2.dll` and a copy of `Game/assets/` |
 

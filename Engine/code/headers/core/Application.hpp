@@ -15,6 +15,7 @@
 #include "systems/Event_System.hpp"
 #include "systems/Input_System.hpp"
 #include "systems/Movement_System.hpp"
+#include "systems/Physics_System.hpp"
 #include "systems/Present_System.hpp"
 #include "systems/Render_System.hpp"
 #include "systems/Script_System.hpp"
@@ -49,6 +50,7 @@ namespace engine
         Script_System    script_system;
         Movement_System  movement_system;
         Transform_System transform_system;
+        Physics_System   physics_system;
         Collision_System collision_system;
         Event_System     event_system;
         Render_System    render_system;
@@ -73,6 +75,7 @@ namespace engine
         Render_System    & get_render_system ()   { return render_system; }
         Input_System     & get_input_system  ()   { return input_system;  }
         Debug_UI_System  & get_debug_ui      ()   { return debug_ui_system; }
+        Physics_System   & get_physics_system   () { return physics_system;   }
         Collision_System & get_collision_system () { return collision_system; }
         const Input  & get_input  () const { return input;  }
         Kernel       & get_kernel ()       { return kernel; }

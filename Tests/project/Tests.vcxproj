@@ -79,6 +79,7 @@
   <ItemGroup>
     <ClCompile Include="..\code\Test_Collisions.cpp" />
     <ClCompile Include="..\code\Test_Events_Scripts.cpp" />
+    <ClCompile Include="..\code\Test_Physics.cpp" />
     <ClCompile Include="..\code\Test_Registry.cpp" />
     <ClCompile Include="..\code\Test_Systems.cpp" />
     <ClCompile Include="..\code\main.cpp" />

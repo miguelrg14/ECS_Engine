@@ -29,16 +29,18 @@ namespace engine
         script_system   (registry, events, input, &window, &resources),
         movement_system (registry),
         transform_system(registry),
+        physics_system  (registry, events, transform_system),
         collision_system(registry, events, transform_system),
         event_system    (events),
         render_system   (registry, renderer, window),
-        debug_ui_system (registry, kernel, window, input, input_system, renderer, render_system, collision_system),
+        debug_ui_system (registry, kernel, window, input, input_system, renderer, render_system, physics_system, collision_system),
         present_system  (window)
     {
         kernel.add (input_system    );
         kernel.add (script_system   );
         kernel.add (movement_system );
         kernel.add (transform_system);
+        kernel.add (physics_system  );
         kernel.add (collision_system);
         kernel.add (event_system    );
         kernel.add (render_system   );

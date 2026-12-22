@@ -25,8 +25,9 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Scripts** | Gameplay logic as C++ classes attached to entities (`on_create`, `on_update`, `on_destroy`), several per entity, deferred destruction. |
 | **Events** | Typed publish/subscribe: any struct is an event, delivered once per frame; subscribing and unsubscribing from inside a handler is safe. |
 | **Collisions** | Axis-aligned box colliders (static, dynamic, trigger), sweep-and-prune broad phase, separation along the least-penetration axis, enter/exit events. |
+| **Physics** | Optional rigid bodies simulated with Bullet: add a `Rigid_Body` to an entity with a box collider and it falls, stacks and gets pushed. Fixed time step, same components and events as the collision system. |
 | **Debug tools** | Dear ImGui (F1): frame-time graph and time per system, scene hierarchy, live component inspector, render settings, collider boxes. |
-| **Tests and CI** | 51 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Tests and CI** | 66 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
   <img src="docs/images/08-debug-tools.png" alt="Debug tools over the game: stats with the time spent in each system, the render settings with collider boxes shown (red static, green dynamic, yellow triggers), the scene hierarchy and the inspector showing the player's transform, box collider and scripts" width="800">
@@ -37,7 +38,12 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 
 ## The demo
 
-Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you back to the start; one orb waits on top of the crate stairs.
+Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you back to the start; one orb waits on top of the crate stairs. The tower of crates at the back is there to be knocked down.
+
+<p align="center">
+  <img src="docs/images/physics.gif" alt="The player walks into a tower of wooden crates, which topples over and scatters across the arena floor" width="640">
+  <br><em>Rigid bodies: the player pushes the base and the tower comes down</em>
+</p>
 
 | Input | Action |
 |---|---|
@@ -62,14 +68,15 @@ flowchart LR
     A["Input_System<br/>10"] --> B["Script_System<br/>20"]
     B --> C["Movement_System<br/>30"]
     C --> D["Transform_System<br/>50"]
-    D --> E["Collision_System<br/>55"]
+    D --> P["Physics_System<br/>52"]
+    P --> E["Collision_System<br/>55"]
     E --> F["Event_System<br/>60"]
     F --> G["Render_System<br/>90"]
     G --> H["Debug_UI_System<br/>100"]
     H --> I["Present_System<br/>1000"]
 ```
 
-Every box is a `Task` registered in the `Kernel` with its priority. Scripts move things, transforms are resolved, collisions push solids apart and queue trigger events, events are delivered, and only then is the frame drawn, so what you see is always consistent with that frame's logic.
+Every box is a `Task` registered in the `Kernel` with its priority. Scripts move things, transforms are resolved, rigid bodies are simulated, collisions push solids apart and queue trigger events, events are delivered, and only then is the frame drawn, so what you see is always consistent with that frame's logic.
 
 ---
 
@@ -130,7 +137,8 @@ registry.get< engine::Script_Component >(player).bind< Squash_And_Stretch >();
 - **Sparse sets instead of objects with component maps.** The original assignment stored components in `std::map<std::string, std::shared_ptr<Component>>` per entity. Here components of one type are packed in one array, found by C++ type at compile time instead of by string, and systems walk only the entities that have what they need.
 - **The renderer knows nothing about entities.** `Render_System` is the only place where the ECS meets OpenGL; the renderer can be tested or reused without the ECS.
 - **Typed, queued events.** A typo in an event name is a compile error, and handlers run at a fixed point of the frame instead of in the middle of the sender's update.
-- **Own collision system instead of a physics library.** The demo needs blocking, standing on platforms and trigger zones, not rigid-body simulation, so about 250 lines of tested code are enough. A Bullet-based `Physics_System` is the next planned step and fits behind the same components and events.
+- **Own collision system for the game, Bullet only for rigid bodies.** Blocking, standing on platforms and trigger zones need a few hundred lines of tested code, not a physics library. Rigid bodies do need one, so `Physics_System` wraps Bullet behind the same `Box_Collider` and the same events: `Game_Rules` did not change by a line when it was added.
+- **Bullet stays behind one source file.** No engine header includes it, and the Bullet world exists only while some entity has a `Rigid_Body`.
 - **Tests on every build.** A failing test fails the build locally and on GitHub.
 
 Full write-up of each part in **[docs/architecture.md](docs/architecture.md)**.
@@ -174,6 +182,7 @@ ECS_Engine/
 | [stb_image](https://github.com/nothings/stb) 2.34 | Image decoding (header-only) |
 | [tinyobjloader](https://github.com/tinyobjloader/tinyobjloader) 2.0.0rc13 | .obj loading (header-only) |
 | [Dear ImGui](https://github.com/ocornut/imgui) 1.93.0 | Debug tools and HUD |
+| [Bullet](https://github.com/bulletphysics/bullet3) 3.25 | Rigid-body simulation (compiled from source) |
 
 ---
 
@@ -189,7 +198,7 @@ ECS_Engine/
 | 6 · Scripts and events | Native scripts, typed event bus, player controller | ✅ |
 | 7 · Collisions and demo | Box colliders and triggers, the orb arena | ✅ |
 | 8 · Debug tools and release | Dear ImGui tools, CI, packaged build, documentation | ✅ |
-| Next · Physics | Optional Bullet `Physics_System` with rigid bodies, behind the same components and events | Planned |
+| 9 · Physics | Optional Bullet `Physics_System` with rigid bodies, behind the same components and events | ✅ |
 
 ---
 

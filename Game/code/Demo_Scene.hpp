@@ -14,10 +14,12 @@
 /// - Player_Controller   moves and jumps the player, publishes Jumped / Landed.
 /// - Squash_And_Stretch  reacts to those events on the player.
 /// - Patrol + Bob        drones flying their routes; orbs floating.
+/// - Crate_Tower         stack of rigid bodies that the player can knock down.
 /// - Follow_Camera       third-person camera; Fly_Camera free debug camera (Tab switches).
 ///
 /// Walls, crates and platforms are just Box_Colliders: Collision_System keeps
 /// the player out of them and reports orbs and drones as Trigger_Enter events.
+/// The tower's crates also have a Rigid_Body: Physics_System simulates them.
 class Demo_Scene final : public engine::Task
 {
     engine::Application & application;
