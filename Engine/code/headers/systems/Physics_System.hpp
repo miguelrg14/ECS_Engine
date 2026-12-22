@@ -44,6 +44,7 @@ namespace engine
         {
             Pair      pair;
             glm::vec3 normal;                            // from the higher entity towards the lower
+            float     impact_speed;
         };
 
         Event_Bus        & events;

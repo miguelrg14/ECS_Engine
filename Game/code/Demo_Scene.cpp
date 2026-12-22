@@ -56,7 +56,7 @@ void Demo_Scene::initialize ()
 
     log_info ("Demo_Scene: %zu entities. Collect the 5 orbs before time runs out, avoid the drones, knock the tower down. "
               "WASD = move, Space = jump, Shift = run, right mouse = orbit, wheel = zoom, R = restart, "
-              "Tab = fly camera, F1 = debug tools, F2 = editor, C = 1000 cubes, L = light, F = fog, X = wireframe, V = vsync, Esc = quit",
+              "Tab = fly camera, F1 = debug tools, F2 = editor, C = 1000 cubes, L = light, F = fog, X = wireframe, V = vsync, M = mute, Esc = quit",
               application.get_registry ().alive_count ());
 }
 
@@ -167,6 +167,7 @@ void Demo_Scene::handle_input ()
 
     if (input.was_key_pressed (SDL_SCANCODE_TAB))    switch_camera ();
     if (input.was_key_pressed (SDL_SCANCODE_C))      toggle_crowd ();
+    if (input.was_key_pressed (SDL_SCANCODE_M))      application.get_audio ().set_muted (!application.get_audio ().is_muted ());
     if (input.was_key_pressed (SDL_SCANCODE_V))      window.set_vsync (!window.is_vsync ());
 
     if (input.was_key_pressed (SDL_SCANCODE_F))
@@ -264,7 +265,8 @@ void Demo_Scene::draw_hud ()
 
         ImGui::PopFont ();
 
-        ImGui::TextDisabled ("WASD move  Space jump  Right mouse orbit  R restart  F1 tools  F2 editor");
+        if (application.get_input ().has_gamepad ()) ImGui::TextDisabled ("Left stick move  A jump  Right stick orbit  Start restart");
+        else                                         ImGui::TextDisabled ("WASD move  Space jump  Right mouse orbit  R restart  F1 tools  F2 editor");
     }
 
     ImGui::End ();

@@ -11,7 +11,7 @@ namespace engine
 
     Application::SDL_Library::SDL_Library ()
     {
-        if (SDL_Init (SDL_INIT_EVENTS | SDL_INIT_TIMER) != 0)
+        if (SDL_Init (SDL_INIT_EVENTS | SDL_INIT_TIMER | SDL_INIT_GAMECONTROLLER) != 0)
         {
             throw std::runtime_error (std::string("SDL_Init failed: ") + SDL_GetError ());
         }
@@ -33,14 +33,17 @@ namespace engine
         transform_system(registry),
         physics_system  (registry, events, transform_system),
         collision_system(registry, events, transform_system),
+        audio_system    (registry, audio, kernel),
         event_system    (events),
         render_system   (registry, renderer, window),
+        particle_system (registry, renderer, render_system),
         debug_ui_system (registry, kernel, window, input, input_system, renderer, render_system, physics_system, collision_system),
         editor          (registry, kernel, window, scene, resources, renderer, render_system, debug_ui_system),
         present_system  (window)
     {
         register_engine_types (types);
         script_system.set_scene (scene);
+        script_system.set_audio (audio);
         debug_ui_system.set_editor (types, resources, editor);
 
         kernel.add (input_system    );
@@ -50,6 +53,8 @@ namespace engine
         kernel.add (transform_system);
         kernel.add (physics_system  );
         kernel.add (collision_system);
+        kernel.add (particle_system );
+        kernel.add (audio_system    );
         kernel.add (event_system    );
         kernel.add (render_system   );
         kernel.add (debug_ui_system );

@@ -6,6 +6,7 @@
 #pragma once
 
 #include "components.hpp"
+#include "audio/Audio.hpp"
 #include "core/Application.hpp"
 #include "core/Input.hpp"
 #include "core/Kernel.hpp"
@@ -38,6 +39,7 @@
 #include "systems/Collision_System.hpp"
 #include "systems/Debug_UI_System.hpp"
 #include "systems/Movement_System.hpp"
+#include "systems/Particle_System.hpp"
 #include "systems/Physics_System.hpp"
 #include "systems/Raycast.hpp"
 #include "systems/Render_System.hpp"

@@ -8,7 +8,7 @@
 /// Moves the player relative to where the camera looks, turns it towards its
 /// movement and makes it jump. Reads input only while its camera is active.
 ///
-/// - W A S D: move, Shift: run, Space: jump.
+/// - W A S D: move, Shift: run, Space: jump. Gamepad: left stick and A.
 ///
 /// Walls and platforms are handled by Collision_System: this script moves
 /// freely and reads Box_Collider::last_push to learn whether something held

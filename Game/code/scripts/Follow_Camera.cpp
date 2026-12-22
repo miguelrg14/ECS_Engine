@@ -28,6 +28,11 @@ void Follow_Camera::on_update (float delta_time)
         pitch  = std::clamp (pitch - float(delta.y) * sensitivity, -70.f, 10.f);
     }
 
+    const glm::vec2 stick = keys.get_stick (Stick::right);
+
+    yaw   -= stick.x * 160.f * delta_time;
+    pitch  = std::clamp (pitch + stick.y * 90.f * delta_time, -70.f, 10.f);
+
     distance = std::clamp (distance - keys.get_mouse_wheel () * 0.8f, 2.5f, 15.f);
 
     // Aim at the target's chest, not its feet.

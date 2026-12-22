@@ -18,6 +18,13 @@
           "is_static": true
         },
         "Drone": {},
+        "Audio_Source": {
+          "sound": "sounds/drone.wav",
+          "volume": 0.35,
+          "pitch": 1.0,
+          "in_world": true,
+          "radius": 7.0
+        },
         "Scripts": [
           {
             "type": "Patrol",

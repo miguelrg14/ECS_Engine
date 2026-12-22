@@ -49,7 +49,7 @@ public:
 
     void on_update (float ) override
     {
-        if (input ().was_key_pressed (SDL_SCANCODE_R)) build ();
+        if (input ().was_key_pressed (SDL_SCANCODE_R) || input ().was_pad_pressed (SDL_CONTROLLER_BUTTON_START)) build ();
     }
 
 private:

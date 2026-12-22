@@ -354,6 +354,23 @@ F2 stops the game and turns the debug tools into a level editor. F2 again plays 
 
 Loading a scene destroys every entity, so undo, redo and stop wait for the start of the next frame of the editor instead of acting in the middle of a window.
 
+## Content (phase 14)
+
+**Models with a skeleton.** `load_gltf` turns a glTF file into a `Model`: mesh, texture, skeleton and animations. `Animation_System` samples the clip of every `Animator` on the CPU and leaves one matrix per bone; the vertices are moved in the vertex shader.
+
+- The bones of every object of the frame go in one buffer that the shaders read as a texture, so two foxes with different poses still share a draw call.
+- Where the bones of an object start is written in the last row of its model matrix, which is always 0 0 0 1. It saves an instance attribute, at the price of one line in every shader that places vertices.
+- Changing `Animator::clip` fades from the old clip.
+- Limits: one mesh and one texture per file, 256 bones, no morph targets, and cubic splines are read as linear.
+
+**Sound.** `Mixer` adds up the voices that are playing (volume, pitch, loop, position) and knows nothing about the sound card, so its tests run without one. `Audio` connects it to SDL, which asks for samples from its own thread. `Audio_Source` is for what repeats and `Script::play_sound` for what happens once. Volumes are interpolated along each block because a jump is heard as a click. `tools/make_sounds.js` generates all the sounds of the demo.
+
+**Particles.** A `Particle_Emitter` keeps its own particles in world space. They are drawn in one instanced call, inside the HDR image and before the tone mapping. The same blending adds light (sparks) or covers (dust) depending on the alpha of each one, so they need no sorting by type. Dust is not sorted by depth.
+
+**Gamepad.** `Input` has the sticks, triggers and buttons of the first pad, which can be connected at any moment.
+
+The scripts `Companion` (the fox) and `Effects` (sounds and bursts) use all of this without changes in the rest of the game: `Effects` only listens to events.
+
 ## Modules so far
 
 | Module | Files | Responsibility |

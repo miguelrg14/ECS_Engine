@@ -41,5 +41,8 @@
     <ClCompile Include="..\code\Test_Animation.cpp">
       <Filter>code</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\Test_Content.cpp">
+      <Filter>code</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

@@ -5,6 +5,7 @@
 
 #include "core/Input.hpp"
 #include "core/Kernel.hpp"
+#include "core/Log.hpp"
 #include "core/Window.hpp"
 
 namespace engine
@@ -17,6 +18,42 @@ namespace engine
         window(given_window),
         kernel(given_kernel)
     {
+    }
+
+    Input_System::~Input_System ()
+    {
+        if (gamepad) SDL_GameControllerClose (gamepad);
+    }
+
+    void Input_System::connect_gamepad (int device)
+    {
+        if (gamepad) return;                                    // one player: the first one stays
+
+        gamepad = SDL_GameControllerOpen (device);
+
+        if (!gamepad) { log_warning ("Input: cannot open the gamepad (%s)", SDL_GetError ()); return; }
+
+        input.pad_connected = true;
+
+        const char * model = SDL_GameControllerName (gamepad);
+        log_info ("Input: gamepad %s", model ? model : "without a name");
+    }
+
+    void Input_System::disconnect_gamepad (SDL_JoystickID id)
+    {
+        if (!gamepad || SDL_JoystickInstanceID (SDL_GameControllerGetJoystick (gamepad)) != id) return;
+
+        SDL_GameControllerClose (gamepad);
+
+        gamepad             = nullptr;
+        input.pad_connected = false;
+        input.pad_current.fill (false);
+        input.pad_axes   .fill (0.f);
+
+        log_info ("Input: gamepad disconnected");
+
+        // Another one may have been waiting.
+        for (int device = 0; device < SDL_NumJoysticks () && !gamepad; ++device) if (SDL_IsGameController (device)) connect_gamepad (device);
     }
 
     void Input_System::execute (float )
@@ -80,6 +117,21 @@ namespace engine
                 case SDL_MOUSEWHEEL:
                 {
                     input.mouse_wheel += event.wheel.preciseY;
+                    break;
+                }
+
+                case SDL_CONTROLLERDEVICEADDED:   connect_gamepad    (event.cdevice.which); break;
+                case SDL_CONTROLLERDEVICEREMOVED: disconnect_gamepad (event.cdevice.which); break;
+
+                case SDL_CONTROLLERBUTTONDOWN:
+                case SDL_CONTROLLERBUTTONUP:
+                case SDL_CONTROLLERAXISMOTION:
+                {
+                    // Both events start with the id of the pad.
+                    if (!gamepad || SDL_JoystickInstanceID (SDL_GameControllerGetJoystick (gamepad)) != event.cdevice.which) break;
+
+                    if (event.type == SDL_CONTROLLERAXISMOTION) input.pad_axes[event.caxis.axis] = float(event.caxis.value) / 32767.f;
+                    else input.pad_current[event.cbutton.button] = event.type == SDL_CONTROLLERBUTTONDOWN;
                     break;
                 }
 

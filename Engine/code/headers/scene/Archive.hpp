@@ -22,6 +22,7 @@ namespace engine
 
     struct Material;
     struct Model;
+    struct Sound;
 
     /// Visits the fields of a component or a script. Each type describes itself once:
     ///
@@ -50,6 +51,7 @@ namespace engine
         virtual void field  (const char * name, std::shared_ptr< Mesh     > & value) = 0;
         virtual void field  (const char * name, std::shared_ptr< Material > & value) = 0;
         virtual void field  (const char * name, std::shared_ptr< Model    > & value) = 0;
+        virtual void field  (const char * name, std::shared_ptr< Sound    > & value) = 0;
         virtual void field  (const char * name, std::shared_ptr< Shader   > & value) = 0;
         virtual void field  (const char * name, std::shared_ptr< Texture  > & value) = 0;
 

@@ -6,11 +6,13 @@
 #pragma once
 
 #include "components/Animator.hpp"
+#include "components/Audio_Source.hpp"
 #include "components/Box_Collider.hpp"
 #include "components/Camera_Component.hpp"
 #include "components/Light_Component.hpp"
 #include "components/Mesh_Renderer.hpp"
 #include "components/Name.hpp"
+#include "components/Particle_Emitter.hpp"
 #include "components/Rigid_Body.hpp"
 #include "components/Scene_Tags.hpp"
 #include "components/Transform.hpp"

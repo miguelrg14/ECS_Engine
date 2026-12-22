@@ -33,13 +33,21 @@ namespace engine
         Kernel       & kernel;
         Event_Filter   filter;
 
+        SDL_GameController * gamepad = nullptr;
+
     public:
 
         Input_System (Input & input, Window & window, Kernel & kernel);
+       ~Input_System () override;
 
         void execute (float delta_time) override;
 
         void set_event_filter (Event_Filter new_filter) { filter = std::move(new_filter); }
+
+    private:
+
+        void connect_gamepad    (int device);
+        void disconnect_gamepad (SDL_JoystickID id);
     };
 
 }

@@ -76,6 +76,7 @@ namespace engine
     void Json_Writer::field (const char * name, std::shared_ptr< Mesh     > & value) { write_resource (object, name, value, resources); }
     void Json_Writer::field (const char * name, std::shared_ptr< Material > & value) { write_resource (object, name, value, resources); }
     void Json_Writer::field (const char * name, std::shared_ptr< Model    > & value) { write_resource (object, name, value, resources); }
+    void Json_Writer::field (const char * name, std::shared_ptr< Sound    > & value) { write_resource (object, name, value, resources); }
     void Json_Writer::field (const char * name, std::shared_ptr< Shader   > & value) { write_resource (object, name, value, resources); }
     void Json_Writer::field (const char * name, std::shared_ptr< Texture  > & value) { write_resource (object, name, value, resources); }
 
@@ -135,6 +136,11 @@ namespace engine
     void Json_Reader::field (const char * name, std::shared_ptr< Model > & value)
     {
         if (resources && object.contains (name)) value = resources->model (object[name].get< std::string >());
+    }
+
+    void Json_Reader::field (const char * name, std::shared_ptr< Sound > & value)
+    {
+        if (resources && object.contains (name)) value = resources->sound (object[name].get< std::string >());
     }
 
     void Json_Reader::field (const char * name, std::shared_ptr< Shader > & value)

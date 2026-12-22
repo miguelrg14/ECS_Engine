@@ -21,7 +21,16 @@ namespace engine
         right  = SDL_BUTTON_RIGHT,
     };
 
-    /// Keyboard and mouse state for the current frame. Read-only for the game:
+    /// Buttons by position, as on an Xbox pad: `a` is the one at the bottom on any pad.
+    using Pad_Button = SDL_GameControllerButton;
+
+    enum class Stick { left, right };
+
+    /// Sticks never rest exactly at the centre: what is inside `dead_zone` counts as nothing,
+    /// and the rest is stretched so it still goes from 0 to 1 without a jump.
+    glm::vec2 apply_dead_zone (glm::vec2 stick, float dead_zone);
+
+    /// Keyboard, mouse and gamepad state for the current frame. Read-only for the game:
     /// Input_System fills it at the start of every frame.
     ///
     /// - is_*_down:      held this frame.
@@ -39,6 +48,11 @@ namespace engine
         glm::ivec2 mouse_position { 0, 0 };
         glm::ivec2 mouse_delta    { 0, 0 };
         float      mouse_wheel    = 0.f;
+
+        std::array< bool,  SDL_CONTROLLER_BUTTON_MAX > pad_current  {};
+        std::array< bool,  SDL_CONTROLLER_BUTTON_MAX > pad_previous {};
+        std::array< float, SDL_CONTROLLER_AXIS_MAX   > pad_axes     {};
+        bool                                           pad_connected = false;
 
         bool quit_requested = false;
 
@@ -61,6 +75,21 @@ namespace engine
         /// Wheel steps this frame: positive away from the user.
         float      get_mouse_wheel    () const { return mouse_wheel;    }
 
+        // The first gamepad connected. Without one, everything reads as released.
+
+        bool       has_gamepad        () const { return pad_connected; }
+
+        bool       is_pad_down        (Pad_Button button) const { return  pad_current[button]; }
+        bool       was_pad_pressed    (Pad_Button button) const { return  pad_current[button] && !pad_previous[button]; }
+        bool       was_pad_released   (Pad_Button button) const { return !pad_current[button] &&  pad_previous[button]; }
+
+        /// -1 to 1 on each axis: x to the right, y upwards.
+        glm::vec2  get_stick          (Stick stick) const;
+
+        /// 0 to 1.
+        float      get_left_trigger   () const { return pad_axes[SDL_CONTROLLER_AXIS_TRIGGERLEFT ]; }
+        float      get_right_trigger  () const { return pad_axes[SDL_CONTROLLER_AXIS_TRIGGERRIGHT]; }
+
         bool       is_quit_requested  () const { return quit_requested; }
 
     private:
@@ -75,6 +104,7 @@ namespace engine
         {
             keys_previous  = keys_current;
             mouse_previous = mouse_current;
+            pad_previous   = pad_current;
             mouse_delta    = { 0, 0 };
             mouse_wheel    = 0.f;
         }

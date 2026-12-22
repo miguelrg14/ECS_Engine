@@ -82,6 +82,12 @@
     <Filter Include="code\sources\animation">
       <UniqueIdentifier>{F53C934C-7FF6-55E8-A288-26A1B9AA02FA}</UniqueIdentifier>
     </Filter>
+    <Filter Include="code\headers\audio">
+      <UniqueIdentifier>{369C52C8-0EFC-5DD2-AF55-A11BD68B2EB3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="code\sources\audio">
+      <UniqueIdentifier>{F519D5FD-D7C1-5842-A136-A21BCD874721}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\code\headers\Engine.hpp">
@@ -118,6 +124,12 @@
       <Filter>code\headers\components</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\components\Animator.hpp">
+      <Filter>code\headers\components</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\components\Audio_Source.hpp">
+      <Filter>code\headers\components</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\components\Particle_Emitter.hpp">
       <Filter>code\headers\components</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\core\Application.hpp">
@@ -240,6 +252,12 @@
     <ClInclude Include="..\code\headers\systems\Animation_System.hpp">
       <Filter>code\headers\systems</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\systems\Audio_System.hpp">
+      <Filter>code\headers\systems</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\systems\Particle_System.hpp">
+      <Filter>code\headers\systems</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\scene\Archive.hpp">
       <Filter>code\headers\scene</Filter>
     </ClInclude>
@@ -267,6 +285,12 @@
     <ClInclude Include="..\code\headers\animation\Skeleton.hpp">
       <Filter>code\headers\animation</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\audio\Audio.hpp">
+      <Filter>code\headers\audio</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\audio\Mixer.hpp">
+      <Filter>code\headers\audio</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp">
@@ -279,6 +303,9 @@
       <Filter>code\sources\core</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\core\Window.cpp">
+      <Filter>code\sources\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\core\Input.cpp">
       <Filter>code\sources\core</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\ecs\Registry.cpp">
@@ -344,6 +371,12 @@
     <ClCompile Include="..\code\sources\systems\Animation_System.cpp">
       <Filter>code\sources\systems</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\sources\systems\Audio_System.cpp">
+      <Filter>code\sources\systems</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\systems\Particle_System.cpp">
+      <Filter>code\sources\systems</Filter>
+    </ClCompile>
     <ClCompile Include="..\code\sources\third_party\third_party.cpp">
       <Filter>code\sources\third_party</Filter>
     </ClCompile>
@@ -370,6 +403,12 @@
     </ClCompile>
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp">
       <Filter>code\sources\animation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\audio\Audio.cpp">
+      <Filter>code\sources\audio</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\audio\Mixer.cpp">
+      <Filter>code\sources\audio</Filter>
     </ClCompile>
     <ClCompile Include="..\..\libraries\imgui\source\imgui.cpp">
       <Filter>libraries\imgui</Filter>

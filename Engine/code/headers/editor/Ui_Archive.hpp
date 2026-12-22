@@ -38,6 +38,7 @@ namespace engine
         void field  (const char * name, std::shared_ptr< Mesh     > & value) override;
         void field  (const char * name, std::shared_ptr< Material > & value) override;
         void field  (const char * name, std::shared_ptr< Model    > & value) override;
+        void field  (const char * name, std::shared_ptr< Sound    > & value) override;
         void field  (const char * name, std::shared_ptr< Shader   > & value) override;
         void field  (const char * name, std::shared_ptr< Texture  > & value) override;
         void entity (const char * name, Entity & value) override;

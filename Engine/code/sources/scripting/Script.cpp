@@ -2,7 +2,9 @@
 // This code is released under the MIT License.
 
 #include "scripting/Script.hpp"
+#include "audio/Audio.hpp"
 #include "components/Scene_Tags.hpp"
+#include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
 #include "systems/Script_System.hpp"
 
@@ -25,6 +27,20 @@ namespace engine
         const Entity root = owner->scene->instantiate (prefab);
         registry ().add< Transient >(root);
         return root;
+    }
+
+    void Script::play_sound (const std::string & path, float volume, float pitch) const
+    {
+        if (!owner || !owner->audio || !resources ()) return;
+
+        owner->audio->play (resources ()->sound (path), { .volume = volume, .pitch = pitch });
+    }
+
+    void Script::play_sound_at (const std::string & path, const glm::vec3 & position, float volume, float pitch) const
+    {
+        if (!owner || !owner->audio || !resources ()) return;
+
+        owner->audio->play (resources ()->sound (path), { .volume = volume, .pitch = pitch, .in_world = true, .position = position });
     }
 
     void Script::destroy (Entity target) const

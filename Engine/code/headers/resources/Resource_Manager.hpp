@@ -4,6 +4,7 @@
 #pragma once
 
 #include "animation/Model.hpp"
+#include "audio/Mixer.hpp"
 #include "renderer/Material.hpp"
 #include "renderer/Mesh.hpp"
 #include "renderer/Shader.hpp"
@@ -32,6 +33,7 @@ namespace engine
         std::unordered_map< std::string, std::shared_ptr< Mesh    > > meshes;
         std::unordered_map< std::string, std::shared_ptr< Material > > materials;
         std::unordered_map< std::string, std::shared_ptr< Model    > > models;
+        std::unordered_map< std::string, std::shared_ptr< Sound    > > sounds;
 
         std::unordered_map< std::string, std::filesystem::file_time_type > file_times;       // of what reload_changed watches
 
@@ -53,6 +55,9 @@ namespace engine
 
         /// A glTF file with its skeleton and animations: "models/Fox.glb".
         std::shared_ptr< Model   > model   (const std::string & path);
+
+        /// "sounds/jump.wav"
+        std::shared_ptr< Sound   > sound   (const std::string & path);
 
         /// A material of the library, or added with add_material. Throws if there is none.
         std::shared_ptr< Material > material (const std::string & name);
@@ -76,10 +81,12 @@ namespace engine
         std::string name_of (const Mesh     & mesh    ) const;
         std::string name_of (const Material & material) const;
         std::string name_of (const Model    & model   ) const;
+        std::string name_of (const Sound    & sound   ) const;
 
         std::vector< std::string > material_names () const;       // sorted
         std::vector< std::string > mesh_names     () const;
         std::vector< std::string > model_names    () const;
+        std::vector< std::string > sound_names    () const;
         std::vector< std::string > texture_names  () const;
 
         /// Releases every cached asset. Objects still held elsewhere stay alive.

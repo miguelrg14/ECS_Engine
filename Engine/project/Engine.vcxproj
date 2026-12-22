@@ -68,6 +68,8 @@
     <ClInclude Include="..\code\headers\components\Velocity.hpp" />
     <ClInclude Include="..\code\headers\components\Scene_Tags.hpp" />
     <ClInclude Include="..\code\headers\components\Animator.hpp" />
+    <ClInclude Include="..\code\headers\components\Audio_Source.hpp" />
+    <ClInclude Include="..\code\headers\components\Particle_Emitter.hpp" />
     <ClInclude Include="..\code\headers\core\Application.hpp" />
     <ClInclude Include="..\code\headers\core\Input.hpp" />
     <ClInclude Include="..\code\headers\core\Kernel.hpp" />
@@ -108,6 +110,8 @@
     <ClInclude Include="..\code\headers\systems\Transform_System.hpp" />
     <ClInclude Include="..\code\headers\systems\Raycast.hpp" />
     <ClInclude Include="..\code\headers\systems\Animation_System.hpp" />
+    <ClInclude Include="..\code\headers\systems\Audio_System.hpp" />
+    <ClInclude Include="..\code\headers\systems\Particle_System.hpp" />
     <ClInclude Include="..\code\headers\scene\Archive.hpp" />
     <ClInclude Include="..\code\headers\scene\Scene.hpp" />
     <ClInclude Include="..\code\headers\scene\Type_Registry.hpp" />
@@ -117,12 +121,15 @@
     <ClInclude Include="..\code\headers\editor\Ui_Archive.hpp" />
     <ClInclude Include="..\code\headers\animation\Model.hpp" />
     <ClInclude Include="..\code\headers\animation\Skeleton.hpp" />
+    <ClInclude Include="..\code\headers\audio\Audio.hpp" />
+    <ClInclude Include="..\code\headers\audio\Mixer.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp" />
     <ClCompile Include="..\code\sources\core\Application.cpp" />
     <ClCompile Include="..\code\sources\core\Kernel.cpp" />
     <ClCompile Include="..\code\sources\core\Window.cpp" />
+    <ClCompile Include="..\code\sources\core\Input.cpp" />
     <ClCompile Include="..\code\sources\ecs\Registry.cpp" />
     <ClCompile Include="..\code\sources\renderer\Camera.cpp" />
     <ClCompile Include="..\code\sources\renderer\Mesh.cpp" />
@@ -146,6 +153,8 @@
     <ClCompile Include="..\code\sources\systems\Transform_System.cpp" />
     <ClCompile Include="..\code\sources\systems\Raycast.cpp" />
     <ClCompile Include="..\code\sources\systems\Animation_System.cpp" />
+    <ClCompile Include="..\code\sources\systems\Audio_System.cpp" />
+    <ClCompile Include="..\code\sources\systems\Particle_System.cpp" />
     <ClCompile Include="..\code\sources\third_party\third_party.cpp">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <SDLCheck>false</SDLCheck>
@@ -162,6 +171,8 @@
     <ClCompile Include="..\code\sources\editor\Ui_Archive.cpp" />
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp" />
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp" />
+    <ClCompile Include="..\code\sources\audio\Audio.cpp" />
+    <ClCompile Include="..\code\sources\audio\Mixer.cpp" />
     <ClCompile Include="..\..\libraries\imgui\source\imgui.cpp">
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
       <SDLCheck>false</SDLCheck>

@@ -6,6 +6,7 @@
 #include "Input.hpp"
 #include "Kernel.hpp"
 #include "Window.hpp"
+#include "audio/Audio.hpp"
 #include "ecs/Registry.hpp"
 #include "editor/Editor.hpp"
 #include "events/Event_Bus.hpp"
@@ -14,11 +15,13 @@
 #include "scene/Scene.hpp"
 #include "scene/Type_Registry.hpp"
 #include "systems/Animation_System.hpp"
+#include "systems/Audio_System.hpp"
 #include "systems/Collision_System.hpp"
 #include "systems/Debug_UI_System.hpp"
 #include "systems/Event_System.hpp"
 #include "systems/Input_System.hpp"
 #include "systems/Movement_System.hpp"
+#include "systems/Particle_System.hpp"
 #include "systems/Physics_System.hpp"
 #include "systems/Present_System.hpp"
 #include "systems/Render_System.hpp"
@@ -45,6 +48,7 @@ namespace engine
         Window           window;
         Resource_Manager resources;      // after the window: GPU objects die before the GL context
         Renderer         renderer;
+        Audio            audio;
         Event_Bus        events;         // before the registry: scripts unsubscribe when they are deleted
         Registry         registry;       // after renderer and resources: components hold meshes and materials
         Type_Registry    types;
@@ -59,8 +63,10 @@ namespace engine
         Transform_System transform_system;
         Physics_System   physics_system;
         Collision_System collision_system;
+        Audio_System     audio_system;
         Event_System     event_system;
         Render_System    render_system;
+        Particle_System  particle_system;
         Debug_UI_System  debug_ui_system;
         Editor           editor;
         Present_System   present_system;
@@ -78,6 +84,7 @@ namespace engine
         Window           & get_window    ()       { return window;    }
         Resource_Manager & get_resources ()       { return resources; }
         Renderer         & get_renderer  ()       { return renderer;  }
+        Audio            & get_audio     ()       { return audio;     }
         Registry         & get_registry  ()       { return registry;  }
         Event_Bus        & get_events    ()       { return events;    }
         Type_Registry    & get_types     ()       { return types;     }

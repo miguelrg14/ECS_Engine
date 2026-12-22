@@ -21,7 +21,7 @@ void Game_Rules::on_update (float delta_time)
 {
     Game_State & state = get< Game_State >();
 
-    if (input ().was_key_pressed (SDL_SCANCODE_R)) start_round ();
+    if (input ().was_key_pressed (SDL_SCANCODE_R) || input ().was_pad_pressed (SDL_CONTROLLER_BUTTON_START)) start_round ();
 
     state.invulnerable = std::max (state.invulnerable - delta_time, 0.f);
 
@@ -66,10 +66,12 @@ void Game_Rules::on_trigger (const Trigger_Enter & event)
 
     if (world.has< Orb >(event.trigger))
     {
+        const glm::vec3 position = world.get< Transform >(event.trigger).position;
+
         destroy (event.trigger);
         ++state.collected;
 
-        publish (Orb_Collected{ state.collected, state.total });
+        publish (Orb_Collected{ state.collected, state.total, position });
         log_info ("Game_Rules: orb %d / %d", state.collected, state.total);
 
         if (state.collected == state.total) finish (true);

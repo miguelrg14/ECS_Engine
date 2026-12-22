@@ -45,7 +45,9 @@ void Player_Controller::on_update (float delta_time)
 
     if (glm::length (direction) > 0.f)
     {
-        const float speed = input ().is_key_down (SDL_SCANCODE_LSHIFT) ? run_speed : walk_speed;
+        // With a stick, how far it is pushed is how fast it goes.
+        const float push_amount = glm::length (input ().get_stick (Stick::left));
+        const float speed       = push_amount > 0.f ? run_speed * push_amount : input ().is_key_down (SDL_SCANCODE_LSHIFT) ? run_speed : walk_speed;
 
         transform.position += direction * speed * delta_time;
 
@@ -60,7 +62,7 @@ void Player_Controller::on_update (float delta_time)
     // Jumping and falling. Gravity always pulls: on a platform the collision
     // pushes back up every frame, and that push is what tells us we stand on it.
 
-    if (has_control && grounded && input ().was_key_pressed (SDL_SCANCODE_SPACE))
+    if (has_control && grounded && (input ().was_key_pressed (SDL_SCANCODE_SPACE) || input ().was_pad_pressed (SDL_CONTROLLER_BUTTON_A)))
     {
         vertical_velocity = jump_speed;
         grounded          = false;
@@ -93,6 +95,10 @@ glm::vec3 Player_Controller::read_direction () const
     if (input ().is_key_down (SDL_SCANCODE_S)) direction -= forward;
     if (input ().is_key_down (SDL_SCANCODE_D)) direction += right;
     if (input ().is_key_down (SDL_SCANCODE_A)) direction -= right;
+
+    const glm::vec2 stick = input ().get_stick (Stick::left);
+
+    direction += right * stick.x + forward * stick.y;
 
     return glm::length (direction) > 0.f ? glm::normalize (direction) : direction;
 }

@@ -20,6 +20,8 @@ namespace engine
         inline constexpr int transform =   50;
         inline constexpr int physics   =   52;     // needs this frame's world matrices
         inline constexpr int collision =   55;     // needs this frame's world matrices
+        inline constexpr int particles =   57;     // before the events: what they spawn has its world matrix next frame
+        inline constexpr int audio     =   58;
         inline constexpr int events    =   60;
         inline constexpr int render    =   90;
         inline constexpr int debug_ui  =  100;

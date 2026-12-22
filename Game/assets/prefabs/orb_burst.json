@@ -1,0 +1,35 @@
+{
+  "entities": [
+    {
+      "id": 0,
+      "components": {
+        "Name": {
+          "value": "Orb burst"
+        },
+        "Transform": {
+          "position": [0.0,1.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0]
+        },
+        "Particle_Emitter": {
+          "rate": 0.0,
+          "burst": 70.0,
+          "lifetime": 0.9,
+          "speed": 5.0,
+          "spread": 180.0,
+          "radius": 0.0,
+          "gravity": 5.0,
+          "drag": 2.0,
+          "size_start": 0.14,
+          "size_end": 0.0,
+          "color_start": [1.0,0.8,0.3],
+          "color_end": [1.0,0.3,0.1],
+          "opacity": 1.0,
+          "brightness": 4.0,
+          "glow": true,
+          "destroy_when_done": true
+        }
+      }
+    }
+  ]
+}

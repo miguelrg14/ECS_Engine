@@ -6,6 +6,8 @@
 #include "ecs/Registry.hpp"
 #include "events/Event_Bus.hpp"
 
+#include <glm/vec3.hpp>
+
 #include <string>
 #include <vector>
 
@@ -93,6 +95,12 @@ namespace engine
         /// Adds a copy of a prefab ("prefabs/orb.json") and returns its root, marked as
         /// Transient so it is not saved with the scene. null_entity without a scene (unit tests).
         Entity spawn (const std::string & prefab) const;
+
+        /// Plays a sound once ("sounds/jump.wav"), the same in both ears.
+        void play_sound    (const std::string & path, float volume = 1.f, float pitch = 1.f) const;
+
+        /// The same, heard from a point of the world.
+        void play_sound_at (const std::string & path, const glm::vec3 & position, float volume = 1.f, float pitch = 1.f) const;
 
         /// Destroys an entity (this one by default) at the end of the script pass,
         /// after calling on_destroy on its scripts. Safe to call from on_update.

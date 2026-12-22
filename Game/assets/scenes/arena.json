@@ -746,6 +746,9 @@
         },
         "Scripts": [
           {
+            "type": "Effects"
+          },
+          {
             "type": "Game_Rules",
             "player": 24,
             "start": [0.0,0.0,6.0],
@@ -758,6 +761,26 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "id": 32,
+      "components": {
+        "Name": {
+          "value": "Music"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0]
+        },
+        "Audio_Source": {
+          "sound": "sounds/music.wav",
+          "volume": 0.22,
+          "pitch": 1.0,
+          "in_world": false,
+          "radius": 12.0
+        }
       }
     }
   ]

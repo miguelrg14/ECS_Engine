@@ -34,6 +34,7 @@ namespace engine
         Entity    a;
         Entity    b;
         glm::vec3 normal;
+        float     impact_speed = 0.f;      // units/s; only between bodies moved by Physics_System
     };
 
 }

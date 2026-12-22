@@ -117,6 +117,13 @@ namespace engine
         return models.emplace (path, load_gltf (root + path)).first->second;
     }
 
+    std::shared_ptr< Sound > Resource_Manager::sound (const std::string & path)
+    {
+        if (auto found = sounds.find (path); found != sounds.end ()) return found->second;
+
+        return sounds.emplace (path, Sound::from_file (root + path)).first->second;
+    }
+
     std::shared_ptr< Material > Resource_Manager::material (const std::string & name)
     {
         if (auto found = materials.find (name); found != materials.end ()) return found->second;
@@ -230,10 +237,12 @@ namespace engine
     std::string Resource_Manager::name_of (const Texture  & texture ) const { return key_of (textures,  texture ); }
     std::string Resource_Manager::name_of (const Mesh     & mesh    ) const { return key_of (meshes,    mesh    ); }
     std::string Resource_Manager::name_of (const Model    & model   ) const { return key_of (models,    model   ); }
+    std::string Resource_Manager::name_of (const Sound    & sound   ) const { return key_of (sounds,    sound   ); }
     std::string Resource_Manager::name_of (const Material & material) const { return key_of (materials, material); }
 
     std::vector< std::string > Resource_Manager::material_names () const { return sorted_keys (materials); }
     std::vector< std::string > Resource_Manager::model_names    () const { return sorted_keys (models);    }
+    std::vector< std::string > Resource_Manager::sound_names    () const { return sorted_keys (sounds);    }
     std::vector< std::string > Resource_Manager::mesh_names     () const { return sorted_keys (meshes);    }
     std::vector< std::string > Resource_Manager::texture_names  () const { return sorted_keys (textures);  }
 
@@ -241,9 +250,10 @@ namespace engine
     {
         materials.clear ();
         models   .clear ();
-        shaders .clear ();
-        textures.clear ();
-        meshes  .clear ();
+        sounds   .clear ();
+        shaders  .clear ();
+        textures .clear ();
+        meshes   .clear ();
     }
 
 }

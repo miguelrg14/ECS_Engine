@@ -84,6 +84,35 @@ namespace engine
         archive.field ("fade_seconds", animator.fade_seconds);
     }
 
+    static void reflect (Archive & archive, Audio_Source & source)
+    {
+        archive.field ("sound",    source.sound   );
+        archive.field ("volume",   source.volume  );
+        archive.field ("pitch",    source.pitch   );
+        archive.field ("in_world", source.in_world);
+        archive.field ("radius",   source.radius  );
+    }
+
+    static void reflect (Archive & archive, Particle_Emitter & emitter)
+    {
+        archive.field ("rate",              emitter.rate             );
+        archive.field ("burst",             emitter.burst            );
+        archive.field ("lifetime",          emitter.lifetime         );
+        archive.field ("speed",             emitter.speed            );
+        archive.field ("spread",            emitter.spread           );
+        archive.field ("radius",            emitter.radius           );
+        archive.field ("gravity",           emitter.gravity          );
+        archive.field ("drag",              emitter.drag             );
+        archive.field ("size_start",        emitter.size_start       );
+        archive.field ("size_end",          emitter.size_end         );
+        archive.color ("color_start",       emitter.color_start      );
+        archive.color ("color_end",         emitter.color_end        );
+        archive.field ("opacity",           emitter.opacity          );
+        archive.field ("brightness",        emitter.brightness       );
+        archive.field ("glow",              emitter.glow             );
+        archive.field ("destroy_when_done", emitter.destroy_when_done);
+    }
+
     void reflect (Archive & archive, Material & material)
     {
         archive.field ("shader",    material.shader   );
@@ -102,6 +131,8 @@ namespace engine
         types.component< Velocity         >("Velocity");
         types.component< Mesh_Renderer    >("Mesh_Renderer");
         types.component< Animator         >("Animator");
+        types.component< Audio_Source     >("Audio_Source");
+        types.component< Particle_Emitter >("Particle_Emitter");
         types.component< Camera_Component >("Camera");
         types.component< Light_Component  >("Light");
         types.component< Directional_Light >("Directional_Light");

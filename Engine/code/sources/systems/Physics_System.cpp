@@ -416,7 +416,17 @@ namespace engine
 
             const glm::vec3 normal = to_glm (point.m_normalWorldOnB);       // from second to first
 
-            contacts.push_back ({ pair, a < b ? normal : -normal });
+            // The impulse that separated them, turned into the change of speed it caused.
+            float impulse = 0.f;
+            for (int k = 0; k < manifold.getNumContacts (); ++k) impulse += manifold.getContactPoint (k).getAppliedImpulse ();
+
+            const btRigidBody * first_body  = btRigidBody::upcast (&first );
+            const btRigidBody * second_body = btRigidBody::upcast (&second);
+
+            const float inverse_mass = (first_body  ? float(first_body ->getInvMass ()) : 0.f)
+                                     + (second_body ? float(second_body->getInvMass ()) : 0.f);
+
+            contacts.push_back ({ pair, a < b ? normal : -normal, impulse * inverse_mass });
         }
 
         std::sort (contacts.begin (), contacts.end (), [] (const Contact & a, const Contact & b) { return a.pair < b.pair; });
@@ -432,7 +442,7 @@ namespace engine
 
             if (!std::binary_search (previous_pairs.begin (), previous_pairs.end (), contact.pair))
             {
-                events.publish (Collision_Enter{ contact.pair.first, contact.pair.second, contact.normal });
+                events.publish (Collision_Enter{ contact.pair.first, contact.pair.second, contact.normal, contact.impact_speed });
             }
         }
 

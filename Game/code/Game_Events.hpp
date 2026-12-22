@@ -20,8 +20,9 @@ struct Landed
 
 struct Orb_Collected
 {
-    int collected;
-    int total;
+    int       collected;
+    int       total;
+    glm::vec3 position;                // where it was
 };
 
 struct Player_Caught

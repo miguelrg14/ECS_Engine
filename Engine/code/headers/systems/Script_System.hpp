@@ -11,6 +11,7 @@
 namespace engine
 {
 
+    class Audio;
     class Input;
     class Resource_Manager;
     class Scene;
@@ -31,6 +32,7 @@ namespace engine
         Window           * window;
         Resource_Manager * resources;
         Scene            * scene = nullptr;
+        Audio            * audio = nullptr;
 
         std::vector< Entity > snapshot;
         std::vector< Entity > to_destroy;
@@ -42,6 +44,9 @@ namespace engine
 
         /// Lets scripts spawn prefabs.
         void set_scene (Scene & given_scene) { scene = &given_scene; }
+
+        /// Lets scripts play sounds.
+        void set_audio (Audio & given_audio) { audio = &given_audio; }
 
         void execute  (float delta_time) override;
 
