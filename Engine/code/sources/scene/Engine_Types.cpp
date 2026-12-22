@@ -51,6 +51,13 @@ namespace engine
     {
         archive.color ("color",     light.color    );
         archive.field ("intensity", light.intensity);
+        archive.field ("radius",    light.radius   );
+    }
+
+    static void reflect (Archive & archive, Directional_Light & light)
+    {
+        archive.color ("color",     light.color    );
+        archive.field ("intensity", light.intensity);
     }
 
     static void reflect (Archive & archive, Box_Collider & collider)
@@ -71,15 +78,13 @@ namespace engine
 
     void reflect (Archive & archive, Material & material)
     {
-        archive.field ("shader",            material.shader           );
-        archive.field ("albedo",            material.albedo           );
-        archive.color ("color",             material.color            );
-        archive.field ("uv_tiling",         material.uv_tiling        );
-        archive.field ("ambient",           material.ambient          );
-        archive.field ("diffuse",           material.diffuse          );
-        archive.field ("specular",          material.specular         );
-        archive.field ("shininess",         material.shininess        );
-        archive.field ("receives_lighting", material.receives_lighting);
+        archive.field ("shader",    material.shader   );
+        archive.field ("albedo",    material.albedo   );
+        archive.color ("color",     material.color    );
+        archive.field ("uv_tiling", material.uv_tiling);
+        archive.field ("metallic",  material.metallic );
+        archive.field ("roughness", material.roughness);
+        archive.field ("emission",  material.emission );
     }
 
     void register_engine_types (Type_Registry & types)
@@ -90,6 +95,7 @@ namespace engine
         types.component< Mesh_Renderer    >("Mesh_Renderer");
         types.component< Camera_Component >("Camera");
         types.component< Light_Component  >("Light");
+        types.component< Directional_Light >("Directional_Light");
         types.component< Box_Collider     >("Box_Collider");
         types.component< Rigid_Body       >("Rigid_Body");
     }

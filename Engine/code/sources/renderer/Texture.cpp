@@ -64,7 +64,7 @@ namespace engine
         // Rows of RGBA8 are always 4-byte aligned, but be explicit.
         glPixelStorei (GL_UNPACK_ALIGNMENT, 4);
 
-        glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        glTexImage2D (GL_TEXTURE_2D, 0, GL_SRGB8_ALPHA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
         glGenerateMipmap (GL_TEXTURE_2D);
 
         glBindTexture (GL_TEXTURE_2D, 0);

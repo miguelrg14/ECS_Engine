@@ -171,6 +171,12 @@
     <ClInclude Include="..\code\headers\renderer\Frustum.hpp">
       <Filter>code\headers\renderer</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\renderer\Lighting.hpp">
+      <Filter>code\headers\renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\renderer\Render_Target.hpp">
+      <Filter>code\headers\renderer</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\resources\Resource_Manager.hpp">
       <Filter>code\headers\resources</Filter>
     </ClInclude>
@@ -261,6 +267,9 @@
       <Filter>code\sources\renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\renderer\Texture.cpp">
+      <Filter>code\sources\renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\renderer\Render_Target.cpp">
       <Filter>code\sources\renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\resources\Resource_Manager.cpp">

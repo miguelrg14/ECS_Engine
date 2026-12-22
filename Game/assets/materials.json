@@ -2,16 +2,15 @@
   "ground": {
     "shader": "lit",
     "albedo": "textures/wood.png",
-    "color": [1.0,1.0,1.0],
+    "color": [0.9,0.88,0.85],
     "uv_tiling": [15.0,15.0],
-    "specular": 0.1
+    "roughness": 0.75
   },
   "checker": {
     "shader": "lit",
     "albedo": "textures/uv-checker.png",
     "color": [1.0,1.0,1.0],
-    "specular": 0.6,
-    "shininess": 64.0
+    "roughness": 0.2
   },
   "umbrella": {
     "shader": "lit",
@@ -22,12 +21,12 @@
     "shader": "lit",
     "albedo": "textures/plant.png",
     "color": [1.0,1.0,1.0],
-    "specular": 0.15
+    "roughness": 0.7
   },
   "light bulb": {
     "shader": "lit",
     "color": [1.0,0.9,0.6],
-    "receives_lighting": false
+    "emission": 12.0
   },
   "wall": {
     "shader": "lit",
@@ -52,20 +51,25 @@
   },
   "drone body": {
     "shader": "lit",
-    "color": [0.25,0.27,0.32]
+    "color": [0.62,0.64,0.7],
+    "metallic": 1.0,
+    "roughness": 0.32
   },
   "drone rotor": {
     "shader": "lit",
-    "color": [0.75,0.75,0.78]
+    "color": [0.8,0.8,0.83],
+    "metallic": 1.0,
+    "roughness": 0.45
   },
   "drone eye": {
     "shader": "lit",
     "color": [1.0,0.15,0.1],
-    "receives_lighting": false
+    "emission": 6.0
   },
   "player body": {
     "shader": "lit",
-    "color": [0.95,0.55,0.2]
+    "color": [0.95,0.55,0.2],
+    "roughness": 0.45
   },
   "player head": {
     "shader": "lit",
@@ -74,11 +78,14 @@
   },
   "player eye": {
     "shader": "lit",
-    "color": [0.1,0.1,0.12]
+    "color": [0.1,0.1,0.12],
+    "roughness": 0.15
   },
   "orb": {
     "shader": "lit",
-    "color": [1.0,0.82,0.25],
-    "receives_lighting": false
+    "color": [1.0,0.75,0.2],
+    "metallic": 1.0,
+    "roughness": 0.25,
+    "emission": 1.2
   }
 }

@@ -4,8 +4,10 @@
 #include "Test_Framework.hpp"
 
 #include <renderer/Frustum.hpp>
+#include <renderer/Renderer.hpp>
 
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/vector_relational.hpp>
 
 using namespace engine;
 
@@ -49,4 +51,36 @@ TEST (frustum_follows_the_rotation_of_the_box)
 
     CHECK (!frustum.sees (unit_box, glm::scale (place, glm::vec3(0.2f, 0.2f, 2.f))));
     CHECK ( frustum.sees (unit_box, glm::scale (glm::rotate (place, glm::radians (90.f), glm::vec3(0.f, 1.f, 0.f)), bar)));
+}
+
+TEST (shadow_projection_covers_the_area_and_what_is_above)
+{
+    const glm::mat4 matrix = compute_shadow_projection (glm::vec3(1.f, -2.f, 0.5f), glm::vec3(10.f, 0.f, -5.f), 20.f, 2048);
+
+    const auto inside = [&matrix] (const glm::vec3 & point)
+    {
+        const glm::vec3 clip = glm::vec3(matrix * glm::vec4(point, 1.f));
+        return glm::all (glm::lessThanEqual (glm::abs (clip), glm::vec3(1.f)));
+    };
+
+    CHECK ( inside ({ 10.f, 0.f, -5.f }));
+    CHECK ( inside ({ 20.f, 0.f,  0.f }));
+    CHECK (!inside ({ 60.f, 0.f, -5.f }));
+    CHECK ( inside (glm::vec3(10.f, 0.f, -5.f) - glm::normalize (glm::vec3(1.f, -2.f, 0.5f)) * 50.f));     // towards the sun
+}
+
+TEST (shadow_projection_moves_in_whole_texels)
+{
+    const glm::vec3 sun (0.3f, -1.f, 0.2f);
+
+    // Where a fixed point of the world falls, in texels, with two positions of the camera.
+    const auto texels = [&sun] (const glm::vec3 & center)
+    {
+        return glm::vec2(compute_shadow_projection (sun, center, 25.f, 2048) * glm::vec4(1.f, 0.f, 2.f, 1.f)) * 1024.f;
+    };
+
+    const glm::vec2 moved = texels ({ 3.123f, 0.f, 1.777f }) - texels ({ 0.f, 0.f, 0.f });
+
+    CHECK (glm::length (moved) > 10.f);
+    CHECK (glm::length (moved - glm::round (moved)) < 0.05f);
 }

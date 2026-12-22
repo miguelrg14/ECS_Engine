@@ -6,6 +6,11 @@
         "Name": {
           "value": "Orb"
         },
+        "Light": {
+          "color": [1.0,0.75,0.3],
+          "intensity": 6.0,
+          "radius": 6.0
+        },
         "Transform": {
           "position": [0.0,1.0,0.0],
           "rotation": [0.0,0.0,0.0,1.0],

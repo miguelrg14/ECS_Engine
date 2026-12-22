@@ -159,13 +159,31 @@
           "visible": true
         },
         "Light": {
-          "color": [1.0,0.95,0.85],
-          "intensity": 1.0
+          "color": [1.0,0.85,0.6],
+          "intensity": 35.0,
+          "radius": 22.0
         }
       }
     },
     {
       "id": 7,
+      "components": {
+        "Name": {
+          "value": "Sun"
+        },
+        "Transform": {
+          "position": [0.0,12.0,0.0],
+          "rotation": [-0.387912,0.274708,0.122308,0.871264],
+          "scale": [1.0,1.0,1.0]
+        },
+        "Directional_Light": {
+          "color": [1.0,0.94,0.84],
+          "intensity": 3.2
+        }
+      }
+    },
+    {
+      "id": 8,
       "components": {
         "Name": {
           "value": "Wall north"
@@ -189,7 +207,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 9,
       "components": {
         "Name": {
           "value": "Wall south"
@@ -213,7 +231,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 10,
       "components": {
         "Name": {
           "value": "Wall west"
@@ -237,7 +255,7 @@
       }
     },
     {
-      "id": 10,
+      "id": 11,
       "components": {
         "Name": {
           "value": "Wall east"
@@ -261,7 +279,7 @@
       }
     },
     {
-      "id": 11,
+      "id": 12,
       "components": {
         "Name": {
           "value": "Crate 1"
@@ -285,7 +303,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 13,
       "components": {
         "Name": {
           "value": "Crate 2"
@@ -309,7 +327,7 @@
       }
     },
     {
-      "id": 13,
+      "id": 14,
       "components": {
         "Name": {
           "value": "Crate 3"
@@ -333,7 +351,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 15,
       "components": {
         "Name": {
           "value": "Crate 4"
@@ -357,7 +375,7 @@
       }
     },
     {
-      "id": 15,
+      "id": 16,
       "components": {
         "Name": {
           "value": "Crate 5"
@@ -381,7 +399,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 17,
       "components": {
         "Name": {
           "value": "Crate 6"
@@ -405,7 +423,7 @@
       }
     },
     {
-      "id": 17,
+      "id": 18,
       "components": {
         "Name": {
           "value": "Crate tower"
@@ -425,7 +443,7 @@
       }
     },
     {
-      "id": 18,
+      "id": 19,
       "prefab": "prefabs/drone.json",
       "components": {
         "Transform": {
@@ -451,7 +469,7 @@
       }
     },
     {
-      "id": 19,
+      "id": 20,
       "prefab": "prefabs/drone.json",
       "components": {
         "Transform": {
@@ -475,7 +493,7 @@
       }
     },
     {
-      "id": 20,
+      "id": 21,
       "prefab": "prefabs/drone.json",
       "components": {
         "Transform": {
@@ -499,7 +517,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 22,
       "components": {
         "Name": {
           "value": "Follow camera"
@@ -518,7 +536,7 @@
         "Scripts": [
           {
             "type": "Follow_Camera",
-            "target": 23,
+            "target": 24,
             "pitch": -24.0,
             "distance": 6.5,
             "sensitivity": 0.15,
@@ -529,7 +547,7 @@
       }
     },
     {
-      "id": 22,
+      "id": 23,
       "components": {
         "Name": {
           "value": "Fly camera"
@@ -555,7 +573,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 24,
       "components": {
         "Name": {
           "value": "Player"
@@ -574,7 +592,7 @@
         "Scripts": [
           {
             "type": "Player_Controller",
-            "camera": 21,
+            "camera": 22,
             "walk_speed": 4.0,
             "run_speed": 7.5,
             "jump_speed": 8.0,
@@ -588,7 +606,7 @@
       }
     },
     {
-      "id": 24,
+      "id": 25,
       "components": {
         "Name": {
           "value": "Player body"
@@ -597,7 +615,7 @@
           "position": [0.0,0.55,0.0],
           "rotation": [0.0,0.0,0.0,1.0],
           "scale": [0.7,1.1,0.45],
-          "parent": 23
+          "parent": 24
         },
         "Mesh_Renderer": {
           "mesh": "cube",
@@ -607,7 +625,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 26,
       "components": {
         "Name": {
           "value": "Player head"
@@ -616,7 +634,7 @@
           "position": [0.0,1.35,0.0],
           "rotation": [0.0,0.0,0.0,1.0],
           "scale": [0.45,0.45,0.45],
-          "parent": 23
+          "parent": 24
         },
         "Mesh_Renderer": {
           "mesh": "cube",
@@ -626,7 +644,7 @@
       }
     },
     {
-      "id": 26,
+      "id": 27,
       "components": {
         "Name": {
           "value": "Player eye L"
@@ -635,26 +653,7 @@
           "position": [-0.18,0.08,-0.5],
           "rotation": [0.0,0.0,0.0,1.0],
           "scale": [0.16,0.16,0.06],
-          "parent": 25
-        },
-        "Mesh_Renderer": {
-          "mesh": "cube",
-          "material": "player eye",
-          "visible": true
-        }
-      }
-    },
-    {
-      "id": 27,
-      "components": {
-        "Name": {
-          "value": "Player eye R"
-        },
-        "Transform": {
-          "position": [0.18,0.08,-0.5],
-          "rotation": [0.0,0.0,0.0,1.0],
-          "scale": [0.16,0.16,0.06],
-          "parent": 25
+          "parent": 26
         },
         "Mesh_Renderer": {
           "mesh": "cube",
@@ -667,6 +666,25 @@
       "id": 28,
       "components": {
         "Name": {
+          "value": "Player eye R"
+        },
+        "Transform": {
+          "position": [0.18,0.08,-0.5],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [0.16,0.16,0.06],
+          "parent": 26
+        },
+        "Mesh_Renderer": {
+          "mesh": "cube",
+          "material": "player eye",
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": 29,
+      "components": {
+        "Name": {
           "value": "Game"
         },
         "Game_State": {
@@ -675,7 +693,7 @@
         "Scripts": [
           {
             "type": "Game_Rules",
-            "player": 23,
+            "player": 24,
             "start": [0.0,0.0,6.0],
             "orb_positions": [
               [9.0,1.0,9.0],

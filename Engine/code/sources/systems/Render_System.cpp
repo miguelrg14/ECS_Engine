@@ -14,6 +14,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/matrix.hpp>
 
+#include <algorithm>
+
 namespace engine
 {
 
@@ -27,24 +29,30 @@ namespace engine
 
     void Render_System::execute (float )
     {
-        Render_Command::set_wireframe   (false);       // clear and UI always filled
-        Render_Command::set_clear_color (glm::vec4(fog.enabled ? fog.color : clear_color, 1.f));
-        Render_Command::clear ();
-        Render_Command::set_wireframe   (wireframe);
+        Renderer::Frame frame;
 
-        glm::mat4 view, projection;
-
-        if (!find_camera (view, projection))
+        if (!find_camera (frame.view, frame.projection))
         {
             if (!warned_no_camera)
             {
                 log_warning ("Render_System: no entity with Transform + an active Camera_Component; nothing is drawn");
                 warned_no_camera = true;
             }
+
+            Render_Command::set_clear_color (glm::vec4(clear_color, 1.f));
+            Render_Command::clear ();
             return;
         }
 
-        renderer.begin_frame (view, projection, find_light (), fog);
+        frame.width                = int(window.get_width  ());
+        frame.height               = int(window.get_height ());
+        frame.clear_color          = fog.enabled ? fog.color : clear_color;
+        frame.lighting.fog         = fog;
+        frame.lighting.environment = environment;
+
+        find_lights (glm::vec3(glm::inverse (frame.view)[3]), frame.lighting);
+
+        renderer.begin_frame (frame);
 
         registry.view< Transform, Mesh_Renderer >().each ([this] (const Transform & transform, const Mesh_Renderer & mesh_renderer)
         {
@@ -54,9 +62,11 @@ namespace engine
             }
         });
 
-        renderer.flush ();
+        renderer.flush (wireframe);
 
-        Render_Command::set_wireframe (false);
+        for (auto & pass : passes) pass ();
+
+        renderer.end_frame ();
     }
 
     bool Render_System::find_camera (glm::mat4 & view, glm::mat4 & projection)
@@ -86,23 +96,24 @@ namespace engine
         return current_camera != null_entity;
     }
 
-    Point_Light Render_System::find_light ()
+    void Render_System::find_lights (const glm::vec3 & camera_position, Lighting & lighting)
     {
-        Point_Light light;
-        bool        found = false;
-
-        registry.view< Transform, Light_Component >().each ([&] (const Transform & transform, const Light_Component & component)
+        registry.view< Transform, Light_Component >().each ([&] (const Transform & transform, const Light_Component & light)
         {
-            if (found) return;
-
-            light.position = transform.get_world_position ();
-            light.color    = component.color * component.intensity;
-            found          = true;
+            lighting.lights.push_back ({ transform.get_world_position (), light.color, light.intensity, light.radius });
         });
 
-        if (!found) light.color = glm::vec3(0.f);       // only ambient light
+        if (lighting.lights.size () > Renderer::max_lights)
+        {
+            std::ranges::sort (lighting.lights, {}, [&] (const Point_Light & light) { return glm::distance (light.position, camera_position); });
+        }
 
-        return light;
+        registry.view< Transform, Directional_Light >().each ([&] (const Transform & transform, const Directional_Light & light)
+        {
+            if (lighting.sun.intensity > 0.f) return;
+
+            lighting.sun = { -glm::normalize (glm::vec3(transform.world[2])), light.color, light.intensity };
+        });
     }
 
 }

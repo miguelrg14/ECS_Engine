@@ -67,6 +67,11 @@
           "mesh": "cube",
           "material": "drone eye",
           "visible": true
+        },
+        "Light": {
+          "color": [1.0,0.2,0.1],
+          "intensity": 3.0,
+          "radius": 5.0
         }
       }
     },

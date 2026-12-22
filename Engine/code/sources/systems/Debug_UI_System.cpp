@@ -9,7 +9,6 @@
 #include "core/Window.hpp"
 #include "renderer/Material.hpp"
 #include "renderer/Mesh.hpp"
-#include "renderer/Render_Command.hpp"
 #include "renderer/Renderer.hpp"
 #include "renderer/Shader.hpp"
 #include "scene/Scene.hpp"
@@ -169,6 +168,8 @@ namespace engine
         trigger_box_material = make ({ 1.00f, 0.85f, 0.20f });
         rigid_box_material   = make ({ 0.35f, 0.65f, 1.00f });
 
+        render_system.add_pass ([this] { if (show_colliders) draw_colliders (); });
+
         add_engine_inspectors ();
 
         initialized = true;
@@ -180,8 +181,6 @@ namespace engine
         frame_index = (frame_index + 1) % frame_times.size ();
 
         if (input.was_key_pressed (SDL_SCANCODE_F1)) visible = !visible;
-
-        if (show_colliders) draw_colliders ();
 
         ImGui_ImplOpenGL3_NewFrame ();
         ImGui_ImplSDL2_NewFrame    ();
@@ -441,11 +440,9 @@ namespace engine
                 ImGui::TextDisabled ("Material shared by %ld renderers", long(mesh_renderer.material.use_count ()));
 
                 ImGui::ColorEdit3  ("Color",     glm::value_ptr (material->color));
-                ImGui::SliderFloat ("Ambient",   &material->ambient,   0.f, 1.f);
-                ImGui::SliderFloat ("Diffuse",   &material->diffuse,   0.f, 1.f);
-                ImGui::SliderFloat ("Specular",  &material->specular,  0.f, 1.f);
-                ImGui::SliderFloat ("Shininess", &material->shininess, 1.f, 256.f, "%.0f", ImGuiSliderFlags_Logarithmic);
-                ImGui::Checkbox    ("Lit",       &material->receives_lighting);
+                ImGui::SliderFloat ("Metallic",  &material->metallic,  0.f, 1.f);
+                ImGui::SliderFloat ("Roughness", &material->roughness, 0.f, 1.f);
+                ImGui::SliderFloat ("Emission",  &material->emission,  0.f, 10.f);
             }
         });
 
@@ -460,7 +457,14 @@ namespace engine
         add_inspector< Light_Component >("Light", [] (Light_Component & light)
         {
             ImGui::ColorEdit3  ("Color",     glm::value_ptr (light.color));
-            ImGui::SliderFloat ("Intensity", &light.intensity, 0.f, 3.f);
+            ImGui::SliderFloat ("Intensity", &light.intensity, 0.f, 200.f);
+            ImGui::SliderFloat ("Radius",    &light.radius,    1.f, 100.f);
+        });
+
+        add_inspector< Directional_Light >("Directional Light", [] (Directional_Light & light)
+        {
+            ImGui::ColorEdit3  ("Color",     glm::value_ptr (light.color));
+            ImGui::SliderFloat ("Intensity", &light.intensity, 0.f, 10.f);
         });
 
         add_inspector< Box_Collider >("Box Collider", [] (Box_Collider & collider)
@@ -516,6 +520,15 @@ namespace engine
             ImGui::ColorEdit3 ("Clear color", glm::value_ptr (render_system.get_clear_color ()));
         }
 
+        Environment & environment = render_system.get_environment ();
+
+        ImGui::SliderFloat ("Exposure",      &environment.exposure, 0.1f, 4.f);
+        ImGui::SliderFloat ("Ambient light", &environment.ambient,  0.f,  2.f);
+        ImGui::Checkbox    ("Shadows",       &environment.shadows);
+        ImGui::SameLine ();
+        ImGui::SetNextItemWidth (120.f);
+        ImGui::SliderFloat ("Distance",      &environment.shadow_distance, 5.f, 80.f, "%.0f");
+
         bool wireframe = render_system.is_wireframe ();
         if (ImGui::Checkbox ("Wireframe", &wireframe)) render_system.set_wireframe (wireframe);
 
@@ -535,11 +548,6 @@ namespace engine
 
     void Debug_UI_System::draw_colliders ()
     {
-        // Needs the camera of this frame, set by Render_System.
-        if (render_system.get_camera () == null_entity) return;
-
-        Render_Command::set_wireframe (true);
-
         registry.view< Transform, Box_Collider >().each ([this] (Entity entity, Transform & transform, Box_Collider & collider)
         {
             if (registry.has< Rigid_Body >(entity) && !collider.is_trigger)
@@ -565,9 +573,7 @@ namespace engine
             renderer.submit (*box_mesh, material, model);
         });
 
-        renderer.flush ();
-
-        Render_Command::set_wireframe (false);
+        renderer.flush (true);
     }
 
 }

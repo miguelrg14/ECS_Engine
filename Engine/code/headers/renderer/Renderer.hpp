@@ -3,13 +3,15 @@
 
 #pragma once
 
-#include "Camera.hpp"
 #include "Frustum.hpp"
+#include "Lighting.hpp"
 #include "Material.hpp"
 #include "Mesh.hpp"
+#include "Render_Target.hpp"
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include <glm/mat4x4.hpp>
@@ -18,28 +20,34 @@
 namespace engine
 {
 
-    struct Point_Light
-    {
-        glm::vec3 position  { 0.f, 5.f, 0.f };       // world space
-        glm::vec3 color     { 1.f };
-    };
-
-    struct Fog
-    {
-        bool      enabled   = true;
-        float     start     = 25.f;                  // distance from the camera
-        float     end       = 60.f;
-        glm::vec3 color     { 0.75f, 0.80f, 0.88f };
-    };
-
-    /// Draws meshes with materials. It knows nothing about entities: a frame is
-    /// begin_frame (camera and lights), one submit per object and flush.
+    /// Draws meshes with materials. It knows nothing about entities. A frame is:
     ///
-    /// submit only records the object. flush skips what the camera does not see, groups
-    /// the rest by shader, material and mesh, and draws each group with one instanced
-    /// call: a thousand equal crates cost one draw call and one set of uniforms.
+    ///     begin_frame   camera and lights
+    ///     submit        once per object: only records it
+    ///     flush         shadow map of the sun, then the objects
+    ///     end_frame     tone mapping, from the HDR target to the window
+    ///
+    /// flush skips what the camera (or the sun) does not see, groups the rest by shader,
+    /// material and mesh, and draws each group with one instanced call: a thousand equal
+    /// crates cost one draw call and one set of uniforms.
     class Renderer
     {
+    public:
+
+        static constexpr std::size_t max_lights = 16;           // same number as in lit.frag
+
+        struct Frame
+        {
+            glm::mat4 view       { 1.f };
+            glm::mat4 projection { 1.f };
+            int       width      = 0;                           // of the window, in pixels
+            int       height     = 0;
+            glm::vec3 clear_color { 0.f };
+            Lighting  lighting;
+        };
+
+    private:
+
         struct Object
         {
             const Mesh     * mesh;
@@ -47,7 +55,7 @@ namespace engine
             glm::mat4        model;
         };
 
-        /// Consecutive objects of `visible` that share mesh and material.
+        /// Visible objects that share mesh and material.
         struct Batch
         {
             const Mesh               * mesh;
@@ -55,18 +63,25 @@ namespace engine
             std::vector< glm::mat4 >   models;
         };
 
-        glm::mat4   view       { 1.f };
-        glm::mat4   projection { 1.f };
+        Frame       frame;
         Frustum     frustum;
-        Point_Light light;
-        Fog         fog;
+        glm::vec3   camera_position { 0.f };
+        glm::mat4   shadow_matrix   { 1.f };                    // world to shadow map, 0..1
+        bool        shadows_ready   = false;
 
         std::shared_ptr< Texture > white_texture;
         std::uint32_t              instance_buffer = 0;
+        std::uint32_t              empty_vao       = 0;         // the full-screen triangle has no vertices
+
+        Hdr_Target target;
+        Shadow_Map shadow_map { 2048 };
+        Shader     shadow_shader;
+        Shader     tone_shader;
 
         std::vector< Object >         objects;
-        std::vector< Batch >          batches;              // reused between frames to keep their memory
-        std::vector< const Shader * > prepared_shaders;     // shaders that got this frame's uniforms
+        std::vector< Batch >          batches;                  // reused between frames to keep their memory
+        std::vector< const Shader * > prepared_shaders;         // shaders that got this frame's uniforms
+        std::vector< std::string >    light_uniforms;           // "lights[0].position"...
 
         unsigned draw_calls = 0;
         unsigned triangles  = 0;
@@ -81,27 +96,40 @@ namespace engine
         Renderer (const Renderer & ) = delete;
         Renderer & operator = (const Renderer & ) = delete;
 
-        void begin_frame (const Camera & camera, const Point_Light & light, const Fog & fog);
-        void begin_frame (const glm::mat4 & view, const glm::mat4 & projection, const Point_Light & light, const Fog & fog);
+        void begin_frame (const Frame & frame);
 
         /// Mesh and material must stay alive until flush.
-        void submit (const Mesh & mesh, const Material & material, const glm::mat4 & model_matrix);
+        void submit      (const Mesh & mesh, const Material & material, const glm::mat4 & model_matrix);
 
-        /// Draws everything submitted since the last flush.
-        void flush ();
+        /// Draws everything submitted since the last flush. The first one of the frame also
+        /// draws the shadow map, so later ones (debug boxes) do not cast shadows.
+        void flush       (bool wireframe = false);
+
+        void end_frame   ();
 
     public:
 
-        unsigned get_draw_calls () const { return draw_calls; }
-        unsigned get_triangles  () const { return triangles;  }
-        unsigned get_submitted  () const { return submitted;  }
-        unsigned get_culled     () const { return culled;     }
+        const Frame & get_frame      () const { return frame;      }
+        unsigned      get_draw_calls () const { return draw_calls; }        // shadows included
+        unsigned      get_triangles  () const { return triangles;  }
+        unsigned      get_submitted  () const { return submitted;  }
+        unsigned      get_culled     () const { return culled;     }        // by the camera
 
     private:
 
-        std::size_t gather_batches   ();
+        void        draw_shadows     ();
+        std::size_t gather_batches   (const Frustum & visible, unsigned & rejected);
+        void        upload_batches   (std::size_t count);
+        void        draw_batch       (const Batch & batch, std::size_t & offset);
         void        prepare_shader   (const Shader & shader);
         void        prepare_material (const Material & material);
     };
+
+    /// From the values of a colour picker to amounts of light.
+    glm::vec3 to_linear (const glm::vec3 & color);
+
+    /// Matrix that takes world positions to the shadow map of a light with that direction
+    /// (clip space). It moves in whole texels, so the edges do not shimmer with the camera.
+    glm::mat4 compute_shadow_projection (const glm::vec3 & direction, const glm::vec3 & center, float half_side, int map_size);
 
 }

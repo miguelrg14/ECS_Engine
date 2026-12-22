@@ -89,6 +89,8 @@
     <ClInclude Include="..\code\headers\renderer\Shader.hpp" />
     <ClInclude Include="..\code\headers\renderer\Texture.hpp" />
     <ClInclude Include="..\code\headers\renderer\Frustum.hpp" />
+    <ClInclude Include="..\code\headers\renderer\Lighting.hpp" />
+    <ClInclude Include="..\code\headers\renderer\Render_Target.hpp" />
     <ClInclude Include="..\code\headers\resources\Resource_Manager.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script_Component.hpp" />
@@ -121,6 +123,7 @@
     <ClCompile Include="..\code\sources\renderer\Renderer.cpp" />
     <ClCompile Include="..\code\sources\renderer\Shader.cpp" />
     <ClCompile Include="..\code\sources\renderer\Texture.cpp" />
+    <ClCompile Include="..\code\sources\renderer\Render_Target.cpp" />
     <ClCompile Include="..\code\sources\resources\Resource_Manager.cpp" />
     <ClCompile Include="..\code\sources\scripting\Script.cpp" />
     <ClCompile Include="..\code\sources\systems\Collision_System.cpp" />

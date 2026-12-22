@@ -15,7 +15,7 @@ namespace engine
 {
 
     /// How a surface looks: the shader that draws it, its texture and the
-    /// Blinn-Phong parameters. Many meshes can share one material.
+    /// physical parameters of its surface. Many meshes can share one material.
     struct Material
     {
         std::shared_ptr< Shader  > shader;
@@ -24,12 +24,9 @@ namespace engine
         glm::vec3 color             { 1.f };              // multiplies the texture
         glm::vec2 uv_tiling         { 1.f };              // repeats the texture
 
-        float     ambient           = 0.25f;
-        float     diffuse           = 0.85f;
-        float     specular          = 0.35f;
-        float     shininess         = 32.f;
-
-        bool      receives_lighting = true;               // false: flat colour (light markers, UI)
+        float     metallic          = 0.f;                // 0: plastic, wood, stone.  1: bare metal
+        float     roughness         = 0.6f;               // 0: mirror.  1: chalk
+        float     emission          = 0.f;                // light of its own, times the colour
     };
 
 }

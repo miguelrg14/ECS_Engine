@@ -325,6 +325,20 @@ After loading, every old handle is invalid. `Scene_Loaded` tells whoever kept on
 
 The JSON library (nlohmann/json) is only included by the engine's `.cpp` files.
 
+## Physically based lighting (phase 12)
+
+One Blinn-Phong point light became a complete lighting model:
+
+- **Materials** have `metallic`, `roughness` and `emission`. The shader is Cook-Torrance: GGX for the microfacets, Smith for the ones that hide each other, Schlick for the reflectance at grazing angles.
+- **Up to 16 point lights**, the nearest to the camera. They fall with the square of the distance, brought to exactly zero at `radius`. Drones and orbs carry one each.
+- **A sun with shadows** (`Directional_Light`): a 2048 x 2048 depth map of the area in front of the camera, compared with a 3 x 3 filter. Its projection moves in whole texels, so edges do not shimmer when the camera moves.
+- **Ambient light** from a sky colour and a ground colour, for the diffuse part and for the reflection.
+- **HDR**: the scene is drawn to a 16-bit float target with 4 samples per pixel, resolved, and taken to the screen with the ACES curve. Textures are read as sRGB, so all the maths is linear.
+
+A frame of the `Renderer` is now `begin_frame`, `submit`, `flush` (shadow map, then objects) and `end_frame` (tone mapping). `Render_System::add_pass` lets others draw into the HDR scene: the collider boxes use it.
+
+It is not free. With the same benchmark as phase 10, 10,000 cubes went from 3.3 ms to 9.8 ms per frame, because every object is culled and drawn twice and there are 4 samples per pixel.
+
 ## Modules so far
 
 | Module | Files | Responsibility |

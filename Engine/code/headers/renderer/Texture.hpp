@@ -12,7 +12,8 @@
 namespace engine
 {
 
-    /// 2D RGBA texture with mipmaps and repeat wrapping.
+    /// 2D RGBA texture with mipmaps and repeat wrapping. Its colours are sRGB, as in any
+    /// image file: the GPU gives them to the shaders already in linear.
     class Texture
     {
         std::uint32_t texture_id = 0;
