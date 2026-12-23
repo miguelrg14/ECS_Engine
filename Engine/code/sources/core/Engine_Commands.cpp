@@ -154,7 +154,7 @@ namespace engine
             const auto on_off = [] { return std::vector< std::string >{ "on", "off" }; };
 
             console.add ({ "clear", "",       "Empties the console",                 [&application] (const Arguments & ) { application.get_log ().clear ();       }, {} });
-            console.add ({ "quit",  "",       "Ends the program",                    [&application] (const Arguments & ) { application.quit ();                   }, {} });
+            console.add ({ "quit",  "",       "Ends the program, or asks to save",   [&application] (const Arguments & ) { application.get_workspace ().quit ();   }, {} });
             console.add ({ "play",  "",       "Starts the game, or goes on",         [&application] (const Arguments & ) { application.get_editor ().play  ();     }, {} });
             console.add ({ "pause", "",       "Stops the time",                      [&application] (const Arguments & ) { application.get_editor ().pause ();     }, {} });
             console.add ({ "stop",  "",       "Goes back to the editor",             [&application] (const Arguments & ) { application.get_editor ().stop  ();     }, {} });

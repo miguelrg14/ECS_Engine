@@ -5,6 +5,7 @@
 
 #include "core/Log_History.hpp"
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -27,7 +28,9 @@ namespace engine
 
         char        line   [256] {};
         char        filter [64]  {};
-        bool        only_problems = false;
+        std::array< bool,     4 > hidden {};                // by level
+        std::array< unsigned, 4 > counts {};
+
         int         history_place = -1;                     // -1: the line being written
         bool        to_the_end    = true;
 

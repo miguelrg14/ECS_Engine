@@ -1,0 +1,203 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#pragma once
+
+#include "editor/Asset_List.hpp"
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace engine
+{
+
+    class Asset_Browser;
+    class Audio;
+    class Collision_System;
+    class Console;
+    class Console_View;
+    class Debug_UI_System;
+    class Editor;
+    class Hierarchy_View;
+    class Inspector_View;
+    class Kernel;
+    class Log_History;
+    class Physics_System;
+    class Profiler_View;
+    class Registry;
+    class Render_System;
+    class Renderer;
+    class Resource_Manager;
+    class Scene;
+    class Scene_View;
+    class Stats_View;
+    class Thumbnails;
+    class Type_Registry;
+    class Window;
+    class World_View;
+
+    /// What the windows of the editor work with.
+    struct Editor_Services
+    {
+        Registry            & registry;
+        Kernel              & kernel;
+        Window              & window;
+        Scene               & scene;
+        const Type_Registry & types;
+        Resource_Manager    & resources;
+        Audio               & audio;
+        Renderer            & renderer;
+        Render_System       & render_system;
+        Physics_System      & physics_system;
+        Collision_System    & collision_system;
+        Debug_UI_System     & debug_ui;
+        Editor              & editor;
+        Console             & console;
+        Log_History         & log;
+    };
+
+    /// The main window of the editor: menus, toolbar, status bar, and the windows that are docked
+    /// between them. Each one can be moved, put with others as a tab, resized, closed, or taken out
+    /// of the main window to another screen.
+    ///
+    /// The places, the theme and the size of the text are kept in editor.ini, in the working folder.
+    class Workspace
+    {
+    public:
+
+        enum class Panel { scene, hierarchy, inspector, world, assets, console, profiler, stats, count };
+
+        /// Ready-made places for the windows.
+        enum class Layout
+        {
+            classic,                            // the scene in the middle, everything around it
+            director,                           // a wide scene, the rest in one column
+            artist,                             // the assets in a tall column
+            engineer,                           // profiler and console at hand
+            stage,                              // only the scene
+            count
+        };
+
+    private:
+
+        Editor_Services services;
+
+        std::unique_ptr< Thumbnails     > thumbnails;           // created the first time they are needed
+        std::unique_ptr< Scene_View     > scene_view;
+        std::unique_ptr< Hierarchy_View > hierarchy_view;
+        std::unique_ptr< Inspector_View > inspector_view;
+        std::unique_ptr< World_View     > world_view;
+        std::unique_ptr< Stats_View     > stats_view;
+        std::unique_ptr< Asset_Browser  > asset_browser;
+        std::unique_ptr< Console_View   > console_view;
+        std::unique_ptr< Profiler_View  > profiler_view;
+
+        std::array< bool, std::size_t(Panel::count) > open;
+
+        std::size_t theme_index   = 0;
+        float       scale         = 1.f;
+        bool        style_changed = true;
+
+        int  next_layout    = -1;                               // to apply in this frame
+        bool layout_checked = false;
+        int  panel_to_focus = -1;
+
+        bool quick_console = false;                             // over the game, with the tools hidden
+        bool just_opened   = false;
+        bool console_focused = false;
+        bool was_playing   = false;
+        bool shows_keys    = false;
+        bool shows_about   = false;
+
+        std::function< void () > waiting;                       // for an answer about the changes that are not saved
+        std::string              waiting_for;
+        std::function< void () > after_saving;
+        bool                     asks_name = false;
+        char                     new_name[96] {};
+
+        std::string   last_message;                             // of the log, in the status bar
+        int           last_level  = 0;
+        std::uint64_t log_version = 0;
+
+    public:
+
+        explicit Workspace (const Editor_Services & services);
+                ~Workspace ();
+
+        Workspace (const Workspace & ) = delete;
+        Workspace & operator = (const Workspace & ) = delete;
+
+        // Called by Debug_UI_System.
+
+        /// Once, after creating the context of ImGui.
+        void initialize   ();
+
+        /// Runs the commands that were written in the last frame, when nothing is being drawn.
+        void run_commands ();
+
+        /// Before the frame of ImGui: a change of theme cannot happen in the middle of it.
+        void begin_frame  ();
+
+        /// Every window, inside the frame of ImGui.
+        void draw         (float delta_time);
+
+        /// The whole window with the last image of the scene, when the tools have just been hidden.
+        void draw_last_image    ();
+
+        /// The console over the game, if it is open.
+        void draw_quick_console ();
+
+        /// When everything is on the screen: the image of the scene takes the size of its window.
+        void end_frame    ();
+
+        /// The next frame is drawn inside the editor, which is about to be shown.
+        void prepare_scene ();
+
+    public:
+
+        /// Opens or closes the console: its window in the editor, or one over the game.
+        void toggle_console ();
+
+        bool is_open  (Panel panel) const { return open[std::size_t(panel)]; }
+        void set_open (Panel panel, bool value);
+        void focus    (Panel panel);
+
+        void set_layout (Layout layout) { next_layout = int(layout); }
+        void set_theme  (std::size_t index);
+        void set_scale  (float value);
+
+        /// Opens a scene or closes the program, after asking if there are changes to save.
+        void open_scene (const std::string & path);
+        void new_scene  ();
+        void quit       ();
+
+        /// Shows an asset in the inspector.
+        void show_asset (const Asset & asset);
+
+        static const char * to_text (Panel panel);
+        static const char * to_text (Layout layout);
+
+    private:
+
+        void draw_menus      ();
+        void draw_toolbar    ();
+        void draw_status_bar ();
+        void draw_layout_menu ();
+        void draw_theme_menu ();
+        void play_full       ();
+        void draw_dialogs    ();
+        void draw_keys       ();
+        void draw_about      ();
+        void build_layout    (unsigned dock, Layout layout);
+
+        /// Now, or after the user has decided what to do with the changes.
+        void protect_changes (const std::string & action, std::function< void () > then);
+        void save            (std::function< void () > then = {});
+
+        void add_settings    ();
+    };
+
+}

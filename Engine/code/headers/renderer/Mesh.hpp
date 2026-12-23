@@ -77,6 +77,9 @@ namespace engine
 
         /// Flat square on the XZ plane, facing +Y. uv_tiling repeats the texture.
         static std::shared_ptr< Mesh > create_plane (float size, float uv_tiling = 1.f);
+
+        /// Diameter 1, centred on the origin.
+        static std::shared_ptr< Mesh > create_sphere ();
     };
 
 }

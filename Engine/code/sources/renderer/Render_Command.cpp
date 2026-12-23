@@ -18,6 +18,12 @@ namespace engine::Render_Command
         glClear (GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     }
 
+    void set_output (std::uint32_t framebuffer, int width, int height)
+    {
+        glBindFramebuffer (GL_FRAMEBUFFER, framebuffer);
+        glViewport        (0, 0, width, height);
+    }
+
     void set_viewport (int x, int y, int width, int height)
     {
         glViewport (x, y, width, height);

@@ -4,45 +4,34 @@
 #pragma once
 
 #include "System.hpp"
+#include "editor/View_Area.hpp"
 
-#include <array>
 #include <functional>
 #include <memory>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
 namespace engine
 {
 
-    class Collision_System;
     class Editor;
-    class Input;
     class Input_System;
-    class Kernel;
     class Mesh;
-    class Physics_System;
     class Renderer;
     class Render_System;
-    class Resource_Manager;
-    class Tools_Panel;
-    class Type_Registry;
     class Window;
+    class Workspace;
 
     struct Material;
 
-    /// Dear ImGui tools drawn over the game, toggled with F1:
+    /// Draws with Dear ImGui over the game, or around it.
     ///
-    /// - Stats:     FPS and frame-time graph, time spent in each task, entity,
-    ///              draw call, rigid body, collider and broad-phase counts.
-    /// - Scene:     every entity as a tree that follows Transform::parent, with a filter.
-    /// - Inspector: the selected entity's components, editable live. The ones registered in
-    ///              Type_Registry can also be added and removed.
-    /// - Render:    sky, fog, bloom, shadows, occlusion, wireframe, vsync and collider boxes.
+    /// - With the tools visible, the scene is inside a window of the editor (Workspace).
+    /// - With the tools hidden (F1), the game takes the whole window.
     ///
-    /// The game can add its own always-visible overlays (a HUD) with add_overlay
-    /// and editors for its own components with add_inspector.
+    /// The game can add overlays of its own (a HUD) with add_overlay, always over the scene,
+    /// and editors for its components with add_inspector.
     class Debug_UI_System final : public System
     {
     public:
@@ -56,32 +45,23 @@ namespace engine
 
     private:
 
-        Kernel           & kernel;
-        Window           & window;
-        const Input      & input;
-        Input_System     & input_system;
-        Renderer         & renderer;
-        Render_System    & render_system;
-        Physics_System   & physics_system;
-        Collision_System & collision_system;
+        Window        & window;
+        Input_System  & input_system;
+        Renderer      & renderer;
+        Render_System & render_system;
 
-        const Type_Registry * types     = nullptr;          // null: only the engine's inspectors
-        Resource_Manager    * resources = nullptr;
-        Editor              * editor    = nullptr;
-        Tools_Panel         * panel     = nullptr;
+        Editor    * editor    = nullptr;
+        Workspace * workspace = nullptr;
 
-        bool        initialized    = false;
-        bool        visible        = true;
-        bool        show_colliders = false;
-        bool        skip_text      = false;             // while the key of the panel is down
-        Entity      selected       = null_entity;
-        std::string filter;
-        std::pair< Entity, Entity > dropped { null_entity, null_entity };       // child and its new parent
+        bool      initialized    = false;
+        bool      visible        = true;
+        bool      show_colliders = false;
+        bool      skip_text      = false;               // while the key of the console is down
+        Entity    selected       = null_entity;
+        unsigned  selections     = 0;
+        View_Area area;
 
-        std::array< float, 120 > frame_times {};
-        std::size_t              frame_index = 0;
-
-        std::vector< Inspector >               inspectors;
+        std::vector< Inspector >                inspectors;
         std::vector< std::function< void () > > overlays;
 
         std::shared_ptr< Mesh     > box_mesh;
@@ -94,9 +74,8 @@ namespace engine
 
         Debug_UI_System
         (
-            Registry & registry, Kernel & kernel, Window & window, const Input & input, Input_System & input_system,
-            Renderer & renderer, Render_System & render_system,
-            Physics_System & physics_system, Collision_System & collision_system
+            Registry & registry, Window & window, Input_System & input_system,
+            Renderer & renderer, Render_System & render_system
         );
 
        ~Debug_UI_System () override;
@@ -106,51 +85,51 @@ namespace engine
 
     public:
 
-        /// Drawn every frame, also when the debug tools are hidden. Use ImGui calls inside.
+        /// Drawn every frame, also when the tools are hidden. It is called inside an ImGui window that
+        /// covers the scene exactly: place things from its corner (SetCursorPos) and measure with
+        /// GetWindowSize. It does not take the mouse.
         void add_overlay (std::function< void () > overlay) { overlays.push_back (std::move(overlay)); }
 
         /// Adds an editor for a component type to the inspector.
         template< typename T, typename Function >
-        void add_inspector (std::string label, Function && editor)
+        void add_inspector (std::string label, Function && draw)
         {
             inspectors.push_back
             ({
                 std::move(label),
                 [] (Registry & world, Entity entity) { return world.has< T >(entity); },
-                [editor = std::forward< Function >(editor)] (Registry & world, Entity entity) { editor (world.get< T >(entity)); }
+                [draw = std::forward< Function >(draw)] (Registry & world, Entity entity) { draw (world.get< T >(entity)); }
             });
         }
 
-        /// Lets the inspector edit any registered type, add components and scripts, and draws the editor.
-        void set_editor (const Type_Registry & given_types, Resource_Manager & given_resources, Editor & given_editor)
+        void set_editor (Editor & given_editor, Workspace & given_workspace)
         {
-            types     = &given_types;
-            resources = &given_resources;
             editor    = &given_editor;
+            workspace = &given_workspace;
         }
-
-        /// Console, profiler and assets. It is drawn also when the rest is hidden.
-        void set_panel (Tools_Panel & given_panel) { panel = &given_panel; }
 
         bool   is_visible   () const { return visible; }
         void   set_visible  (bool value) { visible = value; }
+
         Entity get_selected () const { return selected; }
-        void   set_selected (Entity entity) { selected = entity; }
+        void   set_selected (Entity entity) { selected = entity; ++selections; }
+
+        /// Changes every time something is selected, also when it is what was selected before.
+        unsigned get_selection_count () const { return selections; }
+
+        bool & get_show_colliders () { return show_colliders; }
+
+        const std::vector< Inspector > & get_inspectors () const { return inspectors; }
+
+        // Called by the window of the scene.
+
+        void set_area      (const View_Area & new_area) { area = new_area; }
+        void draw_overlays (const View_Area & where);
 
     private:
 
-        void add_engine_inspectors ();
-
-        void draw_stats     ();
-        void draw_scene     ();
-        void draw_entity    (Entity entity, const std::unordered_map< Entity, std::vector< Entity > > & children);
-        void draw_inspector ();
-        void draw_scripts   ();
-        void draw_add_menu  ();
-        void draw_render    ();
+        void draw_game      ();
         void draw_colliders ();
-
-        std::string label_of (Entity entity) const;
     };
 
 }

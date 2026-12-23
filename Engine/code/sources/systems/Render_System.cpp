@@ -30,9 +30,11 @@ namespace engine
 
     void Render_System::execute (float )
     {
+        const Output place = choose_output ();
+
         Renderer::Frame frame;
 
-        if (!find_camera (frame.view, frame.projection))
+        if (!find_camera (float(place.width) / float(place.height), frame.view, frame.projection))
         {
             if (!warned_no_camera)
             {
@@ -40,15 +42,18 @@ namespace engine
                 warned_no_camera = true;
             }
 
+            Render_Command::set_output (place.framebuffer, place.width, place.height);
             Render_Command::set_clear_color (glm::vec4(get_environment ().clear_color, 1.f));
             Render_Command::clear ();
+            Render_Command::set_output (0, int(window.get_width ()), int(window.get_height ()));
             return;
         }
 
         const auto & [environment, fog, clear_color] = get_environment ();
 
-        frame.width                = int(window.get_width  ());
-        frame.height               = int(window.get_height ());
+        frame.width                = place.width;
+        frame.height               = place.height;
+        frame.output               = place.framebuffer;
         frame.clear_color          = fog.enabled ? fog.color : clear_color;
         frame.lighting.fog         = fog;
         frame.lighting.environment = environment;
@@ -85,14 +90,25 @@ namespace engine
         return found ? *found : own_environment;
     }
 
-    bool Render_System::find_camera (glm::mat4 & view, glm::mat4 & projection)
+    Render_System::Output Render_System::choose_output () const
+    {
+        Output place = output.value_or (Output{ 0, int(window.get_width ()), int(window.get_height ()) });
+
+        // Minimized.
+        place.width  = std::max (place.width,  1);
+        place.height = std::max (place.height, 1);
+
+        return place;
+    }
+
+    bool Render_System::find_camera (float aspect, glm::mat4 & view, glm::mat4 & projection)
     {
         current_camera = null_entity;
 
         if (free_view)
         {
             view       = *free_view;
-            projection = glm::perspective (glm::radians (60.f), window.get_aspect (), 0.1f, 300.f);
+            projection = glm::perspective (glm::radians (60.f), aspect, 0.1f, 300.f);
             return true;
         }
 
@@ -112,7 +128,7 @@ namespace engine
             view       = glm::inverse (placement);
             projection = glm::perspective
             (
-                glm::radians (camera.fov_degrees), window.get_aspect (), camera.near_plane, camera.far_plane
+                glm::radians (camera.fov_degrees), aspect, camera.near_plane, camera.far_plane
             );
         });
 

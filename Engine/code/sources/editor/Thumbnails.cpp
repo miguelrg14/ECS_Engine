@@ -84,44 +84,30 @@ namespace engine
             }
         )";
 
-        std::shared_ptr< Mesh > create_sphere ()
-        {
-            constexpr int rows = 24, columns = 32;
-
-            std::vector< Vertex >        vertices;
-            std::vector< std::uint32_t > indices;
-
-            for (int row = 0; row <= rows; ++row)
+        const char * const copy_fragment_shader = R"(
+            #version 330 core
+            in vec2 uv;
+            uniform sampler2D image;
+            uniform bool to_screen;
+            out vec4 fragment_color;
+            void main ()
             {
-                for (int column = 0; column <= columns; ++column)
-                {
-                    const float u = float(column) / columns, v = float(row) / rows;
-                    const float around = u * glm::two_pi< float >(), up = (v - 0.5f) * glm::pi< float >();
-
-                    const glm::vec3 point (std::cos (up) * std::sin (around), std::sin (up), std::cos (up) * std::cos (around));
-
-                    vertices.push_back ({ point, point, { u * 2.f, v } });
-
-                    if (row == rows || column == columns) continue;
-
-                    const auto first = std::uint32_t(row * (columns + 1) + column), above = first + columns + 1;
-
-                    indices.insert (indices.end (), { first, first + 1, above, above, first + 1, above + 1 });
-                }
+                fragment_color = vec4(texture(image, uv).rgb, 1.0);
+                if (to_screen) fragment_color.rgb = pow(fragment_color.rgb, vec3(1.0 / 2.2));
             }
-
-            return std::make_shared< Mesh >(vertices, indices);
-        }
+        )";
 
     }
 
     Thumbnails::Thumbnails (Resource_Manager & given_resources)
     :
-        resources(given_resources),
-        shader   (vertex_shader, fragment_shader, "thumbnail"),
-        sphere   (create_sphere ()),
-        white    (Texture::neutral (Texture_Use::color))
+        resources  (given_resources),
+        shader     (vertex_shader, fragment_shader, "thumbnail"),
+        copy_shader(screen_vertex_shader, copy_fragment_shader, "thumbnail of a texture"),
+        sphere     (Mesh::create_sphere ()),
+        white      (Texture::neutral (Texture_Use::color))
     {
+        glGenVertexArrays     (1, &empty_vao);
         glGenFramebuffers     (1, &framebuffer);
         glGenRenderbuffers    (1, &depth);
         glBindRenderbuffer    (GL_RENDERBUFFER, depth);
@@ -130,13 +116,14 @@ namespace engine
 
     Thumbnails::~Thumbnails ()
     {
-        for (auto * pictures : { &models, &materials })
+        for (auto * pictures : { &models, &materials, &textures })
         {
             for (auto & [name, picture] : *pictures) glDeleteTextures (1, &picture.texture);
         }
 
         glDeleteFramebuffers  (1, &framebuffer);
         glDeleteRenderbuffers (1, &depth);
+        glDeleteVertexArrays  (1, &empty_vao);
     }
 
     void Thumbnails::begin_frame ()
@@ -194,6 +181,45 @@ namespace engine
         Picture & picture = materials[name];
 
         if (picture.texture == 0 || frame - picture.drawn > refresh_frames) draw (picture, *sphere, *resources.material (name), { 0.f, 0.15f, 1.f });
+
+        return picture.texture;
+    }
+
+    std::uint32_t Thumbnails::texture (const std::string & path)
+    {
+        constexpr int side = 256;
+
+        Picture & picture = textures[path];
+
+        // Again from time to time: it may have been loading, or the file may have changed.
+        if (picture.texture != 0 && frame - picture.drawn <= refresh_frames) return picture.texture;
+
+        const auto source = resources.any_texture (path);
+
+        if (picture.texture == 0) picture.texture = create_target_texture (GL_RGBA8, side, side);
+
+        picture.drawn = frame;
+
+        glBindFramebuffer         (GL_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D    (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, picture.texture, 0);
+        glFramebufferRenderbuffer (GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
+
+        glViewport (0, 0, side, side);
+        glDisable  (GL_DEPTH_TEST);
+
+        source->bind (0);
+
+        GLint format = 0;
+        glGetTexLevelParameteriv (GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &format);
+
+        copy_shader.bind ();
+        copy_shader.set  ("image",     0);
+        copy_shader.set  ("to_screen", format == GL_SRGB8_ALPHA8 || format == GL_SRGB8);
+
+        draw_screen_triangle (empty_vao);
+
+        glEnable          (GL_DEPTH_TEST);
+        glBindFramebuffer (GL_FRAMEBUFFER, 0);
 
         return picture.texture;
     }

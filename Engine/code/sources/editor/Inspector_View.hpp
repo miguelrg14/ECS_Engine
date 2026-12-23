@@ -1,0 +1,53 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#pragma once
+
+#include "ecs/Registry.hpp"
+#include "editor/Workspace.hpp"
+
+namespace engine
+{
+
+    struct Material;
+
+    /// What is selected, with all its values: an entity with its components and scripts, or an asset.
+    ///
+    /// Any registered type can be edited, because its `reflect` function says which fields it has. The
+    /// ones that need something more (a slider with limits, a button) have an editor of their own.
+    class Inspector_View
+    {
+        Editor_Services & services;
+        Asset_Browser   & assets;
+        Thumbnails      & thumbnails;
+
+        char filter[64] {};                         // of the menu that adds components
+
+    public:
+
+        Inspector_View (Editor_Services & given_services, Asset_Browser & given_assets, Thumbnails & given_thumbnails)
+        :
+            services  (given_services  ),
+            assets    (given_assets    ),
+            thumbnails(given_thumbnails)
+        {
+        }
+
+        void draw (bool & open);
+
+    private:
+
+        void draw_entity       (Entity entity);
+        void draw_header       (Entity entity);
+        void draw_components   (Entity entity);
+        void draw_scripts      (Entity entity);
+        void draw_add_menu     (Entity entity);
+
+        /// False if the type has no editor of its own.
+        bool draw_own_editor   (Entity entity, const std::string & type);
+    };
+
+    /// The values of a material. It is shared by everything that uses it.
+    void draw_material (Editor_Services & services, Thumbnails & thumbnails, Material & material);
+
+}

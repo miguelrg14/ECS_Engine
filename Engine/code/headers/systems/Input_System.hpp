@@ -23,7 +23,7 @@ namespace engine
 
         /// Sees every event first. Returns which kinds of input it took for itself
         /// (for example a debug window under the mouse), so the game ignores them.
-        struct Capture { bool keyboard = false; bool mouse = false; };
+        struct Capture { bool keyboard = false; bool mouse = false; bool everything = false; };
         using Event_Filter = std::function< Capture (const SDL_Event & ) >;
 
     private:

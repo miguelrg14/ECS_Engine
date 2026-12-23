@@ -230,7 +230,7 @@ Limitations, by design for this scope: axis-aligned boxes only, no continuous de
 
 ### Debug_UI_System (priority 100, F1)
 
-Dear ImGui is compiled into `Engine` with its SDL2 and OpenGL 3 backends. `Debug_UI_System` runs after `Render_System`, so the tools are drawn over the finished frame.
+Dear ImGui is compiled into `Engine` with its SDL2 and OpenGL 3 backends. `Debug_UI_System` runs after `Render_System`, so the tools are drawn over the finished frame. These were the first windows; phase 18 arranged them again and gave most of them more to do.
 
 | Window | Contents |
 |---|---|
@@ -242,7 +242,7 @@ Dear ImGui is compiled into `Engine` with its SDL2 and OpenGL 3 backends. `Debug
 Two extension points let the game use the same tools without the engine knowing about it:
 
 ```cpp
-debug_ui.add_overlay ([this] { draw_hud (); });                          // always drawn: the game's HUD
+debug_ui.add_overlay ([this] { draw_hud (); });                          // always drawn, over the scene: the game's HUD
 
 debug_ui.add_inspector< Game_State >("Game State", [] (Game_State & state)
 {
@@ -433,7 +433,7 @@ Limits: no transparency, no reflections of the scene itself (only of the sky), a
 
 ## Tools (phase 17)
 
-The key to the left of the `1` opens `Tools_Panel`, a window with three tabs. It works by position, not by letter, so it is the same key on every keyboard layout.
+The key to the left of the `1` opens the console. It works by position, not by letter, so it is the same key on every keyboard layout.
 
 **Profiler.** A `Profile_Scope` measures a block. Each thread writes its spans in a list of its own, and the `Kernel` collects them at the start of the next frame, so threads do not wait for each other. The kernel already measures every task, and a worker that helps with a loop uses the name of whoever asked for it. The last 300 frames are kept.
 
@@ -457,6 +457,28 @@ A command that throws only leaves an error in the log. Commands wait until no sy
 **Asset browser.** It lists the folder once per second. Models and materials are drawn to small textures with a simple light of their own, one new file per frame. Dropping a model in the scene creates an entity with the material of the same name, or a new one with the textures of the file, and scales it by tens if it is larger than 10 units. The browser asks before opening a scene over unsaved changes.
 
 Limits: assets are not renamed or deleted from here, and the thread that mixes the sound is not measured.
+
+## Editor interface (phase 18)
+
+Until here the tools were windows floating over the game. Now the game is one more window of the editor, and `Workspace` is the frame around it: menus, toolbar, status bar, and eight windows (scene, hierarchy, inspector, world, assets, console, profiler, stats) that Dear ImGui docks between them.
+
+**The scene in a window.** `Render_System::set_output` takes a framebuffer and a size, and `Scene_View` gives it a texture as large as its window. The aspect ratio, the rays through the mouse, the handles and the names of the objects use that rectangle (`View_Area`) instead of the window of the program. With the tools hidden there is no texture: the game is drawn straight to the window, so a finished game pays nothing for the editor. The change of mode waits one frame when the editor appears, because the frame that has just been drawn is in the other place; without that, one frame would be empty.
+
+**Who has the keys.** The events reach Dear ImGui first. With the editor visible, the game gets the keyboard only while the scene window has the focus and nobody is writing, and the mouse only while it is over the scene. Pressing Play gives the focus to the scene.
+
+**A language for the eyes.** There are eight tints, and each kind of thing always has the same one: lights are yellow, cameras violet, meshes blue, in the hierarchy, in the inspector, in the assets and over the scene (`Look`). A theme is a small table: backgrounds, text, a gradient and the eight tints. The tests compute the contrast of each combination as the WCAG guidelines define it, so a new theme that cannot be read does not build.
+
+**Icons without images.** An icon is a line of text such as `"f 4 2.5 13.5 8 4 13.5"`: a letter for the shape and its coordinates in a square of 16. They need no texture or font, and are sharp at any size.
+
+**Widgets.** `Widgets` has the few pieces that every window shares: a value with its label at the left, a switch, a vector with a colour per axis, a card that folds, a button with an icon. `Ui_Archive` uses them, so any component of the game gets them through its `reflect` function.
+
+**Large scenes.** The hierarchy makes a flat list of the visible rows and draws only the ones that fit in the window.
+
+**What is remembered.** `editor.ini`, next to the assets folder, keeps the place of each window, the theme and the size of the text. Without the file, the first layout is *Classic*.
+
+**Losing work.** Opening a scene, starting a new one and closing the window go through `Workspace::protect_changes`: if something is not saved, it asks. A new scene has no file until it gets a name.
+
+Limits: one object can be selected at a time, and there is one view of the scene.
 
 ## Modules so far
 
@@ -484,7 +506,7 @@ Limits: assets are not renamed or deleted from here, and the thread that mixes t
 | `systems/Collision_System` | `Collision_System.hpp/.cpp` | Sweep and prune, separation, collision events. |
 | `components/Rigid_Body` | `Rigid_Body.hpp` | Mass, friction, restitution, kinematic flag. |
 | `systems/Physics_System` | `Physics_System.hpp/.cpp` | Bullet world, fixed step, transforms and contact events. |
-| `systems/Debug_UI_System` | `Debug_UI_System.hpp/.cpp` | Dear ImGui tools, overlays and inspectors. |
+| `systems/Debug_UI_System` | `Debug_UI_System.hpp/.cpp` | Frame of Dear ImGui: who gets each event, overlays, inspectors of the game. |
 | `core/Job_System` | `Job_System.hpp/.cpp` | Worker threads, parallel loops and background tasks. |
 | `core/Task` | `Task.hpp` | Base class of every per-frame task: name, priority, access, `initialize` / `execute(dt)` / `complete` / `finalize`. Priority constants. |
 | `core/Kernel` | `Kernel.hpp/.cpp` | Main loop, priority-sorted task list, deferred add/remove, delta time, FPS. |
@@ -501,7 +523,9 @@ Limits: assets are not renamed or deleted from here, and the thread that mixes t
 | `systems/Loading_System` | `Loading_System.hpp` | Gives the GPU the textures that are ready. |
 | `scene/*` | `Archive`, `Type_Registry`, `Scene`, `Json_Archive` | Description of the types, and scenes and prefabs in JSON. |
 | `editor/*` | `Editor`, `Gizmo`, `Ui_Archive` | Level editor. |
-| `editor/Tools_Panel` | `Console_View`, `Profiler_View`, `Asset_Browser`, `Thumbnails`, `Asset_List`, `Asset_Drag` | Console, profiler and assets. |
+| `editor/Workspace` | `Scene_View`, `Hierarchy_View`, `Inspector_View`, `World_View`, `Stats_View`, `Console_View`, `Profiler_View`, `Asset_Browser` | Main window of the editor and what is docked in it. |
+| `editor/Theme`, `Icons`, `Widgets`, `Look` | | Colours, icons, widgets, and which ones each kind of thing has. |
+| `editor/Thumbnails`, `Asset_List`, `Asset_Drag` | | Images of the assets, the list of files, and dragging them. |
 | `core/Profiler`, `renderer/Gpu_Timer` | | Time of each thread and of the graphics card. |
 | `core/Console`, `Log_History`, `Engine_Commands` | | Commands and the last messages of the log. |
 | `systems/Raycast` | `Raycast.hpp/.cpp` | Rays against the box colliders. |

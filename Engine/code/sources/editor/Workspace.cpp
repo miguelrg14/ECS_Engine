@@ -1,0 +1,1033 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#include "editor/Workspace.hpp"
+
+#include "Asset_Browser.hpp"
+#include "Console_View.hpp"
+#include "Hierarchy_View.hpp"
+#include "Inspector_View.hpp"
+#include "Profiler_View.hpp"
+#include "Scene_View.hpp"
+#include "Stats_View.hpp"
+#include "Thumbnails.hpp"
+#include "Widgets.hpp"
+#include "World_View.hpp"
+#include "core/Console.hpp"
+#include "core/Kernel.hpp"
+#include "core/Log_History.hpp"
+#include "ecs/Registry.hpp"
+#include "editor/Editor.hpp"
+#include "resources/Resource_Manager.hpp"
+#include "scene/Scene.hpp"
+#include "systems/Debug_UI_System.hpp"
+
+#include <imgui_internal.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <utility>
+
+namespace engine
+{
+
+    namespace
+    {
+
+        using Panel  = Workspace::Panel;
+        using Layout = Workspace::Layout;
+
+        constexpr std::size_t panel_count  = std::size_t(Panel::count);
+        constexpr std::size_t layout_count = std::size_t(Layout::count);
+
+        struct Panel_Info  { const char * name; Icon icon; Tint tint; };
+        struct Layout_Info { const char * name; const char * help; };
+
+        constexpr Panel_Info panels[panel_count]
+        {
+            { "Scene",     Icon::scene,     Tint::yellow },
+            { "Hierarchy", Icon::hierarchy, Tint::teal   },
+            { "Inspector", Icon::inspector, Tint::pink   },
+            { "World",     Icon::world,     Tint::orange },
+            { "Assets",    Icon::assets,    Tint::blue   },
+            { "Console",   Icon::console,   Tint::green  },
+            { "Profiler",  Icon::profiler,  Tint::violet },
+            { "Stats",     Icon::stats,     Tint::red    },
+        };
+
+        constexpr Layout_Info layouts[layout_count]
+        {
+            { "Classic",  "The scene in the middle and everything around it" },
+            { "Director", "A wide scene, the rest in one column"             },
+            { "Artist",   "The assets in a tall column"                      },
+            { "Engineer", "Profiler, console and stats at hand"              },
+            { "Stage",    "Only the scene"                                   },
+        };
+
+        constexpr ImGuiWindowFlags bar_flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar
+                                             | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoNavFocus;
+
+        /// "scenes/arena.json" to "arena".
+        std::string scene_name (const Scene & scene)
+        {
+            return scene.get_path ().empty () ? "New scene" : std::filesystem::path(scene.get_path ()).stem ().string ();
+        }
+
+        void draw_logo (ImDrawList & list, const ImVec2 & corner, float size)
+        {
+            // A cube seen from a corner: each face has a colour of the gradient.
+
+            const auto at = [&] (float x, float y) { return ImVec2(corner.x + x * size, corner.y + y * size); };
+
+            const Theme & theme = ui::theme ();
+
+            list.AddQuadFilled (at (0.50f, 0.02f), at (0.93f, 0.26f), at (0.50f, 0.50f), at (0.07f, 0.26f), ui::color (theme.get (Tint::yellow)));
+            list.AddQuadFilled (at (0.07f, 0.26f), at (0.50f, 0.50f), at (0.50f, 0.98f), at (0.07f, 0.74f), ui::color (theme.get (Tint::pink)));
+            list.AddQuadFilled (at (0.93f, 0.26f), at (0.93f, 0.74f), at (0.50f, 0.98f), at (0.50f, 0.50f), ui::color (theme.get (Tint::teal)));
+        }
+
+        void open_dialog (const char * name)
+        {
+            ImGui::OpenPopup        (name);
+            ImGui::SetNextWindowPos (ImGui::GetMainViewport ()->GetCenter (), ImGuiCond_Always, { 0.5f, 0.5f });
+        }
+
+    }
+
+    const char * Workspace::to_text (Panel  panel)  { return panels [std::size_t(panel) ].name; }
+    const char * Workspace::to_text (Layout layout) { return layouts[std::size_t(layout)].name; }
+
+    Workspace::Workspace (const Editor_Services & given_services) : services (given_services)
+    {
+        open.fill (true);
+    }
+
+    Workspace::~Workspace () = default;
+
+    // ------------------------------------------------------------------------
+    // Called by Debug_UI_System
+
+    void Workspace::initialize ()
+    {
+        thumbnails     = std::make_unique< Thumbnails     >(services.resources);
+        scene_view     = std::make_unique< Scene_View     >(services, *this);
+        hierarchy_view = std::make_unique< Hierarchy_View >(services);
+        world_view     = std::make_unique< World_View     >(services);
+        stats_view     = std::make_unique< Stats_View     >(services);
+        asset_browser  = std::make_unique< Asset_Browser  >(services, *this, *thumbnails);
+        inspector_view = std::make_unique< Inspector_View >(services, *asset_browser, *thumbnails);
+        console_view   = std::make_unique< Console_View   >(services.console, services.log);
+        profiler_view  = std::make_unique< Profiler_View  >();
+
+        add_settings ();
+
+        // Now, and not in the first frame, which would have the colours of another theme.
+        if (const char * file = ImGui::GetIO ().IniFilename) ImGui::LoadIniSettingsFromDisk (file);
+
+        ui::load_fonts ();
+    }
+
+    void Workspace::run_commands () { services.console.run_pending (); }
+
+    void Workspace::begin_frame ()
+    {
+        if (!style_changed) return;
+
+        style_changed = false;
+        ui::set_style (theme_index, scale);
+    }
+
+    void Workspace::draw (float delta_time)
+    {
+        stats_view->add_frame   (delta_time);
+        thumbnails->begin_frame ();
+
+        const bool is_playing = services.editor.is_playing ();
+
+        if (is_playing && !was_playing) focus (Panel::scene);               // the keys are for the game
+        was_playing = is_playing;
+
+        const bool ctrl = ImGui::GetIO ().KeyCtrl && !ImGui::GetIO ().WantTextInput && !is_playing;
+
+        if (ctrl && ImGui::IsKeyPressed (ImGuiKey_S, false) && services.scene.get_path ().empty ()) save ();
+        if (ctrl && ImGui::IsKeyPressed (ImGuiKey_N, false)) new_scene ();
+
+        // From the edges to the middle: what is left is for the windows.
+
+        draw_menus      ();
+        draw_toolbar    ();
+        draw_status_bar ();
+
+        const ImGuiID dock = ImHashStr ("editor dock");
+
+        if (!layout_checked)
+        {
+            // The first time there is no editor.ini.
+            const ImGuiDockNode * node = ImGui::DockBuilderGetNode (dock);
+            if (next_layout < 0 && (!node || !node->IsSplitNode ())) next_layout = int(Layout::classic);
+            layout_checked = true;
+        }
+
+        if (next_layout >= 0) build_layout (dock, Layout(std::exchange (next_layout, -1)));
+
+        ImGui::DockSpaceOverViewport (dock, ImGui::GetMainViewport (), ImGuiDockNodeFlags_NoCloseButton);         // each tab has its own
+
+        const auto shown = [this] (Panel panel) -> bool & { return open[std::size_t(panel)]; };
+
+        for (std::size_t i = 0; i < panel_count; ++i)
+        {
+            if (!open[i]) continue;
+
+            const Panel panel = Panel(i);
+
+            if (panel_to_focus == int(i)) { ImGui::SetNextWindowFocus (); panel_to_focus = -1; }
+
+            ImGui::SetNextWindowSize ({ ui::em () * 26.f, ui::em () * 30.f }, ImGuiCond_FirstUseEver);
+
+            switch (panel)
+            {
+                case Panel::scene:     scene_view    ->draw (shown (panel), delta_time); break;
+                case Panel::hierarchy: hierarchy_view->draw (shown (panel)); break;
+                case Panel::inspector: inspector_view->draw (shown (panel)); break;
+                case Panel::world:     world_view    ->draw (shown (panel)); break;
+                case Panel::assets:    asset_browser ->draw (shown (panel)); break;
+                case Panel::stats:     stats_view    ->draw (shown (panel)); break;
+
+                case Panel::console:
+                    if (ui::begin_panel (panels[i].name, panels[i].icon, panels[i].tint, &open[i])) console_view->draw (std::exchange (just_opened, false));
+                    console_focused = ImGui::IsWindowFocused (ImGuiFocusedFlags_RootAndChildWindows);
+                    ui::end_panel ();
+                    break;
+
+                case Panel::profiler:
+                    if (ui::begin_panel (panels[i].name, panels[i].icon, panels[i].tint, &open[i])) profiler_view->draw ();
+                    ui::end_panel ();
+                    break;
+
+                case Panel::count: break;
+            }
+        }
+
+        if (!is_open (Panel::scene)) services.debug_ui.set_area ({});
+
+        draw_dialogs ();
+        draw_keys    ();
+        draw_about   ();
+    }
+
+    void Workspace::draw_last_image () { scene_view->draw_over_screen (); }
+    void Workspace::prepare_scene   () { scene_view->prepare (); }
+    void Workspace::end_frame       () { scene_view->apply_size (); }
+
+    void Workspace::draw_quick_console ()
+    {
+        was_playing = services.editor.is_playing ();
+
+        if (!quick_console) return;
+
+        const ImGuiViewport & screen = *ImGui::GetMainViewport ();
+
+        ImGui::SetNextWindowPos      (screen.Pos);
+        ImGui::SetNextWindowSize     ({ screen.Size.x, screen.Size.y * 0.42f });
+        ImGui::SetNextWindowViewport (screen.ID);
+        ImGui::SetNextWindowBgAlpha  (0.92f);
+
+        if (ImGui::Begin ("Quick console", nullptr, bar_flags)) console_view->draw (std::exchange (just_opened, false));
+
+        const ImVec2 corner = ImGui::GetWindowPos (), size = ImGui::GetWindowSize ();
+        const float  line   = ui::em () * 0.2f;
+
+        ui::draw_gradient (*ImGui::GetWindowDrawList (), { corner.x, corner.y + size.y - line }, { corner.x + size.x, corner.y + size.y });
+
+        ImGui::End ();
+    }
+
+    // ------------------------------------------------------------------------
+    // Actions
+
+    void Workspace::toggle_console ()
+    {
+        if (!services.debug_ui.is_visible ())
+        {
+            quick_console = !quick_console;
+            just_opened   = quick_console;
+            return;
+        }
+
+        if (is_open (Panel::console) && console_focused) { set_open (Panel::console, false); focus (Panel::scene); return; }
+
+        focus (Panel::console);
+        just_opened = true;
+    }
+
+    void Workspace::set_open (Panel panel, bool value)
+    {
+        open[std::size_t(panel)] = value;
+        if (panel == Panel::console && !value) console_focused = false;
+        ImGui::MarkIniSettingsDirty ();
+    }
+
+    void Workspace::focus (Panel panel)
+    {
+        if (!is_open (panel)) set_open (panel, true);
+        panel_to_focus = int(panel);
+    }
+
+    void Workspace::set_theme (std::size_t index)
+    {
+        theme_index   = std::min (index, get_themes ().size () - 1);
+        style_changed = true;
+        ImGui::MarkIniSettingsDirty ();
+    }
+
+    void Workspace::set_scale (float value)
+    {
+        scale         = std::clamp (value, 0.7f, 2.f);
+        style_changed = true;
+        ImGui::MarkIniSettingsDirty ();
+    }
+
+    void Workspace::show_asset (const Asset & asset)
+    {
+        asset_browser->select (asset);
+        focus (Panel::inspector);
+    }
+
+    void Workspace::open_scene (const std::string & path) { protect_changes ("open another scene", [this, path] { services.editor.open (path); }); }
+    void Workspace::new_scene  ()                         { protect_changes ("start a new scene",  [this]       { services.editor.create_scene (); }); }
+    void Workspace::quit       ()                         { protect_changes ("close the editor",   [this]       { services.kernel.stop (); }); }
+
+    void Workspace::protect_changes (const std::string & action, std::function< void () > then)
+    {
+        if (!services.editor.has_unsaved_changes ()) { then (); return; }
+
+        // The question needs the editor, and what is saved is the scene as it was before playing.
+        services.debug_ui.set_visible (true);
+        if (services.editor.get_mode () != Editor::Mode::editing) services.editor.stop ();
+
+        waiting     = std::move(then);
+        waiting_for = action;
+    }
+
+    void Workspace::save (std::function< void () > then)
+    {
+        if (services.scene.get_path ().empty ())
+        {
+            asks_name    = true;
+            new_name[0]  = 0;
+            after_saving = std::move(then);
+            return;
+        }
+
+        services.editor.save ();
+
+        if (then && !services.editor.has_unsaved_changes ()) then ();
+    }
+
+    // ------------------------------------------------------------------------
+    // Bars
+
+    void Workspace::draw_menus ()
+    {
+        const ImGuiStyle & style = ImGui::GetStyle ();
+
+        ImGui::PushStyleVar (ImGuiStyleVar_FramePadding, { style.FramePadding.x, style.FramePadding.y * 1.3f });
+
+        const bool visible = ImGui::BeginMainMenuBar ();
+
+        ImGui::PopStyleVar ();
+
+        if (!visible) return;
+
+        const ImVec2 corner = ImGui::GetWindowPos (), size = ImGui::GetWindowSize ();
+        ImDrawList & list   = *ImGui::GetWindowDrawList ();
+        const float  em     = ui::em ();
+
+        ui::draw_gradient (list, corner, { corner.x + size.x, corner.y + size.y });
+
+        // The menus are over the gradient; the lists that they open are not.
+
+        const glm::vec3 front = choose_text_color (ui::theme ().gradient[0]);
+
+        const auto menu = [&] (const char * name)
+        {
+            ImGui::PushStyleColor (ImGuiCol_Text,          ui::color (front));
+            ImGui::PushStyleColor (ImGuiCol_HeaderHovered, ui::color (front, 0.22f));
+            ImGui::PushStyleColor (ImGuiCol_HeaderActive,  ui::color (front, 0.30f));
+            ImGui::PushStyleColor (ImGuiCol_Header,        ui::color (front, 0.30f));
+
+            const bool is_open_menu = ImGui::BeginMenu (name);
+
+            ImGui::PopStyleColor (4);
+
+            return is_open_menu;
+        };
+
+        draw_logo    (list, { corner.x + em * 0.5f, corner.y + (size.y - em * 1.35f) * 0.5f }, em * 1.35f);
+        ImGui::Dummy ({ em * 1.5f, 0.f });
+
+        Editor & editor = services.editor;
+
+        const bool editing = editor.get_mode () == Editor::Mode::editing;
+
+        if (menu ("File"))
+        {
+            if (ui::menu_item (Icon::plus, Tint::green, "New scene", "Ctrl+N")) new_scene ();
+
+            if (ui::begin_menu (Icon::scene, Tint::orange, "Open scene"))
+            {
+                for (const Asset & asset : list_assets (services.resources.get_root ()))
+                {
+                    if (asset.type == Asset_Type::scene && ui::menu_item (Icon::scene, Tint::orange, asset.get_name ().c_str (), nullptr, asset.path == services.scene.get_path ())) open_scene (asset.path);
+                }
+
+                ImGui::EndMenu ();
+            }
+
+            ImGui::Separator ();
+            if (ui::menu_item (Icon::save, Tint::blue, "Save", "Ctrl+S", false, editing)) save ();
+            if (ui::menu_item (Icon::save, Tint::teal, "Save as...", nullptr, false, editing))
+            {
+                asks_name = true;
+                std::snprintf (new_name, sizeof(new_name), "%s", services.scene.get_path ().empty () ? "" : scene_name (services.scene).c_str ());
+            }
+            ImGui::Separator ();
+            if (ui::menu_item (Icon::close, Tint::red, "Close the editor", "Alt+F4")) quit ();
+            ImGui::EndMenu ();
+        }
+
+        if (menu ("Edit"))
+        {
+            const bool some = services.registry.valid (services.debug_ui.get_selected ());
+
+            if (ui::menu_item (Icon::undo,   Tint::orange, "Undo",       "Ctrl+Z", false, editor.can_undo ())) editor.undo ();
+            if (ui::menu_item (Icon::redo,   Tint::orange, "Redo",       "Ctrl+Y", false, editor.can_redo ())) editor.redo ();
+            ImGui::Separator ();
+            if (ui::menu_item (Icon::copy,   Tint::blue,   "Duplicate",  "Ctrl+D", false, some)) editor.duplicate ();
+            if (ui::menu_item (Icon::target, Tint::yellow, "Look at it", "F",      false, some)) editor.focus ();
+            if (ui::menu_item (Icon::trash,  Tint::red,    "Delete",     "Del",    false, some)) editor.remove_selected ();
+            ImGui::EndMenu ();
+        }
+
+        if (menu ("Create")) { draw_create_menu (services); ImGui::EndMenu (); }
+
+        if (menu ("Window"))
+        {
+            for (std::size_t i = 0; i < panel_count; ++i)
+            {
+                const Panel panel = Panel(i);
+
+                if (!ui::menu_item (panels[i].icon, panels[i].tint, panels[i].name, panel == Panel::console ? "Key left of 1" : nullptr, open[i])) continue;
+
+                if (open[i]) set_open (panel, false);
+                else         focus    (panel);
+            }
+
+            ImGui::Separator ();
+            if (ui::menu_item (Icon::play, Tint::green, "Play in the whole window", "F1")) play_full ();
+            ImGui::EndMenu ();
+        }
+
+        if (menu ("Layout")) { draw_layout_menu (); ImGui::EndMenu (); }
+        if (menu ("Theme"))  { draw_theme_menu  (); ImGui::EndMenu (); }
+
+        if (menu ("Help"))
+        {
+            if (ui::menu_item (Icon::info,  Tint::teal, "Keys and mouse")) shows_keys  = true;
+            if (ui::menu_item (Icon::cube,  Tint::pink, "About"))          shows_about = true;
+            ImGui::EndMenu ();
+        }
+
+        // The scene at the right, with a mark while it has changes that are not saved.
+
+        const std::string name  = scene_name (services.scene);
+        const bool        dirty = editor.has_unsaved_changes ();
+
+        ImGui::PushFont (ui::bold ());
+
+        const float       width = ImGui::CalcTextSize (name.c_str ()).x;
+        const glm::vec3   tone  = choose_text_color (ui::theme ().gradient[2]);
+        const ImVec2      place (corner.x + size.x - width - em * 1.2f, corner.y + (size.y - ImGui::GetTextLineHeight ()) * 0.5f);
+
+        list.AddText (place, ui::color (tone), name.c_str ());
+        if (dirty) list.AddCircleFilled ({ place.x - em * 0.7f, corner.y + size.y * 0.5f }, em * 0.25f, ui::color (tone));
+
+        ImGui::PopFont ();
+
+        ImGui::EndMainMenuBar ();
+    }
+
+    void Workspace::draw_layout_menu ()
+    {
+        for (std::size_t i = 0; i < layout_count; ++i)
+        {
+            if (ui::menu_item (Icon::layout, Tint(i % tint_count), layouts[i].name)) set_layout (Layout(i));
+            if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("%s", layouts[i].help);
+        }
+
+        ui::hint ("Drag the tabs to make your own.");
+    }
+
+    void Workspace::draw_theme_menu ()
+    {
+        const auto & themes = get_themes ();
+        const float  em     = ui::em ();
+
+        for (std::size_t i = 0; i < themes.size (); ++i)
+        {
+            const Theme & theme  = themes[i];
+            const ImVec2  corner = ImGui::GetCursorScreenPos ();
+            const float   height = em * 2.1f, width = em * 15.f;
+
+            ImGui::PushID (int(i));
+
+            if (ImGui::Selectable ("##theme", i == theme_index, ImGuiSelectableFlags_NoAutoClosePopups, { width, height })) set_theme (i);
+
+            ImGui::PopID ();
+
+            // A piece of the theme: its window with its colours.
+
+            ImDrawList & list = *ImGui::GetWindowDrawList ();
+
+            const ImVec2 from (corner.x + em * 0.2f, corner.y + em * 0.2f), to (corner.x + em * 6.7f, corner.y + height - em * 0.2f);
+
+            list.AddRectFilled (from, to, ui::color (theme.window), em * 0.35f);
+
+            for (int piece = 0; piece < 24; ++piece)
+            {
+                const float each = (to.x - from.x - em * 0.6f) / 24.f, x = from.x + em * 0.3f + float(piece) * each;
+                list.AddRectFilled ({ x, from.y + em * 0.25f }, { x + each + 0.5f, from.y + em * 0.6f }, ui::color (theme.along_gradient (float(piece) / 23.f)));
+            }
+
+            for (std::size_t tint = 0; tint < tint_count; ++tint)
+            {
+                list.AddCircleFilled ({ from.x + em * (0.6f + float(tint) * 0.75f), from.y + em * 1.12f }, em * 0.25f, ui::color (theme.tints[tint]));
+            }
+
+            list.AddText ({ to.x + em * 0.7f, corner.y + (height - ImGui::GetTextLineHeight ()) * 0.5f }, ui::color (ui::theme ().text), theme.name.c_str ());
+        }
+
+        ImGui::Separator ();
+
+        float percent = scale * 100.f;
+
+        ImGui::SetNextItemWidth (em * 9.f);
+        ImGui::SliderFloat      ("Size", &percent, 70.f, 200.f, "%.0f %%", ImGuiSliderFlags_AlwaysClamp);
+        if (ImGui::IsItemDeactivatedAfterEdit ()) set_scale (percent / 100.f);          // not while it moves: the bar would run away from the mouse
+    }
+
+    void Workspace::play_full ()
+    {
+        services.editor  .play        ();
+        services.debug_ui.set_visible (false);
+    }
+
+    void Workspace::draw_toolbar ()
+    {
+        const float em     = ui::em ();
+        const float height = std::floor (em * 2.6f), side = std::floor (em * 1.9f), gap = std::floor (em * 0.25f);
+
+        ImGui::PushStyleVar   (ImGuiStyleVar_WindowPadding, { em * 0.5f, (height - side) * 0.5f });
+        ImGui::PushStyleVar   (ImGuiStyleVar_WindowBorderSize, 0.f);
+        ImGui::PushStyleVar   (ImGuiStyleVar_ItemSpacing, { gap, 0.f });
+        ImGui::PushStyleColor (ImGuiCol_WindowBg, ui::color (ui::theme ().deep));
+
+        const bool visible = ImGui::BeginViewportSideBar ("##toolbar", ImGui::GetMainViewport (), ImGuiDir_Up, height, bar_flags);
+
+        ImGui::PopStyleColor ();
+        ImGui::PopStyleVar   (2);
+
+        if (visible)
+        {
+            Editor & editor = services.editor;
+            Gizmo  & gizmo  = editor.get_gizmo ();
+
+            const auto separate = [&] { ImGui::SameLine (0.f, em); };
+            const auto next     = [&] { ImGui::SameLine (); };
+
+            // What the handles do.
+
+            if (ui::icon_button ("move",   Icon::move,   Tint::orange, "Move (W)",   gizmo.mode == Gizmo::Mode::move,   side)) gizmo.mode = Gizmo::Mode::move;
+            next ();
+            if (ui::icon_button ("rotate", Icon::rotate, Tint::green,  "Rotate (E)", gizmo.mode == Gizmo::Mode::rotate, side)) gizmo.mode = Gizmo::Mode::rotate;
+            next ();
+            if (ui::icon_button ("scale",  Icon::scale,  Tint::blue,   "Scale (R)",  gizmo.mode == Gizmo::Mode::scale,  side)) gizmo.mode = Gizmo::Mode::scale;
+
+            separate ();
+
+            if (ui::icon_button ("local", gizmo.local ? Icon::axes : Icon::globe, Tint::teal, gizmo.local ? "Axes of the object. Click for the ones of the world" : "Axes of the world. Click for the ones of the object", gizmo.local, side)) gizmo.local = !gizmo.local;
+            next ();
+            if (ui::icon_button ("snap", Icon::magnet, Tint::pink, "Move in steps. Ctrl does the opposite while it is held", gizmo.snaps, side)) gizmo.snaps = !gizmo.snaps;
+            next ();
+            if (ui::icon_button ("steps", Icon::down, Tint::pink, "Size of the steps", false, side)) ImGui::OpenPopup ("steps");
+
+            // Playing, in the middle.
+
+            const bool  editing = editor.get_mode () == Editor::Mode::editing;
+            const float play    = em * 6.f;
+
+            ImGui::SameLine ((ImGui::GetWindowWidth () - play - (side + gap) * 3.f) * 0.5f);
+
+            if (ui::big_button (editing ? "Play###play" : "Stop###play", editing ? Icon::play : Icon::stop, editing ? Tint::green : Tint::red, { play, side }))
+            {
+                if (editing) editor.play ();
+                else         editor.stop ();
+            }
+            if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("%s", editing ? "Play (F2)" : "Stop and bring the scene back (F2)");
+
+            const bool paused = editor.get_mode () == Editor::Mode::paused;
+
+            next ();
+            ImGui::BeginDisabled (editing);
+            if (ui::icon_button ("pause", Icon::pause, Tint::yellow, "Pause (F3)", paused, side)) { if (paused) editor.play (); else editor.pause (); }
+            ImGui::EndDisabled ();
+            next ();
+            ImGui::BeginDisabled (!paused);
+            if (ui::icon_button ("step", Icon::step, Tint::yellow, "One frame", false, side)) services.kernel.step_simulation ();
+            ImGui::EndDisabled ();
+            next ();
+            if (ui::icon_button ("full", Icon::expand, Tint::green, "Play in the whole window. F1 comes back", false, side)) play_full ();
+
+            // The rest, at the right.
+
+            ImGui::SameLine (ImGui::GetWindowWidth () - (side + gap) * 5.f - em * 1.5f);
+
+            ImGui::BeginDisabled (!editor.can_undo ());
+            if (ui::icon_button ("undo", Icon::undo, Tint::orange, "Undo (Ctrl+Z)", false, side)) editor.undo ();
+            ImGui::EndDisabled ();
+            next ();
+            ImGui::BeginDisabled (!editor.can_redo ());
+            if (ui::icon_button ("redo", Icon::redo, Tint::orange, "Redo (Ctrl+Y)", false, side)) editor.redo ();
+            ImGui::EndDisabled ();
+            next ();
+            ImGui::BeginDisabled (!editing);
+            if (ui::icon_button ("save", Icon::save, Tint::blue, "Save (Ctrl+S)", editor.has_unsaved_changes (), side)) save ();
+            ImGui::EndDisabled ();
+
+            separate ();
+
+            if (ui::icon_button ("layout", Icon::layout,  Tint::violet, "Places of the windows", false, side)) ImGui::OpenPopup ("layout");
+            next ();
+            if (ui::icon_button ("theme",  Icon::palette, Tint::pink,   "Colours and size",      false, side)) ImGui::OpenPopup ("theme");
+
+            ImGui::PopStyleVar ();                                          // the lists have the normal spacing
+
+            if (ImGui::BeginPopup ("layout")) { draw_layout_menu (); ImGui::EndPopup (); }
+            if (ImGui::BeginPopup ("theme"))  { draw_theme_menu  (); ImGui::EndPopup (); }
+
+            ImGui::SetNextWindowSize ({ em * 15.f, 0.f });
+
+            if (ImGui::BeginPopup ("steps"))
+            {
+                ui::drag ("Move",   gizmo.move_step,  0.05f, 0.01f, 100.f);
+                ui::drag ("Rotate", gizmo.angle_step, 0.5f,  0.5f,  180.f, "%.1f deg");
+                ui::drag ("Scale",  gizmo.scale_step, 0.01f, 0.01f, 10.f);
+                ImGui::EndPopup ();
+            }
+        }
+        else
+        {
+            ImGui::PopStyleVar ();
+        }
+
+        ImGui::End ();
+    }
+
+    void Workspace::draw_status_bar ()
+    {
+        const float em = ui::em (), height = std::floor (em * 1.75f);
+
+        ImGui::PushStyleVar   (ImGuiStyleVar_WindowPadding, { em * 0.6f, (height - ImGui::GetTextLineHeight ()) * 0.5f });
+        ImGui::PushStyleVar   (ImGuiStyleVar_WindowBorderSize, 0.f);
+        ImGui::PushStyleColor (ImGuiCol_WindowBg, ui::color (ui::theme ().deep));
+
+        const bool visible = ImGui::BeginViewportSideBar ("##status", ImGui::GetMainViewport (), ImGuiDir_Down, height, bar_flags);
+
+        ImGui::PopStyleColor ();
+        ImGui::PopStyleVar   (2);
+
+        if (visible)
+        {
+            using Level = Log_History::Level;
+
+            if (const std::uint64_t now = services.log.get_version (); now != log_version)
+            {
+                log_version = now;
+
+                const auto entries = services.log.get_entries ();
+
+                last_message.clear ();
+                if (!entries.empty ()) { last_message = entries.back ().text.substr (0, entries.back ().text.find ('\n')); last_level = int(entries.back ().level); }
+            }
+
+            const ImVec2 corner = ImGui::GetWindowPos (), size = ImGui::GetWindowSize ();
+            ImDrawList & list   = *ImGui::GetWindowDrawList ();
+
+            // At the right: what the editor is doing, and how fast.
+
+            const Editor::Mode mode = services.editor.get_mode ();
+
+            const char * const state = mode == Editor::Mode::editing ? "EDITING" : mode == Editor::Mode::playing ? "PLAYING" : "PAUSED";
+            const Tint         tint  = mode == Editor::Mode::editing ? Tint::violet : mode == Editor::Mode::playing ? Tint::green : Tint::yellow;
+
+            const float text_y = corner.y + (size.y - ImGui::GetTextLineHeight ()) * 0.5f;
+
+            ImGui::PushFont (ui::bold (), ImGui::GetStyle ().FontSizeBase * 0.85f);
+
+            const ImVec2 word  = ImGui::CalcTextSize (state);
+            const float  right = corner.x + size.x - em * 0.5f, left = right - word.x - em * 1.2f;
+
+            list.AddRectFilled ({ left, corner.y + em * 0.25f }, { right, corner.y + size.y - em * 0.25f }, ui::color (tint), em);
+            list.AddText       ({ left + em * 0.6f, corner.y + (size.y - word.y) * 0.5f }, ui::color (choose_text_color (ui::theme ().get (tint))), state);
+
+            ImGui::PopFont ();
+
+            char counts[96];
+            std::snprintf (counts, sizeof(counts), "%zu entities     %.0f FPS", services.registry.alive_count (), double(services.kernel.get_fps ()));
+
+            const float counts_x = left - ImGui::CalcTextSize (counts).x - em * 1.2f;
+
+            list.AddText ({ counts_x, text_y }, ui::color (ui::theme ().dim), counts);
+
+            // At the left: the last message. A click opens the console.
+
+            const Icon icon  = last_level == int(Level::error) ? Icon::error : last_level == int(Level::warning) ? Icon::warning : Icon::info;
+            const Tint color = last_level == int(Level::error) ? Tint::red   : last_level == int(Level::warning) ? Tint::yellow  : Tint::teal;
+
+            const float room = std::max (counts_x - corner.x - em * 2.f, 1.f);
+
+            ImGui::SetCursorScreenPos (corner);
+            if (ImGui::InvisibleButton ("message", { room, size.y })) focus (Panel::console);
+
+            ui::draw_icon     (list, icon, { corner.x + em * 0.6f, corner.y + (size.y - em) * 0.5f }, em, ui::color (color));
+            list.PushClipRect (corner, { corner.x + room, corner.y + size.y }, true);
+            list.AddText      ({ corner.x + em * 2.f, text_y }, ui::color (ImGui::IsItemHovered () ? ui::theme ().text : ui::theme ().dim), last_message.c_str ());
+            list.PopClipRect  ();
+        }
+
+        ImGui::End ();
+    }
+
+    // ------------------------------------------------------------------------
+    // Layouts
+
+    void Workspace::build_layout (ImGuiID dock, Layout layout)
+    {
+        const ImGuiViewport & screen = *ImGui::GetMainViewport ();
+
+        ImGui::DockBuilderRemoveNode  (dock);
+        ImGui::DockBuilderAddNode     (dock, ImGuiDockNodeFlags_DockSpace);
+        ImGui::DockBuilderSetNodePos  (dock, screen.WorkPos);
+        ImGui::DockBuilderSetNodeSize (dock, screen.WorkSize);
+
+        const auto put = [] (Panel panel, ImGuiID node) { ImGui::DockBuilderDockWindow ((std::string("###") + to_text (panel)).c_str (), node); };
+
+        const auto split = [] (ImGuiID & node, ImGuiDir side, float part)
+        {
+            ImGuiID piece = 0;
+            ImGui::DockBuilderSplitNode (node, side, part, &piece, &node);
+            return piece;
+        };
+
+        const auto show_only = [this] (std::initializer_list< Panel > list)
+        {
+            open.fill (false);
+            for (const Panel panel : list) open[std::size_t(panel)] = true;
+        };
+
+        ImGuiID middle = dock;
+
+        open.fill (true);
+
+        switch (layout)
+        {
+            case Layout::director:
+            {
+                ImGuiID       right = split (middle, ImGuiDir_Right, 0.25f);
+                const ImGuiID top   = split (right,  ImGuiDir_Up,    0.38f);
+
+                put (Panel::hierarchy, top);   put (Panel::assets,  top);
+                put (Panel::inspector, right); put (Panel::world,   right);
+                put (Panel::console,   right); put (Panel::profiler, right); put (Panel::stats, right);
+
+                show_only ({ Panel::scene, Panel::hierarchy, Panel::assets, Panel::inspector, Panel::world });
+                break;
+            }
+
+            case Layout::artist:
+            {
+                ImGuiID       left  = split (middle, ImGuiDir_Left,  0.27f);
+                ImGuiID       right = split (middle, ImGuiDir_Right, 0.31f);
+                const ImGuiID below = split (right,  ImGuiDir_Down,  0.30f);
+
+                put (Panel::assets,    left);
+                put (Panel::world,     right); put (Panel::inspector, right);
+                put (Panel::hierarchy, below);
+                put (Panel::console,   left);  put (Panel::profiler, left); put (Panel::stats, left);
+
+                show_only ({ Panel::scene, Panel::assets, Panel::world, Panel::inspector, Panel::hierarchy });
+                break;
+            }
+
+            case Layout::engineer:
+            {
+                ImGuiID       below  = split (middle, ImGuiDir_Down,  0.42f);
+                const ImGuiID corner = split (below,  ImGuiDir_Right, 0.40f);
+                const ImGuiID right  = split (middle, ImGuiDir_Right, 0.26f);
+                const ImGuiID left   = split (middle, ImGuiDir_Left,  0.26f);
+
+                put (Panel::profiler,  below);  put (Panel::assets, below);
+                put (Panel::console,   corner);
+                put (Panel::stats,     right);  put (Panel::inspector, right); put (Panel::world, right);
+                put (Panel::hierarchy, left);
+                break;
+            }
+
+            default:
+            {
+                const ImGuiID right = split (middle, ImGuiDir_Right, 0.23f);
+                const ImGuiID below = split (middle, ImGuiDir_Down,  0.30f);
+                const ImGuiID left  = split (middle, ImGuiDir_Left,  0.23f);
+
+                put (Panel::hierarchy, left);
+                put (Panel::inspector, right); put (Panel::world,    right);
+                put (Panel::assets,    below); put (Panel::console,  below); put (Panel::profiler, below); put (Panel::stats, below);
+
+                if (layout == Layout::stage) show_only ({ Panel::scene });
+            }
+        }
+
+        put (Panel::scene, middle);
+
+        ImGui::DockBuilderFinish (dock);
+
+        // Of the windows that share a place, the last one of these is the one that is seen.
+
+        for (const Panel panel : { Panel::stats, Panel::profiler, Panel::console, Panel::world, Panel::assets, Panel::inspector, Panel::hierarchy, Panel::scene })
+        {
+            if (layout == Layout::engineer && (panel == Panel::assets || panel == Panel::inspector)) continue;
+            if (layout == Layout::artist   &&  panel == Panel::inspector) continue;
+            if (layout == Layout::director &&  panel == Panel::assets)    continue;
+
+            const ImGuiID window = ImHashStr ((std::string("###") + to_text (panel)).c_str ());
+
+            const ImGuiWindow         * existing = ImGui::FindWindowByID (window);
+            const ImGuiWindowSettings * settings = ImGui::FindWindowSettingsByID (window);
+
+            const ImGuiID place = existing ? existing->DockId : settings ? settings->DockId : 0;
+
+            if (ImGuiDockNode * node = ImGui::DockBuilderGetNode (place)) node->SelectedTabId = ImHashStr ("#TAB", 0, window);
+        }
+
+        ImGui::MarkIniSettingsDirty ();
+    }
+
+    // ------------------------------------------------------------------------
+    // Dialogs
+
+    void Workspace::draw_dialogs ()
+    {
+        const float  em = ui::em ();
+        const ImVec2 button (em * 8.f, em * 2.f);
+
+        constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove;
+
+        // ---- Changes that are not saved.
+
+        if (waiting && !asks_name && !ImGui::IsPopupOpen ("Changes that are not saved")) open_dialog ("Changes that are not saved");
+
+        if (ImGui::BeginPopupModal ("Changes that are not saved", nullptr, flags))
+        {
+            ui::icon_text  (Icon::warning, Tint::yellow, (scene_name (services.scene) + " has changes that are not saved.").c_str ());
+            ImGui::Text    ("Save them before you %s?", waiting_for.c_str ());
+            ImGui::Dummy   ({ 0.f, em * 0.4f });
+
+            // The answer runs what was waiting, or forgets it.
+
+            const auto close = [this] { ImGui::CloseCurrentPopup (); return std::exchange (waiting, nullptr); };
+
+            if (ui::big_button ("Save", Icon::save, Tint::green, button)) save (close ());
+            ImGui::SameLine ();
+            if (ui::big_button ("Don't save", Icon::trash, Tint::red, button)) close () ();
+            ImGui::SameLine ();
+            if (ImGui::Button ("Cancel", button) || ImGui::IsKeyPressed (ImGuiKey_Escape, false)) close ();
+
+            ImGui::EndPopup ();
+        }
+
+        // ---- A name for the scene.
+
+        if (asks_name && !ImGui::IsPopupOpen ("Save the scene as")) open_dialog ("Save the scene as");
+
+        if (ImGui::BeginPopupModal ("Save the scene as", nullptr, flags))
+        {
+            if (ImGui::IsWindowAppearing ()) ImGui::SetKeyboardFocusHere ();
+
+            ImGui::SetNextItemWidth (em * 20.f);
+
+            const bool entered = ImGui::InputTextWithHint ("##name", "Name", new_name, sizeof(new_name), ImGuiInputTextFlags_EnterReturnsTrue);
+
+            const bool        valid  = new_name[0] && std::ranges::all_of (std::string_view(new_name), [] (char c) { return std::isalnum (std::uint8_t(c)) || c == '_' || c == '-' || c == ' '; });
+            const std::string path   = std::string("scenes/") + new_name + ".json";
+            const bool        exists = valid && std::filesystem::exists (services.resources.get_root () + path);
+
+            if      (new_name[0] && !valid) ui::hint ("Only letters without accents, numbers, spaces, - and _");
+            else if (exists)                ImGui::TextColored (ui::color4 (Tint::orange), "It replaces the scene with that name.");
+            else                            ImGui::TextDisabled ("%s", path.c_str ());
+
+            ImGui::Dummy         ({ 0.f, em * 0.4f });
+            ImGui::BeginDisabled (!valid);
+
+            if ((ui::big_button (exists ? "Replace###save" : "Save###save", Icon::save, exists ? Tint::orange : Tint::green, button) || (entered && !exists)) && valid)
+            {
+                asks_name = false;
+                ImGui::CloseCurrentPopup ();
+                services.editor.save_as (path);
+
+                const auto then = std::exchange (after_saving, nullptr);
+                if (then && !services.editor.has_unsaved_changes ()) then ();
+            }
+
+            ImGui::EndDisabled ();
+            ImGui::SameLine    ();
+
+            if (ImGui::Button ("Cancel", button) || ImGui::IsKeyPressed (ImGuiKey_Escape, false))
+            {
+                asks_name    = false;
+                after_saving = nullptr;
+                ImGui::CloseCurrentPopup ();
+            }
+
+            ImGui::EndPopup ();
+        }
+    }
+
+    void Workspace::draw_keys ()
+    {
+        if (!shows_keys) return;
+
+        ImGui::SetNextWindowSize ({ ui::em () * 32.f, ui::em () * 34.f }, ImGuiCond_Appearing);
+        ImGui::SetNextWindowPos  (ImGui::GetMainViewport ()->GetCenter (), ImGuiCond_Appearing, { 0.5f, 0.5f });
+
+        if (ui::begin_panel ("Keys and mouse", Icon::info, Tint::teal, &shows_keys, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings))
+        {
+            const auto group = [] (const char * title, std::initializer_list< std::pair< const char *, const char * > > lines)
+            {
+                ImGui::SeparatorText (title);
+
+                if (!ImGui::BeginTable (title, 2)) return;
+
+                ImGui::TableSetupColumn ("key",  ImGuiTableColumnFlags_WidthFixed, ui::em () * 11.f);
+                ImGui::TableSetupColumn ("what", ImGuiTableColumnFlags_WidthStretch);
+
+                for (const auto & [key, what] : lines)
+                {
+                    ImGui::TableNextColumn ();
+                    ImGui::TextColored     (ui::color4 (Tint::yellow), "%s", key);
+                    ImGui::TableNextColumn ();
+                    ImGui::TextUnformatted (what);
+                }
+
+                ImGui::EndTable ();
+            };
+
+            group ("Game", { { "F2", "Play and stop" }, { "F3", "Pause and continue" }, { "F1", "The game in the whole window, and back" } });
+            group ("Camera", { { "Right button", "Look around" }, { "+ W A S D", "Fly" }, { "+ E, Q", "Up, down" }, { "+ Shift", "Faster" }, { "Wheel", "Closer, further" }, { "F", "Look at what is selected" }, { "Compass", "Look from one side" } });
+            group ("Objects", { { "Click", "Select" }, { "W, E, R", "Move, rotate, scale" }, { "Ctrl while dragging", "In steps, or without them" }, { "Ctrl+D", "Duplicate" }, { "Del", "Delete" }, { "Ctrl+Z, Ctrl+Y", "Undo, redo" } });
+            group ("Hierarchy", { { "Arrows", "Move, fold and unfold" }, { "Enter", "Rename" }, { "Double click", "Look at it" }, { "Drag", "Put inside another one" } });
+            group ("Windows", { { "Drag a tab", "Move it, dock it or take it out" }, { "Key left of 1", "Console" }, { "Ctrl+N, Ctrl+S", "New scene, save" }, { "Double click a value", "Write it" } });
+        }
+
+        ui::end_panel ();
+    }
+
+    void Workspace::draw_about ()
+    {
+        if (!shows_about) return;
+
+        const float em = ui::em ();
+
+        ImGui::SetNextWindowPos (ImGui::GetMainViewport ()->GetCenter (), ImGuiCond_Appearing, { 0.5f, 0.5f });
+
+        if (ui::begin_panel ("About", Icon::cube, Tint::pink, &shows_about, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            const ImVec2 corner = ImGui::GetCursorScreenPos ();
+            const float  width  = em * 24.f, height = em * 6.f;
+
+            ImDrawList & list = *ImGui::GetWindowDrawList ();
+
+            ui::draw_gradient (list, corner, { corner.x + width, corner.y + height }, 0.35f);
+            draw_logo         (list, { corner.x + em, corner.y + em }, em * 4.f);
+
+            ImGui::PushFont (ui::bold (), ImGui::GetStyle ().FontSizeBase * 1.9f);
+            list.AddText    ({ corner.x + em * 6.f, corner.y + em * 1.3f }, ui::color (ui::theme ().text), "Genesis Engine");
+            ImGui::PopFont  ();
+            list.AddText    ({ corner.x + em * 6.f, corner.y + em * 3.6f }, ui::color (ui::theme ().text), "Miguel Rodriguez Gallego");
+
+            ImGui::Dummy         ({ width, height });
+            ImGui::Spacing       ();
+            ImGui::TextUnformatted ("A 3D engine written from scratch in C++20 and OpenGL 3.3.");
+            ImGui::TextDisabled  ("With SDL2, GLAD, GLM, Dear ImGui %s and Bullet. MIT license.", IMGUI_VERSION);
+        }
+
+        ui::end_panel ();
+    }
+
+    // ------------------------------------------------------------------------
+    // editor.ini
+
+    void Workspace::add_settings ()
+    {
+        ImGuiSettingsHandler handler;
+
+        handler.TypeName = "Editor";
+        handler.TypeHash = ImHashStr ("Editor");
+        handler.UserData = this;
+
+        handler.ReadOpenFn = [] (ImGuiContext * , ImGuiSettingsHandler * self, const char * ) { return self->UserData; };
+
+        handler.ReadLineFn = [] (ImGuiContext * , ImGuiSettingsHandler * , void * entry, const char * line)
+        {
+            Workspace & workspace = *static_cast< Workspace * >(entry);
+
+            const char * const equals = std::strchr (line, '=');
+
+            if (!equals) return;
+
+            const std::string_view name (line, std::size_t(equals - line));
+            const char * const     value = equals + 1;
+
+            if (name == "Theme")
+            {
+                const auto & themes = get_themes ();
+                const auto   found  = std::ranges::find (themes, value, &Theme::name);
+
+                if (found != themes.end ()) workspace.theme_index = std::size_t(found - themes.begin ());
+            }
+
+            if (name == "Size") workspace.scale = std::clamp (float(std::atof (value)), 0.7f, 2.f);
+
+            for (std::size_t i = 0; i < panel_count; ++i) if (name == panels[i].name) workspace.open[i] = std::atoi (value) != 0;
+        };
+
+        handler.WriteAllFn = [] (ImGuiContext * , ImGuiSettingsHandler * self, ImGuiTextBuffer * text)
+        {
+            const Workspace & workspace = *static_cast< const Workspace * >(self->UserData);
+
+            text->appendf ("[%s][Window]\n", self->TypeName);
+            text->appendf ("Theme=%s\nSize=%.2f\n", get_themes ()[workspace.theme_index].name.c_str (), double(workspace.scale));
+
+            for (std::size_t i = 0; i < panel_count; ++i) text->appendf ("%s=%d\n", panels[i].name, workspace.open[i] ? 1 : 0);
+
+            text->append ("\n");
+        };
+
+        ImGui::AddSettingsHandler (&handler);
+    }
+
+}

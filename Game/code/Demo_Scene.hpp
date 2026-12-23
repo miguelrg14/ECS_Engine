@@ -37,6 +37,7 @@ class Demo_Scene final : public engine::Task
     engine::Subscription loaded_subscription;
 
     float title_timer = 0.f;
+    float hud_width   = 0.f;
 
 public:
 

@@ -34,15 +34,18 @@ namespace engine
         Resource_Manager & resources;
 
         Shader                     shader;
+        Shader                     copy_shader;
         std::shared_ptr< Mesh    > sphere;
         std::shared_ptr< Texture > white;
         std::uint32_t              framebuffer = 0;
         std::uint32_t              depth       = 0;
+        std::uint32_t              empty_vao   = 0;
         unsigned                   frame       = 1;
         bool                       has_loaded  = false;        // a file in this frame
 
         std::unordered_map< std::string, Picture > models;
         std::unordered_map< std::string, Picture > materials;
+        std::unordered_map< std::string, Picture > textures;
 
     public:
 
@@ -60,6 +63,9 @@ namespace engine
 
         /// Drawn again from time to time: a material can change.
         std::uint32_t material (const std::string & name);
+
+        /// A square copy with the colours of the file: the ones on the card are in linear space, too dark for the screen.
+        std::uint32_t texture  (const std::string & path);
 
     private:
 

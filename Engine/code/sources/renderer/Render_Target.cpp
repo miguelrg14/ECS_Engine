@@ -143,4 +143,41 @@ namespace engine
         glBindTexture   (GL_TEXTURE_2D_ARRAY, texture);
     }
 
+    // ------------------------------------------------------------------------
+    // Color_Target
+
+    Color_Target::~Color_Target ()
+    {
+        glDeleteFramebuffers (1, &buffer );
+        glDeleteTextures     (1, &texture);
+    }
+
+    void Color_Target::resize (int new_width, int new_height)
+    {
+        if (new_width == width && new_height == height) return;
+
+        width  = new_width;
+        height = new_height;
+
+        if (buffer == 0)
+        {
+            glGenFramebuffers (1, &buffer );
+            glGenTextures     (1, &texture);
+        }
+
+        glActiveTexture (GL_TEXTURE0);
+        glBindTexture   (GL_TEXTURE_2D, texture);
+        glTexImage2D    (GL_TEXTURE_2D, 0, GL_RGB8, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        glBindFramebuffer      (GL_FRAMEBUFFER, buffer);
+        glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        glClearColor           (0.f, 0.f, 0.f, 1.f);
+        glClear                (GL_COLOR_BUFFER_BIT);
+        glBindFramebuffer      (GL_FRAMEBUFFER, 0);
+    }
+
 }

@@ -4,18 +4,18 @@
 #include "editor/Ui_Archive.hpp"
 
 #include "Asset_Drag.hpp"
-#include "components/Name.hpp"
+#include "Look.hpp"
+#include "Thumbnails.hpp"
+#include "Widgets.hpp"
 #include "core/Log.hpp"
 #include "resources/Resource_Manager.hpp"
 
-#include <imgui.h>
-
-#include <glm/gtc/type_ptr.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include <algorithm>
-#include <cstdio>
+#include <cmath>
 #include <exception>
-#include <optional>
+#include <string_view>
 
 namespace engine
 {
@@ -23,124 +23,202 @@ namespace engine
     namespace
     {
 
-        /// "walk_speed" to "Walk speed".
-        std::string pretty (const char * name)
-        {
-            std::string text (name);
-            std::ranges::replace (text, '_', ' ');
-            if (!text.empty () && text[0] >= 'a' && text[0] <= 'z') text[0] = char(text[0] - 'a' + 'A');
-            return text;
-        }
-
         /// Faster for large values: a distance of 200 and a friction of 0.5 use the same widget.
         float speed_for (float value) { return std::clamp (std::abs (value) * 0.01f, 0.005f, 1.f); }
 
-        /// Combo with names; true when `current` changed.
-        bool choose (const std::string & label, std::string & current, const std::vector< std::string > & names)
-        {
-            bool changed = false;
-
-            if (ImGui::BeginCombo (label.c_str (), current.empty () ? "(none)" : current.c_str ()))
-            {
-                for (const std::string & name : names)
-                {
-                    if (ImGui::Selectable (name.c_str (), name == current)) { current = name; changed = true; }
-                }
-
-                ImGui::EndCombo ();
-            }
-
-            return changed;
-        }
-
-        /// True when an asset of that type is dropped on the last widget.
-        bool drop (Asset_Type type, std::string & current)
-        {
-            const std::optional< Asset > asset = accept_asset (type);
-
-            if (asset) current = asset->path;
-
-            return asset.has_value ();
-        }
-
         /// The file may not be valid: then the old one stays.
         template< typename T, typename Function >
-        void assign (std::shared_ptr< T > & value, const Function & load)
+        void assign (std::shared_ptr< T > & value, const std::string & chosen, const Function & load)
         {
-            try                                      { value = load (); }
+            if (chosen.empty ()) { value.reset (); return; }
+
+            try                                      { value = load (chosen); }
             catch (const std::exception & exception) { log_error ("%s", exception.what ()); }
         }
 
+        /// "models/Fox.glb" to "Fox".
+        std::string short_name (const std::string & path, Asset_Type type) { return Asset{ path, type }.get_name (); }
+
     }
 
-    void Ui_Archive::field (const char * name, bool  & value) { ImGui::Checkbox  (pretty (name).c_str (), &value); }
-    void Ui_Archive::field (const char * name, int   & value) { ImGui::DragInt   (pretty (name).c_str (), &value, 0.1f); }
-    void Ui_Archive::field (const char * name, float & value) { ImGui::DragFloat (pretty (name).c_str (), &value, speed_for (value)); }
-
-    void Ui_Archive::field (const char * name, std::string & value)
-    {
-        char buffer[128];
-        std::snprintf (buffer, sizeof(buffer), "%s", value.c_str ());
-        if (ImGui::InputText (pretty (name).c_str (), buffer, sizeof(buffer))) value = buffer;
-    }
-
-    void Ui_Archive::field (const char * name, glm::vec2 & value) { ImGui::DragFloat2 (pretty (name).c_str (), glm::value_ptr (value), 0.05f); }
-    void Ui_Archive::field (const char * name, glm::vec3 & value) { ImGui::DragFloat3 (pretty (name).c_str (), glm::value_ptr (value), 0.05f); }
-    void Ui_Archive::color (const char * name, glm::vec3 & value) { ImGui::ColorEdit3 (pretty (name).c_str (), glm::value_ptr (value)); }
+    void Ui_Archive::field (const char * name, bool        & value) { ui::toggle     (to_label (name).c_str (), value); }
+    void Ui_Archive::field (const char * name, int         & value) { ui::drag       (to_label (name).c_str (), value); }
+    void Ui_Archive::field (const char * name, float       & value) { ui::drag       (to_label (name).c_str (), value, speed_for (value)); }
+    void Ui_Archive::field (const char * name, std::string & value) { ui::edit       (to_label (name).c_str (), value); }
+    void Ui_Archive::field (const char * name, glm::vec2   & value) { ui::edit       (to_label (name).c_str (), value); }
+    void Ui_Archive::field (const char * name, glm::vec3   & value) { ui::edit       (to_label (name).c_str (), value); }
+    void Ui_Archive::color (const char * name, glm::vec3   & value) { ui::edit_color (to_label (name).c_str (), value); }
 
     void Ui_Archive::field (const char * name, glm::quat & value)
     {
+        // Edited as angles; written back only when they change, so it does not drift.
         glm::vec3 degrees = glm::degrees (glm::eulerAngles (value));
 
-        if (ImGui::DragFloat3 (pretty (name).c_str (), glm::value_ptr (degrees), 0.5f)) value = glm::quat (glm::radians (degrees));
+        if (ui::edit (to_label (name).c_str (), degrees, 0.5f)) value = glm::quat (glm::radians (degrees));
     }
 
     void Ui_Archive::field (const char * name, std::vector< glm::vec3 > & value)
     {
-        if (!ImGui::TreeNodeEx (name, ImGuiTreeNodeFlags_None, "%s (%zu)", pretty (name).c_str (), value.size ())) return;
+        ImGui::PushID (name);
 
-        for (std::size_t i = 0; i < value.size (); ++i)
+        if (ImGui::TreeNodeEx ("list", ImGuiTreeNodeFlags_SpanAvailWidth, "%s (%zu)", to_label (name).c_str (), value.size ()))
         {
-            ImGui::PushID (int(i));
-            ImGui::DragFloat3 ("##item", glm::value_ptr (value[i]), 0.05f);
-            ImGui::SameLine ();
-            const bool removed = ImGui::SmallButton ("x");
-            ImGui::PopID ();
+            for (std::size_t i = 0; i < value.size (); ++i)
+            {
+                ImGui::PushID (int(i));
+                const bool removed = ui::icon_button ("remove", Icon::close, Tint::red, "Remove");
+                ImGui::SameLine ();
+                ui::edit (std::to_string (i + 1).c_str (), value[i]);
+                ImGui::PopID ();
 
-            if (removed) { value.erase (value.begin () + std::ptrdiff_t(i)); break; }
+                if (removed) { value.erase (value.begin () + std::ptrdiff_t(i)); break; }
+            }
+
+            if (ui::icon_button ("add", Icon::plus, Tint::green, "Add another")) value.push_back (value.empty () ? glm::vec3(0.f) : value.back ());
+
+            ImGui::TreePop ();
         }
 
-        if (ImGui::SmallButton ("Add")) value.push_back (value.empty () ? glm::vec3(0.f) : value.back ());
+        ImGui::PopID ();
+    }
 
-        ImGui::TreePop ();
+    bool Ui_Archive::choose (const char * name, Asset_Type type, std::string & current, const std::vector< std::string > & names) const
+    {
+        const Look  look   = look_of (type);
+        const float height = ImGui::GetFrameHeight ();
+
+        const auto picture_of = [&] (const std::string & path) -> std::uint32_t
+        {
+            if (!thumbnails || path.empty ()) return 0;
+
+            try
+            {
+                if (type == Asset_Type::texture)                                    return thumbnails->texture (path);
+                if (type == Asset_Type::material)                                   return thumbnails->material (path);
+                if (type == Asset_Type::model && path.find ('.') < path.size ())    return thumbnails->model (path);        // not "cube"
+            }
+            catch (const std::exception & ) {}
+
+            return 0;
+        };
+
+        // The image, or the icon of its type.
+
+        const auto draw_picture = [&] (const std::string & path, const ImVec2 & corner, float size)
+        {
+            ImDrawList  & list  = *ImGui::GetWindowDrawList ();
+            const float   round = ImGui::GetStyle ().FrameRounding;
+
+            if (const std::uint32_t picture = picture_of (path)) list.AddImageRounded (ImTextureRef(ImTextureID(picture)), corner, { corner.x + size, corner.y + size }, { 0.f, 1.f }, { 1.f, 0.f }, IM_COL32_WHITE, round);
+            else
+            {
+                list.AddRectFilled (corner, { corner.x + size, corner.y + size }, ui::color (look.tint, 0.18f), round);
+                ui::draw_icon      (list, look.icon, { corner.x + size * 0.18f, corner.y + size * 0.18f }, size * 0.64f, ui::color (look.tint, path.empty () ? 0.45f : 1.f));
+            }
+        };
+
+        ui::property  (to_label (name).c_str ());
+        ImGui::PushID (name);
+
+        draw_picture (current, ImGui::GetCursorScreenPos (), height);
+
+        ImGui::Dummy            ({ height, height });
+        ImGui::SameLine         (0.f, ui::em () * 0.3f);
+        ImGui::SetNextItemWidth (-FLT_MIN);
+
+        bool changed = false;
+
+        ImGui::SetNextWindowSizeConstraints ({ ui::em () * 16.f, 0.f }, { FLT_MAX, ui::em () * 24.f });
+
+        if (ImGui::BeginCombo ("##choice", current.empty () ? "None" : short_name (current, type).c_str (), ImGuiComboFlags_NoArrowButton | ImGuiComboFlags_HeightLargest))
+        {
+            // Only one list can be open: one filter and one list of names are enough for all.
+
+            static char                       filter[64];
+            static std::vector< std::string > options;
+
+            if (ImGui::IsWindowAppearing ())
+            {
+                filter[0] = 0;
+                ImGui::SetKeyboardFocusHere ();
+
+                // What is loaded, what the engine has inside, and the files that nobody has used yet.
+                options = names;
+
+                if (std::string_view(name) == "mesh") options.insert (options.end (), { "cube", "sphere", "plane" });
+                for (const Asset & asset : list_assets (resources->get_root ())) if (asset.type == type) options.push_back (asset.path);
+
+                std::ranges::sort (options);
+                options.erase (std::unique (options.begin (), options.end ()), options.end ());
+            }
+
+            ImGui::SetNextItemWidth (-FLT_MIN);
+            ui::search ("filter", filter, sizeof(filter), "Search");
+
+            const float row = ui::em () * 2.f;
+
+            const auto offer = [&] (const std::string & path, const char * label)
+            {
+                ImGui::PushID (path.c_str ());
+
+                const ImVec2 corner = ImGui::GetCursorScreenPos ();
+
+                if (ImGui::Selectable ("##option", path == current, 0, { 0.f, row })) { current = path; changed = true; }
+
+                if (ImGui::IsItemVisible ())
+                {
+                    draw_picture (path, { corner.x, corner.y + ui::em () * 0.1f }, row - ui::em () * 0.2f);
+                    ImGui::GetWindowDrawList ()->AddText ({ corner.x + row + ui::em () * 0.4f, corner.y + (row - ImGui::GetTextLineHeight ()) * 0.5f }, ui::color (ui::theme ().text), label);
+                }
+
+                ImGui::PopID ();
+            };
+
+            if (!filter[0]) offer ("", "None");
+
+            for (const std::string & path : options)
+            {
+                if (path.find (filter) != std::string::npos) offer (path, short_name (path, type).c_str ());
+            }
+
+            ImGui::EndCombo ();
+        }
+
+        if (ImGui::IsItemHovered () && !current.empty ()) ImGui::SetTooltip ("%s", current.c_str ());
+
+        if (const auto asset = accept_asset (type)) { current = asset->path; changed = true; }
+
+        ImGui::PopID ();
+
+        return changed;
     }
 
     void Ui_Archive::field (const char * name, std::shared_ptr< Mesh > & value)
     {
         if (!resources) return;
         std::string current = value ? resources->name_of (*value) : "";
-        if (choose (pretty (name), current, resources->mesh_names ()) || drop (Asset_Type::model, current)) assign (value, [&] { return resources->mesh (current); });
+        if (choose (name, Asset_Type::model, current, resources->mesh_names ())) assign (value, current, [&] (const std::string & path) { return resources->mesh (path); });
     }
 
     void Ui_Archive::field (const char * name, std::shared_ptr< Material > & value)
     {
         if (!resources) return;
         std::string current = value ? resources->name_of (*value) : "";
-        if (choose (pretty (name), current, resources->material_names ()) || drop (Asset_Type::material, current)) assign (value, [&] { return resources->material (current); });
+        if (choose (name, Asset_Type::material, current, resources->material_names ())) assign (value, current, [&] (const std::string & path) { return resources->material (path); });
     }
 
     void Ui_Archive::field (const char * name, std::shared_ptr< Model > & value)
     {
         if (!resources) return;
         std::string current = value ? resources->name_of (*value) : "";
-        if (choose (pretty (name), current, resources->model_names ()) || drop (Asset_Type::model, current)) assign (value, [&] { return resources->model (current); });
+        if (choose (name, Asset_Type::model, current, resources->model_names ())) assign (value, current, [&] (const std::string & path) { return resources->model (path); });
     }
 
     void Ui_Archive::field (const char * name, std::shared_ptr< Sound > & value)
     {
         if (!resources) return;
         std::string current = value ? resources->name_of (*value) : "";
-        if (choose (pretty (name), current, resources->sound_names ()) || drop (Asset_Type::sound, current)) assign (value, [&] { return resources->sound (current); });
+        if (choose (name, Asset_Type::sound, current, resources->sound_names ())) assign (value, current, [&] (const std::string & path) { return resources->sound (path); });
     }
 
     void Ui_Archive::field (const char * , std::shared_ptr< Shader > & ) {}          // chosen in the material library
@@ -149,27 +227,41 @@ namespace engine
     {
         if (!resources) return;
         std::string current = value ? resources->name_of (*value) : "";
-        if (choose (pretty (name), current, resources->texture_names (use)) || drop (Asset_Type::texture, current)) assign (value, [&] { return resources->texture (current, use); });
+        if (choose (name, Asset_Type::texture, current, resources->texture_names (use))) assign (value, current, [&] (const std::string & path) { return resources->texture (path, use); });
     }
 
     void Ui_Archive::entity (const char * name, Entity & value)
     {
-        const auto label_of = [this] (Entity entity)
+        ui::property  (to_label (name).c_str ());
+        ImGui::PushID (name);
+
+        if (ImGui::BeginCombo ("##choice", registry.valid (value) ? name_of (registry, value).c_str () : "None", ImGuiComboFlags_NoArrowButton | ImGuiComboFlags_HeightLarge))
         {
-            const Name * label = registry.try_get< Name >(entity);
-            return (label ? label->value : std::string("Entity")) + "  #" + std::to_string (entity::index_of (entity));
-        };
+            if (ImGui::Selectable ("None", !registry.valid (value))) value = null_entity;
 
-        if (!ImGui::BeginCombo (pretty (name).c_str (), registry.valid (value) ? label_of (value).c_str () : "(none)")) return;
+            registry.each ([&] (Entity entity)
+            {
+                ImGui::PushID (int(entity));
 
-        if (ImGui::Selectable ("(none)", !registry.valid (value))) value = null_entity;
+                const Look look = look_of (registry, entity);
 
-        registry.each ([&] (Entity entity)
+                if (ui::menu_item (look.icon, look.tint, name_of (registry, entity).c_str (), nullptr, entity == value)) value = entity;
+
+                ImGui::PopID ();
+            });
+
+            ImGui::EndCombo ();
+        }
+
+        // From the hierarchy.
+
+        if (ImGui::BeginDragDropTarget ())
         {
-            if (registry.has< Name >(entity) && ImGui::Selectable (label_of (entity).c_str (), entity == value)) value = entity;
-        });
+            if (const ImGuiPayload * payload = ImGui::AcceptDragDropPayload ("entity")) value = *static_cast< const Entity * >(payload->Data);
+            ImGui::EndDragDropTarget ();
+        }
 
-        ImGui::EndCombo ();
+        ImGui::PopID ();
     }
 
 }

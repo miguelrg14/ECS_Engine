@@ -40,9 +40,10 @@ namespace engine
         event_system    (events),
         render_system   (registry, renderer, window),
         particle_system (registry, renderer, render_system),
-        debug_ui_system (registry, kernel, window, input, input_system, renderer, render_system, physics_system, collision_system),
+        debug_ui_system (registry, window, input_system, renderer, render_system),
         editor          (registry, kernel, window, scene, resources, renderer, render_system, debug_ui_system),
-        tools_panel     (console, log, resources, audio, editor),
+        workspace       ({ registry, kernel, window, scene, types, resources, audio, renderer, render_system,
+                           physics_system, collision_system, debug_ui_system, editor, console, log }),
         present_system  (window)
     {
         resources.set_jobs (jobs);
@@ -51,9 +52,7 @@ namespace engine
         register_engine_types (types);
         script_system.set_scene (scene);
         script_system.set_audio (audio);
-        debug_ui_system.set_editor (types, resources, editor);
-        debug_ui_system.set_panel  (tools_panel);
-        editor         .set_panel  (tools_panel);
+        debug_ui_system.set_editor (editor, workspace);
 
         add_engine_commands (*this);
 

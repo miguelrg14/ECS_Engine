@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include <glm/vec4.hpp>
 
 namespace engine
@@ -15,6 +17,9 @@ namespace engine
         void set_clear_color  (const glm::vec4 & color);
         void clear            ();
         void set_viewport     (int x, int y, int width, int height);
+
+        /// What is drawn next goes there, over the whole of it. 0 is the window.
+        void set_output       (std::uint32_t framebuffer, int width, int height);
 
         void set_depth_test   (bool enabled);
         void set_face_culling (bool enabled);

@@ -163,6 +163,7 @@ namespace engine
 
         if (path == "cube" ) return meshes.emplace (path, Mesh::create_cube  ()   ).first->second;
         if (path == "plane") return meshes.emplace (path, Mesh::create_plane (1.f)).first->second;
+        if (path == "sphere") return meshes.emplace (path, Mesh::create_sphere ()).first->second;
 
         return meshes.emplace (path, load_obj (root + path)).first->second;
     }

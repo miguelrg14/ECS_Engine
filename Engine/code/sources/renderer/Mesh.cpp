@@ -4,9 +4,11 @@
 #include "renderer/Mesh.hpp"
 
 #include <glad/glad.h>
+#include <glm/gtc/constants.hpp>
 #include <glm/common.hpp>
 #include <glm/mat4x4.hpp>
 #include <cstddef>
+#include <cmath>
 
 namespace engine
 {
@@ -154,6 +156,35 @@ namespace engine
         };
 
         const std::vector< std::uint32_t > indices { 0, 1, 2, 0, 2, 3 };
+
+        return std::make_shared< Mesh >(vertices, indices);
+    }
+
+    std::shared_ptr< Mesh > Mesh::create_sphere ()
+    {
+        constexpr int rows = 24, columns = 32;
+
+        std::vector< Vertex >        vertices;
+        std::vector< std::uint32_t > indices;
+
+        for (int row = 0; row <= rows; ++row)
+        {
+            for (int column = 0; column <= columns; ++column)
+            {
+                const float u = float(column) / columns, v = float(row) / rows;
+                const float around = u * glm::two_pi< float >(), up = (v - 0.5f) * glm::pi< float >();
+
+                const glm::vec3 point (std::cos (up) * std::sin (around), std::sin (up), std::cos (up) * std::cos (around));
+
+                vertices.push_back ({ point * 0.5f, point, { u * 2.f, v } });
+
+                if (row == rows || column == columns) continue;
+
+                const auto first = std::uint32_t(row * (columns + 1) + column), above = first + columns + 1;
+
+                indices.insert (indices.end (), { first, first + 1, above, above, first + 1, above + 1 });
+            }
+        }
 
         return std::make_shared< Mesh >(vertices, indices);
     }

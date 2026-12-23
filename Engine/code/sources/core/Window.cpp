@@ -36,6 +36,7 @@ namespace engine
         Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI;
 
         if (settings.resizable) flags |= SDL_WINDOW_RESIZABLE;
+        if (settings.maximized) flags |= SDL_WINDOW_MAXIMIZED;
 
         window_handle = SDL_CreateWindow
         (

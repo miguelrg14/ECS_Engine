@@ -125,6 +125,12 @@ namespace engine
         }
 
         template< typename T >
+        const T * try_get (Entity entity) const
+        {
+            return has< T >(entity) ? &find_pool< T >()->get (entity) : nullptr;
+        }
+
+        template< typename T >
         std::size_t count () const
         {
             const Component_Pool< T > * found = find_pool< T >();

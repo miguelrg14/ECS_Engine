@@ -437,3 +437,6 @@ benchmark.csv
 
 # Traces of the profiler
 profile.json
+
+# Places of the windows of the editor
+editor.ini

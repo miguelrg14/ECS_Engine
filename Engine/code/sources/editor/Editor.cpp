@@ -3,15 +3,14 @@
 
 #include "editor/Editor.hpp"
 
-#include "Asset_Drag.hpp"
+#include "Look.hpp"
+#include "Widgets.hpp"
 
 #include "components.hpp"
 #include "core/Kernel.hpp"
 #include "core/Log.hpp"
 #include "core/Window.hpp"
 #include "editor/Asset_List.hpp"
-#include "editor/Tools_Panel.hpp"
-#include "editor/Ui_Archive.hpp"
 #include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
 #include "systems/Debug_UI_System.hpp"
@@ -28,6 +27,7 @@
 #include <cmath>
 #include <exception>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 namespace engine
@@ -113,6 +113,24 @@ namespace engine
             return material;
         }
 
+        /// The one of the objects that are created from a menu.
+        std::shared_ptr< Material > plain_material (Resource_Manager & resources)
+        {
+            const std::string name  = "plain";
+            const auto        names = resources.material_names ();
+
+            if (std::ranges::find (names, name) != names.end ()) return resources.material (name);
+
+            auto material       = std::make_shared< Material >();
+            material->shader    = resources.shader ("lit");
+            material->color     = glm::vec3(0.82f);
+            material->roughness = 0.6f;
+
+            resources.add_material (name, material);
+
+            return material;
+        }
+
     }
 
     Editor::Editor
@@ -150,7 +168,9 @@ namespace engine
         if (mode == Mode::editing) { record_changes (); before_playing = take_snapshot (); edit_camera = camera; has_edit_camera = true; }
 
         gizmo.cancel ();
-        mode = Mode::playing;
+        camera_goal.reset ();
+        flying = false;
+        mode   = Mode::playing;
         kernel.set_simulation_running (true);
         render_system.set_free_view (std::nullopt);
     }
@@ -162,12 +182,15 @@ namespace engine
         mode = Mode::paused;
         kernel.set_simulation_running (false);
         window.set_mouse_captured (false);
+        debug_ui.set_visible (true);
         take_game_camera ();
     }
 
     void Editor::stop ()
     {
         if (mode == Mode::editing) return;
+
+        camera_goal.reset ();
 
         if (has_edit_camera) camera = edit_camera;
         else                 take_game_camera ();
@@ -272,12 +295,54 @@ namespace engine
         };
     }
 
+    void Editor::create_scene ()
+    {
+        if (mode != Mode::editing) stop ();
+
+        next_frame = [this]
+        {
+            scene.from_text (R"({ "entities": [
+                { "id": 0, "components": { "Name": { "value": "Environment" }, "Environment": { "physical_sky": true, "sky_brightness": 1.6 } } },
+                { "id": 1, "components": { "Name": { "value": "Sun" },    "Transform": { "position": [0, 8, 0], "rotation": [-0.40, 0.29, 0.13, 0.86] }, "Directional_Light": { "color": [1, 0.95, 0.86], "intensity": 3 } } },
+                { "id": 2, "components": { "Name": { "value": "Camera" }, "Transform": { "position": [0, 3, 9], "rotation": [-0.13, 0, 0, 0.991] }, "Camera": { "active": true } } },
+                { "id": 3, "components": { "Name": { "value": "Floor" },  "Transform": { "scale": [30, 1, 30] }, "Mesh_Renderer": { "mesh": "plane", "visible": true },
+                                           "Box_Collider": { "half_extents": [0.5, 0.5, 0.5], "offset": [0, -0.5, 0], "is_static": true } } } ] })");
+
+            scene.set_path ("");
+
+            registry.get< Mesh_Renderer >(scene.find ("Floor")).material = plain_material (resources);
+
+            undo_steps.clear ();
+            redo_steps.clear ();
+
+            debug_ui.set_selected (null_entity);
+
+            camera         = {};
+            before_playing = {};
+            saved          = {};
+            current        = take_snapshot ();
+        };
+    }
+
+    void Editor::save_as (const std::string & path)
+    {
+        const std::string before = scene.get_path ();
+
+        scene.set_path (path);
+        save ();
+
+        // It could not be written: the scene is still the other one.
+        if (has_unsaved_changes ()) scene.set_path (before);
+    }
+
     void Editor::save ()
     {
         if (mode != Mode::editing) { log_warning ("Editor: stop the game before saving"); return; }
 
         try
         {
+            if (scene.get_path ().empty ()) throw std::runtime_error ("this scene needs a name: File, Save as");
+
             record_changes ();
             scene    .save           (scene.get_path ());
             resources.save_materials ("materials.json");
@@ -293,13 +358,15 @@ namespace engine
     // ------------------------------------------------------------------------
     // Every frame
 
-    void Editor::update (float delta_time)
+    void Editor::begin_frame (float delta_time)
     {
         if (next_frame)
         {
             try { std::exchange (next_frame, nullptr) (); }
             catch (const std::exception & exception) { log_error ("Editor: %s", exception.what ()); }
         }
+
+        if (std::exchange (stops_soon, false)) stop ();          // here the camera of the game has already been used once
 
         reload_timer += delta_time;
 
@@ -310,28 +377,30 @@ namespace engine
         }
 
         handle_shortcuts ();
+    }
 
-        if (!debug_ui.is_visible ()) return;
-
-        draw_toolbar ();
+    void Editor::draw_in_view (const View_Area & given_area, float delta_time)
+    {
+        area = given_area;
 
         if (mode == Mode::playing) return;
 
         move_camera (delta_time);
-        draw_labels ();
+
+        if (show_labels) draw_labels ();
 
         const Entity      selected  = debug_ui.get_selected ();
         Transform       * transform = registry.try_get< Transform >(selected);
-        const bool        free      = !ImGui::GetIO ().WantCaptureMouse && !ImGui::IsMouseDown (ImGuiMouseButton_Right);
+        const bool        free      = area.hovered && !flying;
 
-        over_gizmo = false;
+        bool over_gizmo = false;
 
         if (transform)
         {
             const Transform * parent = registry.try_get< Transform >(transform->parent);
 
             over_gizmo = gizmo.update (*transform, parent ? parent->world : glm::mat4(1.f),
-                                       renderer.get_frame ().view, renderer.get_frame ().projection, free);
+                                       renderer.get_frame ().view, renderer.get_frame ().projection, area, free);
         }
         else
         {
@@ -340,8 +409,11 @@ namespace engine
 
         if (free && !over_gizmo && ImGui::IsMouseClicked (ImGuiMouseButton_Left)) pick ();
 
-        accept_drop ();
+        draw_compass ();
+    }
 
+    void Editor::end_frame ()
+    {
         // A change is recorded when it ends: dragging a slider is one step, not one per frame.
 
         const bool busy = ImGui::IsAnyItemActive () || gizmo.is_dragging ();
@@ -364,24 +436,28 @@ namespace engine
         {
             if (ImGui::IsKeyPressed (ImGuiKey_Z)) undo ();
             if (ImGui::IsKeyPressed (ImGuiKey_Y)) redo ();
-            if (ImGui::IsKeyPressed (ImGuiKey_S, false)) save ();
+            if (ImGui::IsKeyPressed (ImGuiKey_S, false) && !scene.get_path ().empty ()) save ();        // without a name, the menu asks for one
             if (ImGui::IsKeyPressed (ImGuiKey_D, false)) duplicate ();
             return;
         }
 
-        if (ImGui::IsMouseDown (ImGuiMouseButton_Right)) return;            // the same keys fly the camera
+        if (flying) return;                                                 // the same keys fly the camera
 
         if (ImGui::IsKeyPressed (ImGuiKey_W, false)) gizmo.mode = Gizmo::Mode::move;
         if (ImGui::IsKeyPressed (ImGuiKey_E, false)) gizmo.mode = Gizmo::Mode::rotate;
         if (ImGui::IsKeyPressed (ImGuiKey_R, false)) gizmo.mode = Gizmo::Mode::scale;
         if (ImGui::IsKeyPressed (ImGuiKey_F, false)) focus ();
 
-        if (ImGui::IsKeyPressed (ImGuiKey_Delete, false) && registry.valid (debug_ui.get_selected ()))
-        {
-            destroy_branch (registry, debug_ui.get_selected ());
-            debug_ui.set_selected (null_entity);
-            if (mode == Mode::editing) record_changes ();
-        }
+        if (ImGui::IsKeyPressed (ImGuiKey_Delete, false)) remove_selected ();
+    }
+
+    void Editor::remove_selected ()
+    {
+        if (!registry.valid (debug_ui.get_selected ())) return;
+
+        destroy_branch (registry, debug_ui.get_selected ());
+        debug_ui.set_selected (null_entity);
+        mark_changed ();
     }
 
     void Editor::duplicate ()
@@ -389,7 +465,7 @@ namespace engine
         if (!registry.valid (debug_ui.get_selected ())) return;
 
         debug_ui.set_selected (scene.duplicate (debug_ui.get_selected ()));
-        if (mode == Mode::editing) record_changes ();
+        mark_changed ();
     }
 
     void Editor::focus ()
@@ -400,14 +476,65 @@ namespace engine
 
         const glm::vec3 forward = orientation (camera.yaw, camera.pitch) * glm::vec3(0.f, 0.f, -1.f);
 
-        camera.position = box.center - forward * std::clamp (glm::length (box.half) * 3.f, 2.f, 60.f);
+        Free_Camera goal = camera;
+        goal.position = box.center - forward * std::clamp (glm::length (box.half) * 3.f, 2.f, 60.f);
+        go_to (goal);
+    }
+
+    void Editor::go_to (const Free_Camera & goal)
+    {
+        // The short way round.
+        camera.yaw += std::round ((goal.yaw - camera.yaw) / 360.f) * 360.f;
+        camera_goal = goal;
+    }
+
+    void Editor::look_from (const glm::vec3 & side)
+    {
+        // Around what is selected, if there is something, or else around a point ahead.
+
+        const glm::vec3 forward = orientation (camera.yaw, camera.pitch) * glm::vec3(0.f, 0.f, -1.f);
+
+        glm::vec3 center = camera.position + forward * 12.f;
+
+        if (registry.has< Transform >(debug_ui.get_selected ())) center = box_of (registry, debug_ui.get_selected ()).center;
+
+        Free_Camera goal = camera;
+        goal.position = center + side * std::max (glm::distance (camera.position, center), 2.f);
+        goal.pitch    = glm::degrees (std::asin (std::clamp (-side.y, -1.f, 1.f))) * 0.99f;
+        if (std::abs (side.y) < 0.9f) goal.yaw = glm::degrees (std::atan2 (side.x, side.z));
+
+        go_to (goal);
     }
 
     void Editor::move_camera (float delta_time)
     {
         const ImGuiIO & io = ImGui::GetIO ();
 
-        if (ImGui::IsMouseDown (ImGuiMouseButton_Right) && !io.WantCaptureMouse)
+        if (area.hovered && ImGui::IsMouseClicked (ImGuiMouseButton_Right)) flying = true;
+        if (!ImGui::IsMouseDown (ImGuiMouseButton_Right))                   flying = false;
+
+        const bool zooms = area.hovered && io.MouseWheel != 0.f;
+
+        if (flying || zooms) camera_goal.reset ();
+
+        if (camera_goal)
+        {
+            const float part = 1.f - std::exp (-delta_time * 14.f);
+
+            camera.position = glm::mix (camera.position, camera_goal->position, part);
+            camera.yaw      = glm::mix (camera.yaw,      camera_goal->yaw,      part);
+            camera.pitch    = glm::mix (camera.pitch,    camera_goal->pitch,    part);
+
+            if (glm::distance (camera.position, camera_goal->position) < 0.005f && std::abs (camera.yaw - camera_goal->yaw) + std::abs (camera.pitch - camera_goal->pitch) < 0.05f)
+            {
+                camera.position = camera_goal->position;
+                camera.yaw      = camera_goal->yaw;
+                camera.pitch    = camera_goal->pitch;
+                camera_goal.reset ();
+            }
+        }
+
+        if (flying)
         {
             camera.yaw   -= io.MouseDelta.x * 0.2f;
             camera.pitch  = std::clamp (camera.pitch - io.MouseDelta.y * 0.2f, -89.f, 89.f);
@@ -425,7 +552,7 @@ namespace engine
             if (glm::length (direction) > 0.f) camera.position += orientation (camera.yaw, camera.pitch) * glm::normalize (direction) * speed * delta_time;
         }
 
-        if (!io.WantCaptureMouse) camera.position += orientation (camera.yaw, camera.pitch) * glm::vec3(0.f, 0.f, -1.f) * io.MouseWheel;
+        if (zooms) camera.position += orientation (camera.yaw, camera.pitch) * glm::vec3(0.f, 0.f, -1.f) * io.MouseWheel;
 
         const glm::mat4 placement = glm::translate (glm::mat4(1.f), camera.position) * glm::mat4_cast (orientation (camera.yaw, camera.pitch));
 
@@ -434,10 +561,10 @@ namespace engine
 
     std::pair< Entity, glm::vec3 > Editor::find_under_mouse () const
     {
-        const ImGuiIO         & io    = ImGui::GetIO ();
+        const ImVec2            mouse = ImGui::GetIO ().MousePos;
         const Renderer::Frame & frame = renderer.get_frame ();
 
-        const Ray ray = ray_through_screen ({ io.MousePos.x / io.DisplaySize.x, io.MousePos.y / io.DisplaySize.y }, frame.view, frame.projection);
+        const Ray ray = ray_through_screen (area.to_unit ({ mouse.x, mouse.y }), frame.view, frame.projection);
 
         Entity found    = null_entity;
         float  distance = 1e9f;
@@ -458,57 +585,35 @@ namespace engine
         return { null_entity, ray.at (to_ground > 0.f && to_ground < 100.f ? to_ground : 10.f) };
     }
 
-    void Editor::accept_drop ()
+    void Editor::drop (const Asset & asset)
     {
-        // Windows take what is dropped on them. This is for the rest of the screen, the scene.
-
-        if (!ImGui::IsMouseReleased (ImGuiMouseButton_Left)) return;
-        if (ImGui::IsWindowHovered (ImGuiHoveredFlags_AnyWindow | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)) return;
-
-        const std::optional< Asset > asset = get_dragged_asset ();
-
-        if (!asset) return;
-
         const auto [entity, point] = find_under_mouse ();
 
-        if (asset->type == Asset_Type::material)
+        if (asset.type == Asset_Type::material)
         {
             Mesh_Renderer * mesh_renderer = registry.try_get< Mesh_Renderer >(entity);
 
             if (!mesh_renderer) return;
 
-            mesh_renderer->material = resources.material (asset->path);
+            mesh_renderer->material = resources.material (asset.path);
             debug_ui.set_selected (entity);
         }
-        else if (const Entity placed = place (*asset, point); placed != null_entity)
+        else if (const Entity placed = place (asset, point); placed != null_entity)
         {
             debug_ui.set_selected (placed);
         }
+
+        mark_changed ();
     }
 
     void Editor::place_and_select (const Asset & asset)
     {
         if (const Entity placed = place (asset); placed != null_entity) debug_ui.set_selected (placed);
+
+        mark_changed ();
     }
 
-    void Editor::edit_material (Material & material)
-    {
-        Ui_Archive archive (registry, &resources);
-
-        archive.field ("albedo",       material.albedo,       Texture_Use::color   );
-        archive.field ("normal_map",   material.normal_map,   Texture_Use::normal  );
-        archive.field ("surface_map",  material.surface_map,  Texture_Use::surface );
-        archive.field ("emission_map", material.emission_map, Texture_Use::emission);
-
-        ImGui::ColorEdit3  ("Color",     glm::value_ptr (material.color), ImGuiColorEditFlags_NoInputs);
-        ImGui::DragFloat2  ("Tiling",    glm::value_ptr (material.uv_tiling), 0.05f);
-        ImGui::SliderFloat ("Relief",    &material.normal_strength, 0.f, 3.f);
-        ImGui::SliderFloat ("Metallic",  &material.metallic,  0.f, 1.f);
-        ImGui::SliderFloat ("Roughness", &material.roughness, 0.f, 1.f);
-        ImGui::SliderFloat ("Emission",  &material.emission,  0.f, 10.f);
-    }
-
-    Entity Editor::place (const Asset & asset)
+    glm::vec3 Editor::find_place_ahead () const
     {
         const glm::mat4 placement = glm::inverse (renderer.get_frame ().view);
 
@@ -516,8 +621,63 @@ namespace engine
 
         const float to_ground = ray.direction.y < 0.f ? -ray.origin.y / ray.direction.y : -1.f;
 
-        return place (asset, ray.at (to_ground > 0.f && to_ground < 15.f ? to_ground : 8.f));
+        return ray.at (to_ground > 0.f && to_ground < 15.f ? to_ground : 8.f);
     }
+
+    Entity Editor::create (Object object, Entity parent)
+    {
+        static constexpr const char * names[] = { "Entity", "Cube", "Sphere", "Plane", "Light", "Sun", "Camera", "Sound", "Particles", "Environment" };
+
+        const Entity entity = registry.create ();
+
+        registry.add< Name >(entity, names[std::size_t(object)]);
+
+        if (object == Object::environment)
+        {
+            registry.add< Environment_Component >(entity);
+        }
+        else
+        {
+            Transform & transform = registry.add< Transform >(entity);
+
+            if (registry.has< Transform >(parent)) transform.parent   = parent;
+            else                                   transform.position = find_place_ahead ();
+
+            const auto draws = [&] (const char * mesh) { registry.add< Mesh_Renderer >(entity, resources.mesh (mesh), plain_material (resources)); };
+
+            // Resting on the floor.
+            const bool on_floor = transform.parent == null_entity;
+
+            switch (object)
+            {
+                case Object::cube:      draws ("cube");   if (on_floor) transform.position.y += 0.5f; registry.add< Box_Collider >(entity); break;
+                case Object::sphere:    draws ("sphere"); if (on_floor) transform.position.y += 0.5f; registry.add< Box_Collider >(entity); break;
+                case Object::plane:     draws ("plane");  transform.scale = glm::vec3(5.f, 1.f, 5.f); break;
+                case Object::light:     registry.add< Light_Component   >(entity); if (on_floor) transform.position.y += 2.5f; break;
+                case Object::sun:       registry.add< Directional_Light >(entity); transform.rotation = glm::quat (glm::radians (glm::vec3(-45.f, 35.f, 0.f))); break;
+                case Object::sound:     registry.add< Audio_Source      >(entity); break;
+                case Object::particles: registry.add< Particle_Emitter  >(entity); break;
+
+                case Object::camera:
+                {
+                    // Sees what the editor sees, and waits for its turn.
+                    registry.add< Camera_Component >(entity).active = false;
+
+                    if (on_floor) { transform.position = camera.position; transform.rotation = orientation (camera.yaw, camera.pitch); }
+                    break;
+                }
+
+                default: break;
+            }
+        }
+
+        debug_ui.set_selected (entity);
+        mark_changed ();
+
+        return entity;
+    }
+
+    Entity Editor::place (const Asset & asset) { return place (asset, find_place_ahead ()); }
 
     Entity Editor::place (const Asset & asset, const glm::vec3 & point)
     {
@@ -529,6 +689,17 @@ namespace engine
 
                 if (Transform * transform = registry.try_get< Transform >(root)) transform->position = point;
                 return root;
+            }
+
+            if (asset.type == Asset_Type::sound)
+            {
+                const Entity source = registry.create ();
+
+                registry.add< Name         >(source, asset.get_name ());
+                registry.add< Transform    >(source).position = point + glm::vec3(0.f, 0.5f, 0.f);
+                registry.add< Audio_Source >(source).sound    = resources.sound (asset.path);
+
+                return source;
             }
 
             if (asset.type != Asset_Type::model)
@@ -609,10 +780,11 @@ namespace engine
 
     void Editor::draw_labels ()
     {
-        // Lights, cameras and empty entities cannot be seen: their name marks where they are.
+        // Lights, cameras and empty entities cannot be seen: an icon and their name mark where they are.
 
-        const Renderer::Frame & frame   = renderer.get_frame ();
-        const ImVec2            display = ImGui::GetIO ().DisplaySize;
+        const Renderer::Frame & frame = renderer.get_frame ();
+        ImDrawList            & list  = *ImGui::GetWindowDrawList ();
+        const float             size  = ui::em () * 1.35f;
 
         registry.view< Transform, Name >().each ([&] (Entity entity, const Transform & transform, const Name & name)
         {
@@ -621,82 +793,91 @@ namespace engine
             const glm::vec4 clip = frame.projection * frame.view * glm::vec4(transform.get_world_position (), 1.f);
             if (clip.w < 0.1f) return;
 
-            const ImVec2 point ((clip.x / clip.w * 0.5f + 0.5f) * display.x, (0.5f - clip.y / clip.w * 0.5f) * display.y);
+            const glm::vec2 point = area.to_screen (glm::vec2(clip) / clip.w);
+            const Look      look  = look_of (registry, entity);
+            const bool      is_on = entity == debug_ui.get_selected ();
+            const ImVec2    text  = ImGui::CalcTextSize (name.value.c_str ());
 
-            ImGui::GetBackgroundDrawList ()->AddCircleFilled (point, 4.f, IM_COL32(255, 220, 120, 255));
-            ImGui::GetBackgroundDrawList ()->AddText ({ point.x + 8.f, point.y - 8.f }, IM_COL32(255, 235, 190, 255), name.value.c_str ());
+            const ImVec2 corner (point.x - size * 0.5f, point.y - size * 0.5f);
+
+            // A dark pill under it: the scene can have any colour.
+            list.AddRectFilled ({ corner.x - 4.f, corner.y - 3.f }, { corner.x + size + text.x + 12.f, corner.y + size + 3.f }, is_on ? ui::color (look.tint, 0.85f) : IM_COL32(12, 10, 24, 150), size);
+
+            const ImU32 front = is_on ? ui::color (choose_text_color (ui::theme ().get (look.tint))) : IM_COL32(255, 255, 255, 235);
+
+            ui::draw_icon (list, look.icon, corner, size, is_on ? front : ui::color (look.tint));
+            list.AddText  ({ corner.x + size + 5.f, point.y - text.y * 0.5f }, front, name.value.c_str ());
         });
     }
 
-    void Editor::draw_toolbar ()
+    void Editor::draw_compass ()
     {
-        const ImVec2 display = ImGui::GetIO ().DisplaySize;
+        // The axes of the world as the camera sees them. A click looks from that side.
 
-        ImGui::SetNextWindowPos ({ display.x * 0.5f, display.y - 10.f }, ImGuiCond_Always, { 0.5f, 1.f });
+        const float     radius = ui::em () * 2.9f, ball = ui::em () * 0.62f;
+        const glm::vec2 center (area.position.x + area.size.x - radius - ui::em (), area.position.y + radius + ui::em ());
 
-        const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing;
+        if (area.size.x < radius * 5.f || area.size.y < radius * 4.f) return;
 
-        if (!ImGui::Begin ("Editor", nullptr, flags)) { ImGui::End (); return; }
+        const glm::mat3 view  = glm::mat3(renderer.get_frame ().view);
+        const ImVec2    mouse = ImGui::GetIO ().MousePos;
 
-        const bool editing = mode == Mode::editing;
+        struct Tip { glm::vec3 side; glm::vec2 point; float depth; int axis; bool positive; };
 
-        if (ImGui::Button (editing ? "Play  F2" : "Stop  F2")) { if (editing) play (); else stop (); }
+        std::vector< Tip > tips;
 
-        ImGui::SameLine ();
-        ImGui::BeginDisabled (editing);
-        if (ImGui::Button (mode == Mode::paused ? "Resume  F3" : "Pause  F3")) { if (mode == Mode::paused) play (); else pause (); }
-        ImGui::SameLine ();
-        ImGui::BeginDisabled (mode != Mode::paused);
-        if (ImGui::Button ("Step")) kernel.step_simulation ();
-        ImGui::EndDisabled ();
-        ImGui::EndDisabled ();
-
-        ImGui::SameLine (0.f, 20.f);
-        ImGui::BeginDisabled (!editing || undo_steps.empty ());
-        if (ImGui::Button ("Undo")) undo ();
-        ImGui::EndDisabled ();
-        ImGui::SameLine ();
-        ImGui::BeginDisabled (!editing || redo_steps.empty ());
-        if (ImGui::Button ("Redo")) redo ();
-        ImGui::EndDisabled ();
-        ImGui::SameLine ();
-        ImGui::BeginDisabled (!editing);
-        if (ImGui::Button (has_unsaved_changes () ? "Save *###save" : "Save###save")) save ();
-        ImGui::EndDisabled ();
-
-        if (panel)
+        for (int axis = 0; axis < 3; ++axis)
         {
-            ImGui::SameLine (0.f, 20.f);
-            if (ImGui::Button ("Panel")) panel->set_open (!panel->is_open ());
-            if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("Console, profiler and assets.\nAlso with the key to the left of the 1");
+            for (const float sign : { 1.f, -1.f })
+            {
+                glm::vec3 side (0.f);
+                side[axis] = sign;
+
+                const glm::vec3 seen = view * side;
+
+                tips.push_back ({ side, center + glm::vec2(seen.x, -seen.y) * (radius - ball), seen.z, axis, sign > 0.f });
+            }
         }
 
-        ImGui::BeginDisabled (mode == Mode::playing);
+        std::ranges::sort (tips, {}, &Tip::depth);                          // the nearest at the end, on top
 
-        const auto choice = [this] (const char * label, Gizmo::Mode value)
+        ImGui::SetCursorScreenPos ({ center.x - radius, center.y - radius });
+
+        const bool pressed = ImGui::InvisibleButton ("compass", { radius * 2.f, radius * 2.f });
+        const bool hovered = ImGui::IsItemHovered ();
+
+        const Tip * chosen = nullptr;
+        if (hovered) for (const Tip & tip : tips) if (glm::distance (tip.point, glm::vec2(mouse.x, mouse.y)) < ball * 1.3f) chosen = &tip;
+
+        ImDrawList & list = *ImGui::GetWindowDrawList ();
+
+        list.AddCircleFilled ({ center.x, center.y }, radius, IM_COL32(12, 10, 24, hovered ? 150 : 90));
+
+        static constexpr Tint         tints[] = { Tint::red, Tint::green, Tint::blue };
+        static constexpr const char * names[] = { "X", "Y", "Z" };
+
+        for (const Tip & tip : tips)
         {
-            if (ImGui::RadioButton (label, gizmo.mode == value)) gizmo.mode = value;
-            ImGui::SameLine ();
-        };
+            const float strength = 0.55f + 0.45f * std::clamp (tip.depth + 0.5f, 0.f, 1.f);
+            const ImU32 color    = ui::color (tints[tip.axis], &tip == chosen ? 1.f : strength);
 
-        choice ("Move  W",   Gizmo::Mode::move  );
-        choice ("Rotate  E", Gizmo::Mode::rotate);
-        choice ("Scale  R",  Gizmo::Mode::scale );
+            if (tip.positive)
+            {
+                list.AddLine         ({ center.x, center.y }, { tip.point.x, tip.point.y }, color, 2.5f);
+                list.AddCircleFilled ({ tip.point.x, tip.point.y }, ball, color);
 
-        ImGui::Checkbox ("Local", &gizmo.local);
-        ImGui::EndDisabled ();
-
-        ImGui::SameLine ();
-        ImGui::TextDisabled ("(keys)");
-
-        if (ImGui::IsItemHovered ())
-        {
-            ImGui::SetTooltip ("Right mouse + WASD QE   fly, Shift faster\nWheel                   forwards and backwards\n"
-                               "Click                   select; again, a part of it\nF                       go to the selection\n"
-                               "Ctrl while dragging     snap\nCtrl+D  Del             duplicate, delete\nCtrl+Z  Ctrl+Y  Ctrl+S  undo, redo, save");
+                const ImVec2 text = ImGui::CalcTextSize (names[tip.axis]);
+                list.AddText ({ tip.point.x - text.x * 0.5f, tip.point.y - text.y * 0.5f }, ui::color (choose_text_color (ui::theme ().get (tints[tip.axis]))), names[tip.axis]);
+            }
+            else
+            {
+                list.AddCircleFilled ({ tip.point.x, tip.point.y }, ball * 0.8f, ui::color (tints[tip.axis], &tip == chosen ? 0.9f : 0.25f));
+                list.AddCircle       ({ tip.point.x, tip.point.y }, ball * 0.8f, color, 0, 1.5f);
+            }
         }
 
-        ImGui::End ();
+        if (chosen && pressed) look_from (chosen->side);
+        if (chosen)            ImGui::SetTooltip ("Look from %s%s", chosen->positive ? "" : "-", names[chosen->axis]);
     }
 
 }

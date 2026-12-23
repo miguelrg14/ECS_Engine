@@ -4,10 +4,12 @@
 #pragma once
 
 #include "Gizmo.hpp"
+#include "View_Area.hpp"
 #include "ecs/Registry.hpp"
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,7 +27,6 @@ namespace engine
     class Renderer;
     class Resource_Manager;
     class Scene;
-    class Tools_Panel;
     class Window;
 
     struct Asset;
@@ -44,6 +45,9 @@ namespace engine
     public:
 
         enum class Mode { playing, paused, editing };
+
+        /// What the menus can create.
+        enum class Object { empty, cube, sphere, plane, light, sun, camera, sound, particles, environment };
 
     private:
 
@@ -72,17 +76,21 @@ namespace engine
         Renderer         & renderer;
         Render_System    & render_system;
         Debug_UI_System  & debug_ui;
-        Tools_Panel      * panel = nullptr;
 
         Mode        mode = Mode::playing;
         Snapshot    before_playing;             // empty when the program started playing
         Free_Camera camera;
+        bool        stops_soon      = false;
         bool        has_edit_camera = false;    // false until the first time in edit mode
         Free_Camera edit_camera;
+        bool        flying = false;             // with the right button, since it was over the scene
 
-        Gizmo gizmo;
-        bool  was_busy   = false;               // a widget or the gizmo was being used in the last frame
-        bool  over_gizmo = false;
+        std::optional< Free_Camera > camera_goal;               // the camera is on its way there
+
+        Gizmo     gizmo;
+        View_Area area;
+        bool      was_busy    = false;          // a widget or the gizmo was being used in the last frame
+        bool      show_labels = true;
 
         Snapshot                current;
         Snapshot                saved;          // as it is in the files; empty while it is not known
@@ -106,8 +114,19 @@ namespace engine
         /// Called by Debug_UI_System once ImGui is ready.
         void initialize ();
 
-        /// Called by Debug_UI_System every frame, after its own windows.
-        void update (float delta_time);
+        /// Starts with the scene stopped, ready to edit, instead of playing.
+        void start_stopped () { stops_soon = true; }
+
+        // Called every frame, in this order.
+
+        /// Before the windows: what was left for this frame, files that changed, shortcuts.
+        void begin_frame  (float delta_time);
+
+        /// Inside the window of the scene: camera, handles, names, selection with the mouse.
+        void draw_in_view (const View_Area & area, float delta_time);
+
+        /// After the windows: keeps a step to undo if something changed.
+        void end_frame    ();
 
     public:
 
@@ -120,11 +139,35 @@ namespace engine
         void undo  ();
         void redo  ();
         void save  ();
+        void save_as (const std::string & path);
 
         /// Loads another scene in the next frame. What is not saved is lost.
         void open  (const std::string & path);
 
+        /// An empty scene with sky, sun, camera and floor. It has no file until it is saved with a name.
+        void create_scene ();
+
         bool has_unsaved_changes () const;
+        bool can_undo () const { return mode == Mode::editing && !undo_steps.empty (); }
+        bool can_redo () const { return mode == Mode::editing && !redo_steps.empty (); }
+
+        /// Remembers a step to undo when this frame ends, for changes made without a widget.
+        void mark_changed () { was_busy = true; }
+
+        /// Creates an object in front of the camera, or inside `parent`, and selects it.
+        Entity create (Object object, Entity parent = null_entity);
+
+        void duplicate        ();
+        void remove_selected  ();
+
+        /// Takes the camera to what is selected.
+        void focus            ();
+
+        /// Looks from that side (a unit vector) at what is in the middle of the view.
+        void look_from        (const glm::vec3 & side);
+
+        /// What was dragged to the scene, under the mouse.
+        void drop             (const Asset & asset);
 
         /// Puts an asset of the assets folder in the scene, at a point: a prefab, or a model with a
         /// material. Returns null_entity, and says why in the log, if it cannot.
@@ -135,11 +178,9 @@ namespace engine
 
         void   place_and_select (const Asset & asset);
 
-        /// Widgets for a material, inside an ImGui window.
-        void   edit_material    (Material & material);
-
-        /// The panel that the toolbar opens and closes.
-        void   set_panel (Tools_Panel & given_panel) { panel = &given_panel; }
+        Gizmo & get_gizmo        ()       { return gizmo; }
+        float & get_camera_speed ()       { return camera.speed; }
+        bool  & get_show_labels  ()       { return show_labels; }
 
         std::size_t get_undo_count () const { return undo_steps.size (); }
 
@@ -149,13 +190,14 @@ namespace engine
         void move_camera      (float delta_time);
         void take_game_camera ();
         void pick             ();
-        void accept_drop      ();
-        void draw_toolbar     ();
         void draw_labels      ();
         void draw_selection   ();
         void record_changes   ();
-        void duplicate        ();
-        void focus            ();
+        void draw_compass     ();
+        void go_to            (const Free_Camera & goal);
+
+        /// The point where something new is put.
+        glm::vec3 find_place_ahead () const;
 
         /// What is under the mouse, and where. Without an entity, the point is on the ground.
         std::pair< Entity, glm::vec3 > find_under_mouse () const;

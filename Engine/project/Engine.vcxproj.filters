@@ -318,7 +318,16 @@
     <ClInclude Include="..\code\headers\editor\Asset_List.hpp">
       <Filter>code\headers\editor</Filter>
     </ClInclude>
-    <ClInclude Include="..\code\headers\editor\Tools_Panel.hpp">
+    <ClInclude Include="..\code\headers\editor\Icons.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Theme.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\editor\View_Area.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Workspace.hpp">
       <Filter>code\headers\editor</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\animation\Model.hpp">
@@ -349,6 +358,27 @@
       <Filter>code\sources\editor</Filter>
     </ClInclude>
     <ClInclude Include="..\code\sources\editor\Thumbnails.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Hierarchy_View.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Inspector_View.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Look.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Scene_View.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Stats_View.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Widgets.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\World_View.hpp">
       <Filter>code\sources\editor</Filter>
     </ClInclude>
   </ItemGroup>
@@ -506,7 +536,34 @@
     <ClCompile Include="..\code\sources\editor\Thumbnails.cpp">
       <Filter>code\sources\editor</Filter>
     </ClCompile>
-    <ClCompile Include="..\code\sources\editor\Tools_Panel.cpp">
+    <ClCompile Include="..\code\sources\editor\Hierarchy_View.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Icons.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Inspector_View.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Look.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Scene_View.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Stats_View.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Theme.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Widgets.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Workspace.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\World_View.cpp">
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp">

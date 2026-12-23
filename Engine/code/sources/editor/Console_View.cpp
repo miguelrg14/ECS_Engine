@@ -5,7 +5,7 @@
 
 #include "core/Console.hpp"
 
-#include <imgui.h>
+#include "Widgets.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -16,17 +16,49 @@ namespace engine
 
     void Console_View::draw (bool take_keyboard)
     {
-        ImGui::SetNextItemWidth  (160.f);
-        ImGui::InputTextWithHint ("##filter", "Filter", filter, sizeof(filter));
-        ImGui::SameLine ();
-        ImGui::Checkbox ("Only warnings and errors", &only_problems);
+        if (const std::uint64_t now = log.get_version (); now != version)
+        {
+            version = now;
+            entries = log.get_entries ();
+            counts.fill (0);
+
+            for (const Log_History::Entry & entry : entries) counts[std::size_t(entry.level)] += entry.count;
+        }
+
+        // Each kind of message has a button with how many there are, which hides them.
+
+        const auto kind = [this] (Log_History::Level level, Icon icon, Tint tint, const char * help)
+        {
+            const auto place = std::size_t(level);
+
+            ImGui::PushID (int(place));
+
+            if (ui::icon_button ("kind", icon, tint, help, !hidden[place])) hidden[place] = !hidden[place];
+
+            ImGui::SameLine    (0.f, ui::em () * 0.2f);
+            ImGui::AlignTextToFramePadding ();
+            ImGui::TextColored (ui::color4 (tint, hidden[place] ? 0.4f : 1.f), "%u", counts[place]);
+            ImGui::SameLine    ();
+            ImGui::PopID       ();
+        };
+
+        kind (Log_History::Level::info,    Icon::info,    Tint::teal,   "Messages");
+        kind (Log_History::Level::warning, Icon::warning, Tint::yellow, "Warnings");
+        kind (Log_History::Level::error,   Icon::error,   Tint::red,    "Errors");
+
+        const float buttons = ImGui::GetFrameHeight () * 2.f + ImGui::GetStyle ().ItemSpacing.x * 2.f;
+
+        ImGui::SetNextItemWidth (std::max (ImGui::GetContentRegionAvail ().x - buttons, ui::em () * 4.f));
+        ui::search ("filter", filter, sizeof(filter), "Search");
         ImGui::SameLine ();
 
-        if (ImGui::SmallButton ("Clear")) log.clear ();
+        const bool copies = ui::icon_button ("copy", Icon::copy, Tint::blue, "Copy everything");
 
         ImGui::SameLine ();
 
-        if (ImGui::SmallButton ("Copy"))
+        if (ui::icon_button ("clear", Icon::trash, Tint::red, "Clear")) log.clear ();
+
+        if (copies)
         {
             std::string text;
             for (const Log_History::Entry & entry : entries) text += entry.text + '\n';
@@ -43,16 +75,22 @@ namespace engine
         for (std::size_t i = 0; i < options.size () && i < 8; ++i) shown += (i ? "   " : "") + options[i];
         if (options.size () > 8) shown += "   ...";
 
-        ImGui::TextDisabled ("%s", line[0] ? shown.c_str () : "Write help to see the commands");
+        ImGui::PushFont     (ui::monospace (), 0.f);
+        ImGui::TextDisabled ("%s", line[0] ? shown.c_str () : "Write help to see the commands. Tab completes, the arrows bring back the previous ones");
 
         const ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackHistory;
 
         if (take_keyboard) ImGui::SetKeyboardFocusHere ();
 
-        ImGui::SetNextItemWidth (-1.f);
+        ImGui::AlignTextToFramePadding ();
+        ImGui::TextColored             (ui::color4 (Tint::green), ">");
+        ImGui::SameLine                (0.f, ui::em () * 0.4f);
+        ImGui::SetNextItemWidth        (-1.f);
 
         const bool entered = ImGui::InputText ("##line", line, sizeof(line), flags,
                                                [] (ImGuiInputTextCallbackData * data) { return static_cast< Console_View * >(data->UserData)->on_key (*data); }, this);
+
+        ImGui::PopFont ();
 
         if (!entered) return;
 
@@ -71,27 +109,21 @@ namespace engine
 
     void Console_View::draw_log ()
     {
-        if (const std::uint64_t now = log.get_version (); now != version)
-        {
-            version = now;
-            entries = log.get_entries ();
-        }
-
         const float below = ImGui::GetTextLineHeightWithSpacing () + ImGui::GetFrameHeightWithSpacing ();
 
         if (ImGui::BeginChild ("log", { 0.f, -below }, ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
         {
+            ImGui::PushFont (ui::monospace (), ImGui::GetStyle ().FontSizeBase * 0.92f);
+
             for (const Log_History::Entry & entry : entries)
             {
-                const bool problem = entry.level == Log_History::Level::warning || entry.level == Log_History::Level::error;
-
-                if (only_problems && !problem) continue;
+                if (hidden[std::size_t(entry.level)]) continue;
                 if (filter[0] && entry.text.find (filter) == std::string::npos) continue;
 
-                const ImVec4 color = entry.level == Log_History::Level::error   ? ImVec4(1.f,  0.45f, 0.4f,  1.f)
-                                   : entry.level == Log_History::Level::warning ? ImVec4(1.f,  0.8f,  0.35f, 1.f)
-                                   : entry.level == Log_History::Level::command ? ImVec4(0.5f, 0.8f,  1.f,   1.f)
-                                   :                                              ImVec4(0.8f, 0.8f,  0.8f,  1.f);
+                const ImVec4 color = entry.level == Log_History::Level::error   ? ui::color4 (Tint::red)
+                                   : entry.level == Log_History::Level::warning ? ui::color4 (Tint::yellow)
+                                   : entry.level == Log_History::Level::command ? ui::color4 (Tint::green)
+                                   :                                              ui::color4 (ui::theme ().text, 0.85f);
 
                 ImGui::PushStyleColor (ImGuiCol_Text, color);
                 ImGui::TextUnformatted (entry.text.c_str ());
@@ -104,6 +136,8 @@ namespace engine
             if (to_the_end || ImGui::GetScrollY () >= ImGui::GetScrollMaxY ()) ImGui::SetScrollHereY (1.f);
 
             to_the_end = false;
+
+            ImGui::PopFont ();
         }
 
         ImGui::EndChild ();

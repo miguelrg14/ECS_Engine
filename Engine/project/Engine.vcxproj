@@ -132,7 +132,10 @@
     <ClInclude Include="..\code\headers\editor\Gizmo.hpp" />
     <ClInclude Include="..\code\headers\editor\Ui_Archive.hpp" />
     <ClInclude Include="..\code\headers\editor\Asset_List.hpp" />
-    <ClInclude Include="..\code\headers\editor\Tools_Panel.hpp" />
+    <ClInclude Include="..\code\headers\editor\Icons.hpp" />
+    <ClInclude Include="..\code\headers\editor\Theme.hpp" />
+    <ClInclude Include="..\code\headers\editor\View_Area.hpp" />
+    <ClInclude Include="..\code\headers\editor\Workspace.hpp" />
     <ClInclude Include="..\code\headers\animation\Model.hpp" />
     <ClInclude Include="..\code\headers\animation\Skeleton.hpp" />
     <ClInclude Include="..\code\headers\audio\Audio.hpp" />
@@ -143,6 +146,13 @@
     <ClInclude Include="..\code\sources\editor\Console_View.hpp" />
     <ClInclude Include="..\code\sources\editor\Profiler_View.hpp" />
     <ClInclude Include="..\code\sources\editor\Thumbnails.hpp" />
+    <ClInclude Include="..\code\sources\editor\Hierarchy_View.hpp" />
+    <ClInclude Include="..\code\sources\editor\Inspector_View.hpp" />
+    <ClInclude Include="..\code\sources\editor\Look.hpp" />
+    <ClInclude Include="..\code\sources\editor\Scene_View.hpp" />
+    <ClInclude Include="..\code\sources\editor\Stats_View.hpp" />
+    <ClInclude Include="..\code\sources\editor\Widgets.hpp" />
+    <ClInclude Include="..\code\sources\editor\World_View.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp" />
@@ -205,7 +215,16 @@
     <ClCompile Include="..\code\sources\editor\Console_View.cpp" />
     <ClCompile Include="..\code\sources\editor\Profiler_View.cpp" />
     <ClCompile Include="..\code\sources\editor\Thumbnails.cpp" />
-    <ClCompile Include="..\code\sources\editor\Tools_Panel.cpp" />
+    <ClCompile Include="..\code\sources\editor\Hierarchy_View.cpp" />
+    <ClCompile Include="..\code\sources\editor\Icons.cpp" />
+    <ClCompile Include="..\code\sources\editor\Inspector_View.cpp" />
+    <ClCompile Include="..\code\sources\editor\Look.cpp" />
+    <ClCompile Include="..\code\sources\editor\Scene_View.cpp" />
+    <ClCompile Include="..\code\sources\editor\Stats_View.cpp" />
+    <ClCompile Include="..\code\sources\editor\Theme.cpp" />
+    <ClCompile Include="..\code\sources\editor\Widgets.cpp" />
+    <ClCompile Include="..\code\sources\editor\Workspace.cpp" />
+    <ClCompile Include="..\code\sources\editor\World_View.cpp" />
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp" />
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp" />
     <ClCompile Include="..\code\sources\audio\Audio.cpp" />

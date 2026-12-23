@@ -43,6 +43,32 @@ namespace engine
         void release ();
     };
 
+    /// A texture that takes the place of the window: the editor shows the scene inside one of its own windows.
+    class Color_Target
+    {
+        std::uint32_t buffer  = 0;
+        std::uint32_t texture = 0;
+
+        int width  = 0;
+        int height = 0;
+
+    public:
+
+        Color_Target () = default;
+       ~Color_Target ();
+
+        Color_Target (const Color_Target & ) = delete;
+        Color_Target & operator = (const Color_Target & ) = delete;
+
+        /// Empties it, unless the size is the same as before.
+        void resize (int width, int height);
+
+        std::uint32_t get_buffer  () const { return buffer;  }
+        std::uint32_t get_texture () const { return texture; }        // the first row is the one at the bottom
+        int           get_width   () const { return width;   }
+        int           get_height  () const { return height;  }
+    };
+
     /// Depth of the scene seen from a light, to know what the light does not reach. It has several
     /// layers, each for one part of the scene.
     class Shadow_Map

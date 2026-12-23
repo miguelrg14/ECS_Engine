@@ -78,7 +78,7 @@ namespace engine
         /// The one that is loaded, whatever its use is; as a colour if none is. To look at it.
         std::shared_ptr< Texture > any_texture (const std::string & path);
 
-        /// "models/Umbrella.obj", "models/Fox.glb", or the built-in "cube" and "plane", one unit in size.
+        /// "models/Umbrella.obj", "models/Fox.glb", or the built-in "cube", "sphere" and "plane", one unit in size.
         std::shared_ptr< Mesh    > mesh    (const std::string & path);
 
         /// Keeps a mesh built in code (a cube, a plane) under a name of its own.

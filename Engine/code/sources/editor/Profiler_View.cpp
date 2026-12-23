@@ -3,9 +3,10 @@
 
 #include "Profiler_View.hpp"
 
+#include "Widgets.hpp"
 #include "core/Log.hpp"
 
-#include <imgui.h>
+#include <glm/common.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +30,11 @@ namespace engine
             std::uint32_t hash = 2166136261u;
             for (const char c : name) hash = (hash ^ std::uint8_t(c)) * 16777619u;
 
-            return ImColor::HSV (float(hash % 360u) / 360.f, 0.45f + float(hash / 360u % 20u) * 0.01f, 0.62f);
+            // Between two colours of the theme, a little darker so that the text is read.
+            const glm::vec3 & from = ui::theme ().tints[hash % tint_count];
+            const glm::vec3 & to   = ui::theme ().tints[(hash % tint_count + 1) % tint_count];
+
+            return ui::color (glm::mix (from, to, float(hash / 97u % 10u) * 0.05f) * 0.92f);
         }
 
         bool has_card_times (const Profiler::Frame & frame) { return !frame.lanes.empty () && frame.lanes.back ().name == "GPU"; }
@@ -44,7 +49,7 @@ namespace engine
 
         const bool recording = profiler.is_recording ();
 
-        if (ImGui::Button (recording ? "Pause###record" : "Record###record"))
+        if (ui::big_button (recording ? "Pause###record" : "Record###record", recording ? Icon::pause : Icon::record, recording ? Tint::yellow : Tint::red, { ui::em () * 6.5f, 0.f }))
         {
             profiler.set_recording (!recording);
             follow = true;
@@ -52,17 +57,27 @@ namespace engine
 
         ImGui::SameLine ();
         ImGui::AlignTextToFramePadding ();
-        ImGui::TextUnformatted ("at frames over");
+        ImGui::TextUnformatted ("Stop by itself at a slow frame");
         ImGui::SameLine ();
-        ImGui::SetNextItemWidth (70.f);
+
+        // A switch and the limit next to it: a number that says "never" does not look like something to change.
 
         float limit = profiler.get_spike_limit ();
-        if (ImGui::DragFloat ("##limit", &limit, 0.5f, 0.f, 1000.f, limit > 0.f ? "%.1f ms" : "never")) profiler.set_spike_limit (limit);
-        if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("Stops at the first frame that takes longer, to look at it.\n0: never. Drag, or double click to write.");
+        bool  stops = limit > 0.f;
+
+        if (ImGui::Checkbox ("##stops", &stops)) profiler.set_spike_limit (stops ? 20.f : 0.f);
+
+        if (stops)
+        {
+            ImGui::SameLine ();
+            ImGui::SetNextItemWidth (ui::em () * 8.f);
+            if (ImGui::SliderFloat ("##limit", &limit, 1.f, 100.f, "over %.1f ms", ImGuiSliderFlags_Logarithmic)) profiler.set_spike_limit (std::max (limit, 0.1f));
+            if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("The recording stops at the first frame that takes longer, to look at it.\nCtrl + click to write a number.");
+        }
 
         ImGui::SameLine ();
 
-        if (ImGui::Button ("Save trace"))
+        if (ui::icon_button ("trace", Icon::save, Tint::blue, "Save the frames in profile.json, for ui.perfetto.dev"))
         {
             std::ofstream file (trace_path, std::ios::binary);
             file << profiler.to_trace ();
@@ -120,12 +135,12 @@ namespace engine
         const auto & frames = Profiler::get ().get_frames ();
 
         const ImVec2 corner = ImGui::GetCursorScreenPos ();
-        const ImVec2 size (std::max (ImGui::GetContentRegionAvail ().x, 50.f), 44.f);
+        const ImVec2 size (std::max (ImGui::GetContentRegionAvail ().x, 50.f), ui::em () * 3.2f);
 
         ImGui::InvisibleButton ("history", size);
 
         ImDrawList & list = *ImGui::GetWindowDrawList ();
-        list.AddRectFilled (corner, { corner.x + size.x, corner.y + size.y }, IM_COL32(20, 22, 26, 255));
+        list.AddRectFilled (corner, { corner.x + size.x, corner.y + size.y }, ui::color (ui::theme ().deep), ui::em () * 0.4f);
 
         // Up to twice 60 frames per second, unless there is a longer one.
         float top = 1000.f / 30.f;
@@ -140,17 +155,17 @@ namespace engine
             const float height       = std::max (std::min (milliseconds / top, 1.f) * size.y, 1.f);
             const float x            = corner.x + float(i) * width;
 
-            const ImU32 color = &frames[i] == shown      ? IM_COL32(255, 255, 255, 255)
-                              : milliseconds > 1000.f/30 ? IM_COL32(230,  90,  80, 255)
-                              : milliseconds > 1000.f/60 ? IM_COL32(230, 180,  80, 255)
-                              :                            IM_COL32( 90, 170, 110, 255);
+            const ImU32 color = &frames[i] == shown      ? ui::color (ui::theme ().text)
+                              : milliseconds > 1000.f/30 ? ui::color (Tint::red)
+                              : milliseconds > 1000.f/60 ? ui::color (Tint::yellow)
+                              :                            ui::color (Tint::green);
 
             list.AddRectFilled ({ x, corner.y + size.y - height }, { x + std::max (width - 0.5f, 1.f), corner.y + size.y }, color);
         }
 
         const float line = corner.y + size.y * (1.f - 1000.f / 60.f / top);
-        list.AddLine ({ corner.x, line }, { corner.x + size.x, line }, IM_COL32(255, 255, 255, 60));
-        list.AddText ({ corner.x + size.x - 52.f, line - 15.f }, IM_COL32(255, 255, 255, 110), "16.7 ms");
+        list.AddLine ({ corner.x, line }, { corner.x + size.x, line }, ui::color (ui::theme ().text, 0.3f));
+        list.AddText ({ corner.x + size.x - ui::em () * 3.4f, line - ImGui::GetTextLineHeight () }, ui::color (ui::theme ().text, 0.55f), "16.7 ms");
 
         if (frames.empty () || !(ImGui::IsItemHovered () || ImGui::IsItemActive ())) return;
 
@@ -171,7 +186,7 @@ namespace engine
 
     void Profiler_View::draw_timeline (const Profiler::Frame & frame)
     {
-        constexpr float row = 18.f, labels = 78.f;
+        const float row = std::floor (ui::em () * 1.25f), labels = ui::em () * 5.5f;
 
         if (!ImGui::BeginChild ("timeline", { 0.f, 0.f }, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollWithMouse)) { ImGui::EndChild (); return; }
 
@@ -235,8 +250,8 @@ namespace engine
 
             const float height = float(rows) * row;
 
-            list.AddRectFilled ({ origin.x, y }, { left + width, y + height }, IM_COL32(255, 255, 255, &lane == &frame.lanes.front () || lane.name == "GPU" ? 16 : 7));
-            list.AddText       ({ origin.x + 4.f, y + 2.f }, IM_COL32(200, 200, 200, 255), lane.name.c_str ());
+            list.AddRectFilled ({ origin.x, y }, { left + width, y + height }, ui::color (ui::theme ().text, &lane == &frame.lanes.front () || lane.name == "GPU" ? 0.07f : 0.03f));
+            list.AddText       ({ origin.x + 4.f, y + 2.f }, ui::color (ui::theme ().text, 0.85f), lane.name.c_str ());
 
             list.PushClipRect ({ left, y }, { left + width, y + height }, true);
 
@@ -247,12 +262,12 @@ namespace engine
 
                 if (to.x < left || from.x > left + width) continue;
 
-                list.AddRectFilled (from, to, color_of (span.name.data ()));
+                list.AddRectFilled (from, to, color_of (span.name.data ()), 3.f);
 
                 if (to.x - from.x > 24.f)
                 {
                     list.PushClipRect (from, to, true);
-                    list.AddText ({ from.x + 3.f, from.y + 1.f }, IM_COL32(255, 255, 255, 235), span.name.data ());
+                    list.AddText ({ from.x + 3.f, from.y + 1.f }, IM_COL32(18, 12, 32, 255), span.name.data ());
                     list.PopClipRect ();
                 }
 
@@ -266,7 +281,7 @@ namespace engine
 
         // Where the frame of the processor ends.
         const float frame_end = x_of (frame.end);
-        if (frame_end > left && frame_end < left + width) list.AddLine ({ frame_end, origin.y }, { frame_end, y }, IM_COL32(255, 255, 255, 90));
+        if (frame_end > left && frame_end < left + width) list.AddLine ({ frame_end, origin.y }, { frame_end, y }, ui::color (ui::theme ().text, 0.4f));
 
         ImGui::Dummy ({ labels + width, y - origin.y });
 

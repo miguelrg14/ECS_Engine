@@ -52,6 +52,9 @@ namespace engine
 
         const std::string & get_path () const { return path; }
 
+        /// For a scene that is saved with another name, or that has no file yet (empty).
+        void                set_path (const std::string & new_path) { path = new_path; }
+
         /// Place of an entity in the file, or -1: a handle that survives saving and loading.
         int    position_of (Entity entity) const;
         Entity entity_at   (int position)  const;

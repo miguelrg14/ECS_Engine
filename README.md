@@ -27,22 +27,27 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Sky and image** | Physical sky that follows the sun and lights the scene (image-based lighting), ambient occlusion, bloom, distance fog, ACES tone mapping. |
 | **Animation** | glTF models with skeleton and clips, cross-fades, skinning on the GPU. |
 | **Scenes** | Levels, prefabs and materials are JSON files. One `reflect` function per type is enough to save it, load it and edit it. |
-| **Editor** | F2: play, pause and step; selection with the mouse, gizmos, undo, prefabs, inspector for any component or script, hot reload of shaders and textures. |
+| **Editor** | Windows that dock, resize, stack as tabs or leave the main window; five layouts, six colour themes and any text size. Create, select, move, group and undo; play inside the editor and stop to get the scene back; inspector for any component or script; hot reload of shaders and textures. |
 | **Sound and particles** | Own mixer with volume, pitch and position over SDL audio; instanced particles with emitters in the scene. |
 | **Input** | Keyboard, mouse and gamepad. |
 | **Scripts** | Gameplay logic as C++ classes attached to entities (`on_create`, `on_update`, `on_destroy`), several per entity, deferred destruction. |
 | **Events** | Typed publish/subscribe: any struct is an event, delivered once per frame; subscribing and unsubscribing from inside a handler is safe. |
 | **Collisions** | Axis-aligned box colliders (static, dynamic, trigger), sweep-and-prune broad phase, separation along the least-penetration axis, enter/exit events. |
 | **Physics** | Optional rigid bodies simulated with Bullet: add a `Rigid_Body` to an entity with a box collider and it falls, stacks and gets pushed. Fixed time step, same components and events as the collision system. |
-| **Debug tools** | Dear ImGui (F1): frame-time graph and time per system, scene hierarchy, render settings, collider boxes. |
+| **Stats** | Frame-time graph, what is drawn and simulated, and the time of each system. |
 | **Profiler** | What each thread and the graphics card did in each of the last 300 frames, with a pause at the first slow one. Traces open in Perfetto. |
 | **Console** | Log and commands with completion: open scenes, spawn prefabs, read and change any field of an entity. The game adds its own. |
 | **Asset browser** | Thumbnails of models, materials and textures, dragged to the scene or to a field. |
-| **Tests and CI** | 129 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Tests and CI** | 138 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
-  <img src="docs/images/editor.png" alt="The editor over the arena: stats with the time spent in each system, render settings, the scene hierarchy, the inspector, and at the bottom the asset browser showing the materials as spheres and the values of the selected one" width="800">
-  <br><em>The editor: scene hierarchy, inspector, and the asset browser with the material that is being edited</em>
+  <img src="docs/images/editor.png" alt="The editor: a bar with a gradient from violet to orange, the hierarchy at the left, the arena in the middle with the handles of the selected object, the inspector at the right with a coloured card for each component, and the materials as spheres at the bottom" width="900">
+  <br><em>The editor. Every kind of object, component and asset has the same icon and colour everywhere</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/themes.png" alt="Four themes of the editor, each with a different layout: blue and green, red and orange, green, and a light one in pink" width="900">
+  <br><em>Lagoon, Ember, Jungle and Candy, each with a different layout</em>
 </p>
 
 <p align="center">
@@ -69,18 +74,18 @@ Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you ba
 | Right mouse (hold) + move | Orbit the camera |
 | Mouse wheel | Zoom |
 | `R` | New round |
-| `F1` | Show / hide the debug tools |
-| `F2` / `F3` | Editor: stop or play / pause |
-| Key to the left of `1` | Console, profiler and assets |
+| `F1` | The game in the whole window, or inside the editor |
+| `F2` / `F3` | Play or stop / pause |
+| Key to the left of `1` | Console |
 | `Tab` | Free fly camera (`W` `A` `S` `D` + `Q` / `E`, right mouse to look) |
 | `C` | Add / remove 1,000 spinning cubes (stress test) |
 | `T` (hold) | Time of day: the sun moves, and the sky, the light and the shadows with it |
 | `L` / `F` / `X` / `V` / `M` | Pause light / fog / wireframe / vsync / mute |
-| `Esc` | Quit |
+| `Esc` | Stop, or quit if the game has the whole window |
 
 With a gamepad: left stick to move, right stick to orbit, `A` to jump and `Start` for a new round.
 
-In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (`Ctrl` snaps), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save. Models, prefabs and materials are dragged from the asset browser to the scene.
+The program starts in the editor; `--play` starts the game directly. In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (in steps with `Ctrl` or the magnet), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save, `Ctrl+N` for a new scene. Models, prefabs, materials and sounds are dragged from the assets to the scene or to the hierarchy; windows are dragged by their tab. *Help > Keys and mouse* has the whole list.
 
 In the console, `help` lists the commands. For example, `set Player Transform.position 0 5 0`, `spawn prefabs/drone.json`, or `sun 5` for a sunset.
 
@@ -168,6 +173,7 @@ registry.get< engine::Script_Component >(player).bind< Squash_And_Stretch >();
 - **One description per type.** The `reflect` function of a component or script serves the scene files, the inspector, undo and duplicating. A new script is editable without any editor code.
 - **Safe by default with threads.** A system that declares nothing runs alone. Forgetting to declare is slow, never wrong.
 - **The sky is computed, not loaded.** Moving the sun is enough to change the time of day, and there is no image whose light contradicts the scene.
+- **The editor has a language of its own.** Icons are short texts drawn as vectors, so they are sharp at any size and take the colour of the theme; the tests check that text and icons can be read in every theme.
 - **Undo by copies of the scene.** Slower and heavier than recording commands, but no change can be forgotten.
 - **Bullet stays behind one source file.** No engine header includes it, and the Bullet world exists only while some entity has a `Rigid_Body`.
 - **Tests on every build.** A failing test fails the build locally and on GitHub.
@@ -215,7 +221,7 @@ ECS_Engine/
 | [tinyobjloader](https://github.com/tinyobjloader/tinyobjloader) 2.0.0rc13 | .obj loading (header-only) |
 | [cgltf](https://github.com/jkuhlmann/cgltf) 1.15 | glTF parsing (header-only) |
 | [nlohmann/json](https://github.com/nlohmann/json) 3.12.0 | Scene, prefab and material files (header-only) |
-| [Dear ImGui](https://github.com/ocornut/imgui) 1.93.0 | Debug tools, editor and HUD |
+| [Dear ImGui](https://github.com/ocornut/imgui) 1.93.0, docking branch | Editor and HUD |
 | [Bullet](https://github.com/bulletphysics/bullet3) 3.25 | Rigid-body simulation (compiled from source) |
 
 ---
@@ -241,6 +247,7 @@ ECS_Engine/
 | 15 · Threads | Job system, parallel systems, background loading | ✅ |
 | 16 · Image | Normal maps, physical sky with image-based lighting, cascaded shadows, ambient occlusion, bloom | ✅ |
 | 17 · Tools | Profiler of threads and graphics card, console, asset browser | ✅ |
+| 18 · Editor interface | Docked windows, layouts, themes, scene inside a window, menus to create anything | ✅ |
 
 ---
 

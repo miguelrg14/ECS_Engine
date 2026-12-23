@@ -1,0 +1,99 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#pragma once
+
+#include "editor/Icons.hpp"
+#include "editor/Theme.hpp"
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+
+#include <imgui.h>
+
+/// The widgets of the editor: Dear ImGui with the colours of the theme, icons, and the name of
+/// each value in a column at its left.
+namespace engine::ui
+{
+
+    // ---- Style
+
+    const Theme & theme     ();
+    std::size_t   get_theme ();                                         // its place in get_themes ()
+
+    /// Between frames. `scale` is the size of everything: 1 is the normal one.
+    void set_style  (std::size_t theme_index, float scale);
+
+    /// Once, after creating the context of ImGui. The fonts are the ones of Windows; without them, the one of ImGui.
+    void load_fonts ();
+
+    ImFont * bold      ();
+    ImFont * monospace ();
+
+    ImU32  color  (const glm::vec3 & value, float opacity = 1.f);
+    ImU32  color  (Tint tint, float opacity = 1.f);
+    ImVec4 color4 (const glm::vec3 & value, float opacity = 1.f);
+    ImVec4 color4 (Tint tint, float opacity = 1.f);
+
+    /// The unit for every size: the height of the text.
+    float em ();
+
+    // ---- Drawing
+
+    void draw_icon     (ImDrawList & list, Icon icon, const ImVec2 & corner, float size, ImU32 color);
+
+    /// The gradient of the theme, from left to right.
+    void draw_gradient (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float opacity = 1.f);
+
+    /// The same around a rectangle, moving.
+    void draw_moving_border (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float thickness);
+
+    // ---- Buttons and text
+
+    bool icon_button (const char * id, Icon icon, Tint tint, const char * tooltip = nullptr, bool active = false, float size = 0.f);
+
+    /// A button that stands out, with an icon and a text.
+    bool big_button  (const char * label, Icon icon, Tint tint, const ImVec2 & size = { 0.f, 0.f });
+
+    bool menu_item   (Icon icon, Tint tint, const char * label, const char * shortcut = nullptr, bool selected = false, bool enabled = true);
+    bool begin_menu  (Icon icon, Tint tint, const char * label, bool enabled = true);
+
+    void icon_text   (Icon icon, Tint tint, const char * text);
+    void hint        (const char * text);                               // in the soft colour, in several lines if needed
+
+    /// Text box with a magnifying glass. The width is the one of the next item.
+    bool search      (const char * id, char * text, std::size_t size, const char * placeholder);
+
+    // ---- Values: the label at the left, the widget at the right. True when the value changes.
+
+    /// Writes the label and leaves the cursor, and the width, ready for a widget.
+    void property    (const char * label);
+
+    bool toggle      (const char * label, bool & value);
+    bool drag        (const char * label, float & value, float speed = 0.05f, float low = 0.f, float high = 0.f, const char * format = "%.2f");
+    bool drag        (const char * label, int & value);
+    bool slider      (const char * label, float & value, float low, float high, const char * format = "%.2f");
+    bool edit        (const char * label, glm::vec2 & value, float speed = 0.05f);
+    bool edit        (const char * label, glm::vec3 & value, float speed = 0.05f);
+    bool edit        (const char * label, std::string & value);
+    bool edit_color  (const char * label, glm::vec3 & value);
+
+    /// The same without a label, over the whole width.
+    bool edit_text   (const char * id, std::string & value, const char * placeholder = "");
+
+    // ---- Groups
+
+    /// A block with a coloured title that folds. Always call end_card. `more` becomes true when its
+    /// three dots are pressed; without it there are none.
+    bool begin_card  (const char * label, Icon icon, Tint tint, bool * more = nullptr);
+    void end_card    ();
+
+    /// A window that can be docked, with its icon in the tab. Always call end_panel.
+    bool begin_panel (const char * name, Icon icon, Tint tint, bool * open = nullptr, ImGuiWindowFlags flags = 0);
+    void end_panel   ();
+
+}

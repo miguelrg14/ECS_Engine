@@ -14,7 +14,7 @@
 #include "editor/Editor.hpp"
 #include "events/Event_Bus.hpp"
 #include "renderer/Renderer.hpp"
-#include "editor/Tools_Panel.hpp"
+#include "editor/Workspace.hpp"
 #include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
 #include "scene/Type_Registry.hpp"
@@ -78,7 +78,7 @@ namespace engine
         Debug_UI_System  debug_ui_system;
         Editor           editor;
         Console          console;
-        Tools_Panel      tools_panel;
+        Workspace        workspace;
         Present_System   present_system;
 
     public:
@@ -106,7 +106,7 @@ namespace engine
         Editor           & get_editor    ()       { return editor; }
         Console          & get_console   ()       { return console; }
         Log_History      & get_log       ()       { return log; }
-        Tools_Panel      & get_tools_panel ()     { return tools_panel; }
+        Workspace        & get_workspace ()       { return workspace; }
         Physics_System   & get_physics_system   () { return physics_system;   }
         Collision_System & get_collision_system () { return collision_system; }
         const Input  & get_input  () const { return input;  }

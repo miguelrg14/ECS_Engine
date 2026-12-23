@@ -56,7 +56,7 @@ void Demo_Scene::initialize ()
 
     log_info ("Demo_Scene: %zu entities. Collect the 5 orbs before time runs out, avoid the drones, knock the tower down. "
               "WASD = move, Space = jump, Shift = run, right mouse = orbit, wheel = zoom, R = restart, "
-              "Tab = fly camera, F1 = debug tools, F2 = editor, C = 1000 cubes, L = light, T (hold) = time of day, F = fog, X = wireframe, V = vsync, M = mute, Esc = quit",
+              "Tab = fly camera, F1 = editor or whole window, F2 = play and stop, C = 1000 cubes, L = light, T (hold) = time of day, F = fog, X = wireframe, V = vsync, M = mute, Esc = stop",
               application.get_registry ().alive_count ());
 }
 
@@ -96,6 +96,8 @@ void Demo_Scene::finalize ()
 void Demo_Scene::switch_camera ()
 {
     Registry & registry = application.get_registry ();
+
+    if (!registry.has< Camera_Component >(follow_camera) || !registry.has< Camera_Component >(fly_camera)) return;       // another scene
 
     Camera_Component & follow = registry.get< Camera_Component >(follow_camera);
     Camera_Component & fly    = registry.get< Camera_Component >(fly_camera);
@@ -163,8 +165,15 @@ void Demo_Scene::handle_input (float delta_time)
     Window      & window   = application.get_window   ();
     Registry    & registry = application.get_registry ();
 
-    if (input.was_key_pressed (SDL_SCANCODE_ESCAPE)) application.quit ();
     if (!application.get_editor ().is_playing ()) return;          // the same keys belong to the editor
+
+    if (input.was_key_pressed (SDL_SCANCODE_ESCAPE))
+    {
+        // Inside the editor, back to editing. In the whole window, the program ends.
+        if (application.get_debug_ui ().is_visible ()) { application.get_editor ().stop (); return; }
+
+        application.get_workspace ().quit ();
+    }
 
     if (input.was_key_pressed (SDL_SCANCODE_TAB))    switch_camera ();
     if (input.was_key_pressed (SDL_SCANCODE_C))      toggle_crowd ();
@@ -184,7 +193,7 @@ void Demo_Scene::handle_input (float delta_time)
         transform.rotation = glm::normalize (glm::angleAxis (glm::radians (18.f) * delta_time, glm::normalize (glm::vec3(-0.8f, 0.f, 0.6f))) * transform.rotation);
     }
 
-    if (input.was_key_pressed (SDL_SCANCODE_L))
+    if (input.was_key_pressed (SDL_SCANCODE_L) && registry.valid (light_pivot))
     {
         // Pausing the light is just removing its pivot's Velocity (and adding it back).
         if (registry.has< Velocity >(light_pivot)) registry.remove< Velocity >(light_pivot);
@@ -230,6 +239,7 @@ void Demo_Scene::add_debug_ui ()
     debug_ui.add_inspector< Game_State >("Game State", [] (Game_State & state)
     {
         ImGui::Text ("Orbs  %d / %d", state.collected, state.total);
+        ImGui::SetNextItemWidth (ImGui::GetContentRegionAvail ().x * 0.55f);
         ImGui::SliderFloat ("Time limit", &state.time_limit, 10.f, 300.f, "%.0f s");
         ImGui::Text ("Elapsed  %.1f s", double(state.elapsed));
         ImGui::Text ("Round  %s", state.round == Round::playing ? "playing" : state.round == Round::won ? "won" : "lost");
@@ -240,17 +250,19 @@ void Demo_Scene::draw_hud ()
 {
     if (application.get_editor ().get_mode () == Editor::Mode::editing || !application.get_registry ().valid (game)) return;
 
-    const Game_State & state   = application.get_registry ().get< Game_State >(game);
-    const ImVec2       display = ImGui::GetIO ().DisplaySize;
+    if (!application.get_registry ().has< Game_State >(game)) return;
 
-    ImGui::SetNextWindowPos      ({ display.x * 0.5f, 12.f }, ImGuiCond_Always, { 0.5f, 0.f });
-    ImGui::SetNextWindowBgAlpha  (0.55f);
+    const Game_State & state = application.get_registry ().get< Game_State >(game);
 
-    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize
-                                 | ImGuiWindowFlags_NoInputs     | ImGuiWindowFlags_NoSavedSettings
-                                 | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
+    // Centred with the width that it had in the last frame: it changes with the text.
 
-    if (ImGui::Begin ("HUD", nullptr, flags))
+    ImGui::SetCursorPos ({ std::max ((ImGui::GetWindowWidth () - hud_width) * 0.5f, 0.f), 12.f });
+
+    ImGui::PushStyleColor (ImGuiCol_ChildBg, { 0.03f, 0.02f, 0.08f, 0.62f });
+    ImGui::PushStyleColor (ImGuiCol_Text,    { 1.f, 1.f, 1.f, 1.f });               // the theme of the editor can be a light one
+    ImGui::PushStyleVar   (ImGuiStyleVar_WindowPadding, { 16.f, 10.f });
+
+    if (ImGui::BeginChild ("HUD", { 0.f, 0.f }, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize | ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoInputs))
     {
         ImGui::PushFont (nullptr, ImGui::GetStyle ().FontSizeBase * 1.6f);
 
@@ -284,9 +296,13 @@ void Demo_Scene::draw_hud ()
 
         ImGui::PopFont ();
 
-        if (application.get_input ().has_gamepad ()) ImGui::TextDisabled ("Left stick move  A jump  Right stick orbit  Start restart");
-        else                                         ImGui::TextDisabled ("WASD move  Space jump  Right mouse orbit  R restart  F1 tools  F2 editor");
+        if (application.get_input ().has_gamepad ()) ImGui::TextColored ({ 0.75f, 0.75f, 0.85f, 1.f }, "Left stick move  A jump  Right stick orbit  Start restart");
+        else                                         ImGui::TextColored ({ 0.75f, 0.75f, 0.85f, 1.f }, "WASD move  Space jump  Right mouse orbit  R restart  F1 editor");
     }
 
-    ImGui::End ();
+    hud_width = ImGui::GetWindowWidth ();
+
+    ImGui::EndChild      ();
+    ImGui::PopStyleVar   ();
+    ImGui::PopStyleColor (2);
 }

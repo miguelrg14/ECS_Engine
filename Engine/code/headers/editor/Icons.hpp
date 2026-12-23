@@ -1,0 +1,32 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#pragma once
+
+#include <string_view>
+
+namespace engine
+{
+
+    enum class Icon
+    {
+        scene, hierarchy, inspector, world, assets, console, profiler, stats,
+        play, pause, stop, step, expand, undo, redo, save,
+        move, rotate, scale, globe, axes, magnet, target,
+        plus, search, eye, eye_off, trash, copy, more, down, right, close, palette, layout, record, pencil,
+        empty, cube, camera, light, sun, sound, particles, animation, script, body, collider, velocity, tag, texture, material, prefab, shader,
+        info, warning, error,
+        count
+    };
+
+    /// The icons are drawn with lines, so they are sharp at any size and take any colour. Each one is
+    /// a text with shapes in a square of 16 x 16:
+    ///
+    ///     p x y x y ...   line            P  the same, closed        f  filled polygon (convex)
+    ///     c x y r         circle          d  filled circle
+    ///     r x y x y       rectangle       b  filled rectangle
+    ///
+    /// F, D and B fill with a soft tone of the colour.
+    std::string_view get_shapes (Icon icon);
+
+}

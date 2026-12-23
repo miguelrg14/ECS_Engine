@@ -554,7 +554,7 @@ namespace engine
 
         glActiveTexture   (GL_TEXTURE0);
         glBindTexture     (GL_TEXTURE_2D, scene);
-        glBindFramebuffer (GL_FRAMEBUFFER, 0);
+        glBindFramebuffer (GL_FRAMEBUFFER, frame.output);
         glViewport        (0, 0, frame.width, frame.height);
 
         Render_Command::set_depth_test (false);
@@ -568,6 +568,8 @@ namespace engine
         draw_screen_triangle (empty_vao);
 
         Render_Command::set_depth_test (true);
+
+        glBindFramebuffer (GL_FRAMEBUFFER, 0);
     }
 
     void Renderer::prepare_shader (const Shader & shader)

@@ -21,6 +21,7 @@ namespace engine
             unsigned    width          = 1280;
             unsigned    height         = 720;
             bool        resizable      = true;
+            bool        maximized      = false;
             bool        vsync          = true;
             unsigned    gl_major       = 3;
             unsigned    gl_minor       = 3;

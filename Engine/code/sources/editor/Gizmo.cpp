@@ -36,11 +36,6 @@ namespace engine
             return glm::distance (p, a + ab * t);
         }
 
-        float snapped (float value, float step)
-        {
-            return ImGui::GetIO ().KeyCtrl ? std::round (value / step) * step : value;
-        }
-
         glm::quat rotation_of (const glm::mat4 & matrix)
         {
             return glm::quat_cast (glm::mat3(glm::normalize (glm::vec3(matrix[0])), glm::normalize (glm::vec3(matrix[1])), glm::normalize (glm::vec3(matrix[2]))));
@@ -72,17 +67,16 @@ namespace engine
         return ray.at (distance);
     }
 
-    bool Gizmo::update (Transform & transform, const glm::mat4 & parent, const glm::mat4 & view, const glm::mat4 & projection, bool can_start)
+    bool Gizmo::update (Transform & transform, const glm::mat4 & parent, const glm::mat4 & view, const glm::mat4 & projection, const View_Area & area, bool can_start)
     {
-        const ImGuiIO & io      = ImGui::GetIO ();
-        const glm::vec2 display (io.DisplaySize.x, io.DisplaySize.y);
-        const glm::vec2 mouse   (io.MousePos.x,    io.MousePos.y);
+        const ImGuiIO & io    = ImGui::GetIO ();
+        const glm::vec2 mouse (io.MousePos.x, io.MousePos.y);
 
         const auto project = [&] (const glm::vec3 & point) -> std::optional< glm::vec2 >
         {
             const glm::vec4 clip = projection * view * glm::vec4(point, 1.f);
             if (clip.w < 0.05f) return std::nullopt;                                // behind the camera
-            return glm::vec2((clip.x / clip.w * 0.5f + 0.5f) * display.x, (0.5f - clip.y / clip.w * 0.5f) * display.y);
+            return area.to_screen (glm::vec2(clip) / clip.w);
         };
 
         const glm::vec3 origin = glm::vec3(parent * glm::vec4(transform.position, 1.f));
@@ -92,7 +86,7 @@ namespace engine
 
         // World units that take the wanted pixels at that distance.
         const float depth = -(view * glm::vec4(origin, 1.f)).z;
-        const float size  = pixels_long * 2.f * depth / (projection[1][1] * display.y);
+        const float size  = pixels_long * 2.f * depth / (projection[1][1] * area.size.y);
 
         std::array< glm::vec3, 3 > axes { glm::vec3(1.f, 0.f, 0.f), glm::vec3(0.f, 1.f, 0.f), glm::vec3(0.f, 0.f, 1.f) };
 
@@ -145,7 +139,7 @@ namespace engine
 
         // ---- Start, continue or end the drag.
 
-        const Ray ray = ray_through_screen (mouse / display, view, projection);
+        const Ray ray = ray_through_screen (area.to_unit (mouse), view, projection);
 
         if (!drag && can_start && over >= 0 && ImGui::IsMouseClicked (ImGuiMouseButton_Left))
         {
@@ -174,7 +168,7 @@ namespace engine
 
         // ---- Draw.
 
-        ImDrawList & canvas = *ImGui::GetBackgroundDrawList ();
+        ImDrawList & canvas = *ImGui::GetWindowDrawList ();
 
         for (int axis = 0; axis < 3; ++axis)
         {
@@ -220,6 +214,11 @@ namespace engine
     {
         const Drag & from = *drag;
 
+        const auto snapped = [in_steps = snaps != ImGui::GetIO ().KeyCtrl] (float value, float step)
+        {
+            return in_steps && step > 0.f ? std::round (value / step) * step : value;
+        };
+
         switch (mode)
         {
             case Mode::move:
@@ -227,7 +226,7 @@ namespace engine
                 const auto along = closest_on_line (ray, from.origin, from.direction);
                 if (!along) return;
 
-                const glm::vec3 world = from.origin + from.direction * snapped (*along - from.along, 0.5f);
+                const glm::vec3 world = from.origin + from.direction * snapped (*along - from.along, move_step);
 
                 transform.position = glm::vec3(glm::inverse (from.parent) * glm::vec4(world, 1.f));
                 return;
@@ -241,7 +240,7 @@ namespace engine
                 const glm::vec3 arm   = glm::normalize (*hit - from.origin);
                 const float     angle = std::atan2 (glm::dot (glm::cross (from.arm, arm), from.direction), glm::dot (from.arm, arm));
 
-                const glm::quat turn   = glm::angleAxis (glm::radians (snapped (glm::degrees (angle), 15.f)), from.direction);
+                const glm::quat turn   = glm::angleAxis (glm::radians (snapped (glm::degrees (angle), angle_step)), from.direction);
                 const glm::quat parent = rotation_of (from.parent);
 
                 transform.rotation = glm::normalize (glm::inverse (parent) * turn * parent * from.start.rotation);
@@ -252,7 +251,7 @@ namespace engine
             {
                 if (from.axis == 3)
                 {
-                    const float factor = std::max (snapped (1.f + (mouse.x - from.mouse.x) / 100.f, 0.1f), 0.01f);
+                    const float factor = std::max (snapped (1.f + (mouse.x - from.mouse.x) / 100.f, scale_step), 0.01f);
                     transform.scale = from.start.scale * factor;
                     return;
                 }
@@ -260,7 +259,7 @@ namespace engine
                 const auto along = closest_on_line (ray, from.origin, from.direction);
                 if (!along) return;
 
-                const float factor = std::max (snapped (1.f + (*along - from.along) / size, 0.1f), 0.01f);
+                const float factor = std::max (snapped (1.f + (*along - from.along) / size, scale_step), 0.01f);
                 transform.scale[from.axis] = from.start.scale[from.axis] * factor;
                 return;
             }

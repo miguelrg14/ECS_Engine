@@ -66,6 +66,8 @@ namespace engine
         {
             const Capture captured = filter ? filter (event) : Capture{};
 
+            if (captured.everything) continue;
+
             const bool is_key   = event.type == SDL_KEYDOWN || event.type == SDL_KEYUP;
             const bool is_mouse = event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP
                                || event.type == SDL_MOUSEWHEEL;
@@ -137,11 +139,20 @@ namespace engine
 
                 case SDL_WINDOWEVENT:
                 {
+                    // The tools can have windows of their own.
+                    if (event.window.windowID != SDL_GetWindowID (window.get_handle ())) break;
+
                     if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
                     {
                         int width, height;
                         SDL_GL_GetDrawableSize (window.get_handle (), &width, &height);
                         window.on_resize (unsigned(width), unsigned(height));
+                    }
+                    else if (event.window.event == SDL_WINDOWEVENT_CLOSE)
+                    {
+                        // SDL_QUIT only comes when it was the last one.
+                        input.quit_requested = true;
+                        kernel.stop ();
                     }
                     else if (event.window.event == SDL_WINDOWEVENT_FOCUS_LOST)
                     {

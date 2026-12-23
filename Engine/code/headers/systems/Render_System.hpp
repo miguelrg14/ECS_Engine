@@ -7,6 +7,7 @@
 #include "components/Environment_Component.hpp"
 #include "renderer/Renderer.hpp"
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <vector>
@@ -24,8 +25,22 @@ namespace engine
     /// Others can draw into the scene with add_pass (collider boxes, particles).
     class Render_System final : public System
     {
+    public:
+
+        /// Where the scene is drawn when it is not in the window.
+        struct Output
+        {
+            std::uint32_t framebuffer = 0;
+            int           width       = 1;
+            int           height      = 1;
+        };
+
+    private:
+
         Renderer & renderer;
         Window   & window;
+
+        std::optional< Output > output;
 
         Environment_Component own_environment;              // for scenes without one
 
@@ -58,12 +73,18 @@ namespace engine
         /// Looks from here instead of from a camera of the scene (editor), or from the camera again.
         void set_free_view (const std::optional< glm::mat4 > & view) { free_view = view; }
 
+        /// The scene goes to a framebuffer, or to the window again.
+        void set_output    (const std::optional< Output > & new_output) { output = new_output; }
+
+        const std::optional< Output > & get_output () const { return output; }
+
         /// Camera used in the last frame, or null_entity.
         Entity      get_camera      () const { return current_camera; }
 
     private:
 
-        bool find_camera (glm::mat4 & view, glm::mat4 & projection);
+        Output choose_output () const;
+        bool find_camera (float aspect, glm::mat4 & view, glm::mat4 & projection);
         void find_lights (const glm::vec3 & camera_position, Lighting & lighting);
     };
 

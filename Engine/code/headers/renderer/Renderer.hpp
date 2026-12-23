@@ -32,7 +32,7 @@ namespace engine
     ///     begin_frame   camera and lights; the sky, if it changed
     ///     submit        once per object: only records it
     ///     flush         shadow maps of the sun, ambient occlusion, the objects and the sky behind them
-    ///     end_frame     bloom and tone mapping, from the HDR target to the window
+    ///     end_frame     bloom and tone mapping, from the HDR target to the window or to a texture
     ///
     /// flush skips what the camera (or the sun) does not see, groups the rest by shader,
     /// material and mesh, and draws each group with one instanced call: a thousand equal
@@ -48,8 +48,9 @@ namespace engine
         {
             glm::mat4 view       { 1.f };
             glm::mat4 projection { 1.f };
-            int       width      = 0;                           // of the window, in pixels
+            int       width      = 0;                           // of the output, in pixels
             int       height     = 0;
+            std::uint32_t output = 0;                           // framebuffer; 0 is the window
             glm::vec3 clear_color { 0.f };
             Lighting  lighting;
         };

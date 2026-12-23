@@ -4,6 +4,7 @@
 #pragma once
 
 #include "components/Transform.hpp"
+#include "editor/View_Area.hpp"
 #include "systems/Raycast.hpp"
 
 #include <optional>
@@ -26,6 +27,12 @@ namespace engine
         Mode mode  = Mode::move;
         bool local = false;                     // axes of the entity instead of the world's (scale is always local)
 
+        // In steps. Ctrl does the opposite while it is held.
+        bool  snaps      = false;
+        float move_step  = 0.5f;
+        float angle_step = 15.f;                // degrees
+        float scale_step = 0.1f;
+
     private:
 
         /// What the drag started with: every frame is computed from here, so errors do not add up.
@@ -45,9 +52,9 @@ namespace engine
 
     public:
 
-        /// Draws the handles and applies the drag. Call inside an ImGui frame.
+        /// Draws the handles and applies the drag. Call inside the ImGui window of the scene.
         /// Returns true while the mouse is over a handle or dragging one.
-        bool update (Transform & transform, const glm::mat4 & parent, const glm::mat4 & view, const glm::mat4 & projection, bool can_start);
+        bool update (Transform & transform, const glm::mat4 & parent, const glm::mat4 & view, const glm::mat4 & projection, const View_Area & area, bool can_start);
 
         bool is_dragging () const { return drag.has_value (); }
         void cancel      ()       { drag.reset (); }
