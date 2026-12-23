@@ -27,7 +27,7 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Sky and image** | Physical sky that follows the sun and lights the scene (image-based lighting), ambient occlusion, bloom, distance fog, ACES tone mapping. |
 | **Animation** | glTF models with skeleton and clips, cross-fades, skinning on the GPU. |
 | **Scenes** | Levels, prefabs and materials are JSON files. A copy of a prefab keeps only what is different in it, in any of its parts, and receives the rest from the file. One `reflect` function per type is enough to save it, load it and edit it. |
-| **Editor** | Windows that dock, resize, stack as tabs or leave the main window; five layouts, six colour themes and any text size. Create, select several objects, change them together, group and undo; play inside the editor and stop to get the scene back; inspector for any component or script; hot reload of shaders and textures. |
+| **Editor** | Windows that dock, resize, stack as tabs or leave the main window; five layouts, six colour themes and any text size, sharp at any scale of Windows. Create, select several objects, change them together, group and undo; play inside the editor and stop to get the scene back; inspector for any component or script; hot reload of shaders and textures. |
 | **Game interface** | Text, images, buttons, bars and lists as components, with anchors for any screen size, moved with the mouse in the scene. Menus work with mouse, keyboard and gamepad; a button can do the same as any input action. |
 | **Sound and particles** | Own mixer with volume, pitch and position over SDL audio; instanced particles with emitters in the scene. |
 | **Projects** | A game is a folder with its assets and a `project.json`. *Build game* writes a folder with the finished game, which starts without the editor. |
@@ -41,7 +41,7 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Profiler** | What each thread and the graphics card did in each of the last 300 frames, with a pause at the first slow one. Traces open in Perfetto. |
 | **Console** | Log and commands with completion: open scenes, spawn prefabs, read and change any field of an entity. The game adds its own. |
 | **Asset browser** | Thumbnails of models, materials and textures, dragged to the scene or to a field. Folders; what is moved or renamed is changed in everything that uses it. |
-| **Tests and CI** | 235 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Tests and CI** | 238 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
   <img src="docs/images/editor.png" alt="The editor: a bar with a gradient from violet to orange, the hierarchy at the left, the arena in the middle with the handles of the selected object, the inspector at the right with a coloured card for each component, and the materials as spheres at the bottom" width="900">

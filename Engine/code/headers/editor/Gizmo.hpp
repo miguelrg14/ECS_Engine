@@ -73,7 +73,7 @@ namespace engine
 
     private:
 
-        void apply (Transform & transform, const Ray & ray, const glm::vec2 & mouse, float size) const;
+        void apply (Transform & transform, const Ray & ray, const glm::vec2 & mouse, float size, float scale) const;
     };
 
 }

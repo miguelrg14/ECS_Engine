@@ -21,7 +21,7 @@ namespace engine
     namespace
     {
 
-        constexpr float snap_reach = 7.f;           // pixels
+        constexpr float snap_reach = 7.f;           // pixels at 100 %
 
         ImVec2 to_im (const glm::vec2 & point) { return { point.x, point.y }; }
 
@@ -73,8 +73,8 @@ namespace engine
         const float radius = ui::em () * 0.32f;
         const ImU32 color  = ui::color (Tint::pink);
 
-        list.AddRect (to_im (from), to_im (to), IM_COL32(10, 8, 20, 160), 0.f, 4.f);
-        list.AddRect (to_im (from), to_im (to), color, 0.f, 2.f);
+        list.AddRect (to_im (from), to_im (to), IM_COL32(10, 8, 20, 160), 0.f, 4.f * area.scale);
+        list.AddRect (to_im (from), to_im (to), color, 0.f, 2.f * area.scale);
 
         bool       over = false;
         glm::ivec2 side (0);
@@ -96,7 +96,7 @@ namespace engine
                     if (hot) { over = true; side = { x, y }; }
 
                     list.AddCircleFilled (to_im (center), hot ? radius * 1.35f : radius, hot ? color : IM_COL32_WHITE);
-                    list.AddCircle       (to_im (center), hot ? radius * 1.35f : radius, color, 0, 2.f);
+                    list.AddCircle       (to_im (center), hot ? radius * 1.35f : radius, color, 0, 2.f * area.scale);
                 }
             }
         }
@@ -121,7 +121,7 @@ namespace engine
             return true;
         }
 
-        if (glm::distance (mouse, drag->mouse) > 3.f) drag->moved = true;
+        if (glm::distance (mouse, drag->mouse) > 3.f * area.scale) drag->moved = true;
 
         if (drag->moved && !item->placed) apply (registry, *item, together, screen, area);
 
@@ -169,7 +169,7 @@ namespace engine
             if (drag->side == glm::ivec2(0)) for (const float part : { 0.f, 0.5f, 1.f }) points.push_back (rect.position[axis] + rect.size[axis] * part);
             else if (side != 0)              points.push_back (rect.position[axis] + (side > 0 ? rect.size[axis] : 0.f));
 
-            const Ui_Snap snap = find_snap (points, lines, snap_reach);
+            const Ui_Snap snap = find_snap (points, lines, snap_reach * area.scale);
 
             if (!snap.found) continue;
 
@@ -177,8 +177,8 @@ namespace engine
 
             const float line = area.position[axis] + snap.line;
 
-            if (axis == 0) ImGui::GetWindowDrawList ()->AddLine ({ line, area.position.y }, { line, area.position.y + area.size.y }, ui::color (Tint::yellow, 0.8f), 1.5f);
-            else           ImGui::GetWindowDrawList ()->AddLine ({ area.position.x, line }, { area.position.x + area.size.x, line }, ui::color (Tint::yellow, 0.8f), 1.5f);
+            if (axis == 0) ImGui::GetWindowDrawList ()->AddLine ({ line, area.position.y }, { line, area.position.y + area.size.y }, ui::color (Tint::yellow, 0.8f), 1.5f * area.scale);
+            else           ImGui::GetWindowDrawList ()->AddLine ({ area.position.x, line }, { area.position.x + area.size.x, line }, ui::color (Tint::yellow, 0.8f), 1.5f * area.scale);
         }
 
         for (int axis = 0; axis < 2; ++axis)

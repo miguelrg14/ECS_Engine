@@ -79,11 +79,11 @@ namespace engine
         }
 
         const float line = corner.y + height * (1.f - 1000.f / 60.f / top);
-        list.AddLine ({ corner.x, line }, { corner.x + width, line }, ui::color (ui::theme ().text, 0.35f));
+        list.AddLine ({ corner.x, line }, { corner.x + width, line }, ui::color (ui::theme ().text, 0.35f), ui::px (1.f));
 
         // Over a plate, because the bars can have any colour.
-        const ImVec2 size = ImGui::CalcTextSize ("60 FPS"), place { corner.x + ui::em () * 0.4f, line - size.y - 2.f };
-        list.AddRectFilled ({ place.x - 3.f, place.y }, { place.x + size.x + 3.f, place.y + size.y }, ui::color (ui::theme ().deep, 0.8f), 3.f);
+        const ImVec2 size = ImGui::CalcTextSize ("60 FPS"), place { corner.x + ui::em () * 0.4f, line - size.y - ui::px (2.f) };
+        list.AddRectFilled ({ place.x - ui::px (3.f), place.y }, { place.x + size.x + ui::px (3.f), place.y + size.y }, ui::color (ui::theme ().deep, 0.8f), ui::px (3.f));
         list.AddText       (place, ui::color (ui::theme ().text), "60 FPS");
     }
 
@@ -148,16 +148,16 @@ namespace engine
         for (const Kernel::Task_Timing & timing : services.kernel.get_task_timings ())
         {
             const ImVec2 corner = ImGui::GetCursorScreenPos ();
-            const float  height = ImGui::GetTextLineHeight () + 4.f, room = ImGui::GetContentRegionAvail ().x;
+            const float  height = ImGui::GetTextLineHeight () + ui::px (4.f), room = ImGui::GetContentRegionAvail ().x;
             const float  part   = std::clamp (timing.milliseconds / longest, 0.f, 1.f);
 
             ImDrawList & list = *ImGui::GetWindowDrawList ();
 
-            list.AddRectFilled (corner, { corner.x + std::max (room * part, 2.f), corner.y + height }, ui::color (ui::theme ().along_gradient (part), 0.45f), 4.f);
-            list.AddText       ({ corner.x + ui::em () * 0.4f, corner.y + 2.f }, ui::color (ui::theme ().text), timing.task->get_name ().c_str ());
+            list.AddRectFilled (corner, { corner.x + std::max (room * part, ui::px (2.f)), corner.y + height }, ui::color (ui::theme ().along_gradient (part), 0.45f), ui::px (4.f));
+            list.AddText       ({ corner.x + ui::em () * 0.4f, corner.y + ui::px (2.f) }, ui::color (ui::theme ().text), timing.task->get_name ().c_str ());
 
             std::snprintf (value, sizeof(value), "%.3f ms", double(timing.milliseconds));
-            list.AddText ({ corner.x + room - ImGui::CalcTextSize (value).x - 4.f, corner.y + 2.f }, ui::color (ui::theme ().text), value);
+            list.AddText ({ corner.x + room - ImGui::CalcTextSize (value).x - ui::px (4.f), corner.y + ui::px (2.f) }, ui::color (ui::theme ().text), value);
 
             ImGui::Dummy ({ room, height });
             if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("Priority %d", timing.task->get_priority ());

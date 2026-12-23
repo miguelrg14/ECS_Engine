@@ -596,6 +596,18 @@ Everything that the editor can be asked to do is an `Action`: an id, a name, an 
 ### Files of the user
 Keys and preferences belong to the person, not to the project: they are in `%APPDATA%/Genesis Engine`, or in the folder of the variable `GENESIS_USER`. A file is written whole with another name and then takes the place of the old one, so an error in the middle does not break it. A finished game never touches this folder.
 
+### Sharp on any screen
+`Genesis_Engine.manifest` tells Windows that the program is DPI aware (per monitor), so Windows does not stretch its picture. Window, mouse and drawable are then measured in the same real pixels. A manifest works before any code runs, and an exported game is a copy of the same program. `SDL_HINT_WINDOWS_DPI_SCALING` must stay off: it would give points and pixels different sizes again.
+
+The program now applies the scale of Windows by itself:
+
+- The size asked for a window is for a screen at 100 %. `choose_window_size` makes it larger, or as large as fits. `--benchmark` asks for an exact size, so its numbers do not depend on the screen.
+- The interface is scaled by the size that the user chose and by the scale of the monitor of the main window, checked between frames. Floating windows use the same one. Sizes that do not come from `em ()` go through `ui::px`; the handles over the scene use `View_Area::scale`.
+- Docked windows keep their size in pixels, so `editor.ini` stores `Screen=` and they are resized when it differs. A file without it was saved at 100 %.
+- Letters start on whole pixels, icons and the image of the scene are drawn on whole pixels, and thumbnails have mipmaps.
+
+At 125 % the scene has 1.56 times more pixels than when Windows stretched it, so it costs more to draw.
+
 ## Modules so far
 
 | Module | Files | Responsibility |

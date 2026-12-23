@@ -51,6 +51,9 @@
     <ClCompile>
       <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
+    <Manifest>
+      <AdditionalManifestFiles>$(ProjectDir)Genesis_Engine.manifest</AdditionalManifestFiles>
+    </Manifest>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -73,6 +76,9 @@ exit 0</Command>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
     </ClCompile>
+    <Manifest>
+      <AdditionalManifestFiles>$(ProjectDir)Genesis_Engine.manifest</AdditionalManifestFiles>
+    </Manifest>
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>

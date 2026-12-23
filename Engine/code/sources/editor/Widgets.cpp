@@ -66,6 +66,23 @@ namespace engine::ui
 
     float em () { return ImGui::GetFontSize (); }
 
+    float px (float size)
+    {
+        const ImGuiStyle & style = ImGui::GetStyle ();
+
+        return size * style.FontScaleMain * style.FontScaleDpi;
+    }
+
+    void rescale_docks (float factor)
+    {
+        for (const ImGuiStoragePair & entry : ImGui::GetCurrentContext ()->DockContext.Nodes.Data)
+        {
+            if (auto * const node = static_cast< ImGuiDockNode * >(entry.val_p)) { node->SizeRef.x *= factor; node->SizeRef.y *= factor; }
+        }
+
+        ImGui::MarkIniSettingsDirty ();
+    }
+
     void load_fonts ()
     {
         const char * const windows = SDL_getenv ("WINDIR");
@@ -73,10 +90,13 @@ namespace engine::ui
 
         ImFontAtlas & atlas = *ImGui::GetIO ().Fonts;
 
+        ImFontConfig config;
+        config.PixelSnapH = true;                           // every letter starts on a pixel: small text is sharper
+
         const auto load = [&] (const char * file) -> ImFont *
         {
             std::error_code error;
-            return std::filesystem::exists (folder + file, error) ? atlas.AddFontFromFileTTF ((folder + file).c_str ()) : nullptr;
+            return std::filesystem::exists (folder + file, error) ? atlas.AddFontFromFileTTF ((folder + file).c_str (), 0.f, &config) : nullptr;
         };
 
         ImFont * normal = load ("segoeui.ttf");             // the first one is the default
@@ -89,7 +109,7 @@ namespace engine::ui
         if (!mono_font) mono_font = normal;
     }
 
-    void set_style (std::size_t theme_index, float scale)
+    void set_style (std::size_t theme_index, float scale, float screen_scale)
     {
         current_theme = std::min (theme_index, get_themes ().size () - 1);
 
@@ -99,6 +119,7 @@ namespace engine::ui
 
         style.FontSizeBase             = 16.f;
         style.FontScaleMain            = scale;
+        style.FontScaleDpi             = screen_scale;
 
         style.WindowPadding            = { 10.f, 10.f };
         style.FramePadding             = { 8.f, 5.f };
@@ -198,7 +219,7 @@ namespace engine::ui
         set (ImGuiCol_NavWindowingDimBg,         chosen.deep, 0.5f);
         set (ImGuiCol_ModalWindowDimBg,          chosen.deep, 0.6f);
 
-        style.ScaleAllSizes (scale);
+        style.ScaleAllSizes (scale * screen_scale);
 
         // Windows outside the main one are windows of the system: they cannot have round corners.
         if (ImGui::GetIO ().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) style.Colors[ImGuiCol_WindowBg].w = 1.f;
@@ -209,12 +230,16 @@ namespace engine::ui
     // ------------------------------------------------------------------------
     // Drawing
 
-    void draw_icon (ImDrawList & list, Icon icon, const ImVec2 & corner, float size, ImU32 line_color)
+    void draw_icon (ImDrawList & list, Icon icon, const ImVec2 & given_corner, float given_size, ImU32 line_color)
     {
+        // Whole pixels: half a pixel makes two soft lines of one.
+        const ImVec2 corner (std::round (given_corner.x), std::round (given_corner.y));
+        const float  size = std::round (given_size);
+
         const std::string_view text = get_shapes (icon);
 
         const float unit      = size / 16.f;
-        const float thickness = std::max (1.4f * unit, 1.1f);
+        const float thickness = std::max (1.4f * unit, px (1.1f));
         const ImU32 soft      = (line_color & ~IM_COL32_A_MASK) | (ImU32(float(line_color >> IM_COL32_A_SHIFT) * 0.32f) << IM_COL32_A_SHIFT);
 
         std::array< float, 40 > numbers;
@@ -555,7 +580,7 @@ namespace engine::ui
         }
 
         const float line = corner.x + std::clamp (width * place, 2.f, width - 2.f);
-        list.AddLine ({ line, corner.y + 3.f }, { line, corner.y + height - 3.f }, color (theme ().text, 0.9f), 2.f);
+        list.AddLine ({ line, corner.y + px (3.f) }, { line, corner.y + height - px (3.f) }, color (theme ().text, 0.9f), px (2.f));
 
         for (const ImGuiCol place_of_color : { ImGuiCol_FrameBg, ImGuiCol_FrameBgHovered, ImGuiCol_FrameBgActive, ImGuiCol_SliderGrab, ImGuiCol_SliderGrabActive })
         {

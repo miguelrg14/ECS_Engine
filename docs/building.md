@@ -13,6 +13,10 @@
 3. Pick the `x64` platform and `Debug` or `Release`.
 4. Press **F5**. `Game` is the startup project; it references `Engine`, which references `Bullet`, so the libraries build first. The first build compiles Bullet (about 150 files); later ones reuse it.
 
+## Manifest
+
+`Game/project/Genesis_Engine.manifest` is embedded in `Genesis_Engine.exe` by the linker. It makes the program DPI aware: without it, Windows with a scale other than 100 % stretches the window and everything looks blurry. Another program that links `Engine` needs the same manifest.
+
 ## Tests
 
 `Tests` is a console project in the same solution. It links `Engine` and its post-build step runs the test executable, so building the solution runs the tests, and a failing test makes the build fail with the test's name, file and line in the Output window. To run them by hand: `binaries/<Configuration>/Genesis_Engine_Tests.exe`.

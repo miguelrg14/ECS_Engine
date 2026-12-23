@@ -251,23 +251,23 @@ namespace engine
             const float height = float(rows) * row;
 
             list.AddRectFilled ({ origin.x, y }, { left + width, y + height }, ui::color (ui::theme ().text, &lane == &frame.lanes.front () || lane.name == "GPU" ? 0.07f : 0.03f));
-            list.AddText       ({ origin.x + 4.f, y + 2.f }, ui::color (ui::theme ().text, 0.85f), lane.name.c_str ());
+            list.AddText       ({ origin.x + ui::px (4.f), y + ui::px (2.f) }, ui::color (ui::theme ().text, 0.85f), lane.name.c_str ());
 
             list.PushClipRect ({ left, y }, { left + width, y + height }, true);
 
             for (const Profiler::Span & span : lane.spans)
             {
                 const ImVec2 from (std::max (x_of (span.begin), left), y + float(span.depth) * row);
-                const ImVec2 to   (std::max (std::min (x_of (span.end), left + width), from.x + 1.f), from.y + row - 1.f);
+                const ImVec2 to   (std::max (std::min (x_of (span.end), left + width), from.x + ui::px (1.f)), from.y + row - ui::px (1.f));
 
                 if (to.x < left || from.x > left + width) continue;
 
-                list.AddRectFilled (from, to, color_of (span.name.data ()), 3.f);
+                list.AddRectFilled (from, to, color_of (span.name.data ()), ui::px (3.f));
 
-                if (to.x - from.x > 24.f)
+                if (to.x - from.x > ui::px (24.f))
                 {
                     list.PushClipRect (from, to, true);
-                    list.AddText ({ from.x + 3.f, from.y + 1.f }, IM_COL32(18, 12, 32, 255), span.name.data ());
+                    list.AddText ({ from.x + ui::px (3.f), from.y + ui::px (1.f) }, IM_COL32(18, 12, 32, 255), span.name.data ());
                     list.PopClipRect ();
                 }
 

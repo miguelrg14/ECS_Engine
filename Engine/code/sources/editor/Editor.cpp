@@ -437,7 +437,7 @@ namespace engine
                 if (!item) continue;
 
                 const glm::vec2 from = area.position + item->rect.position, to = from + item->rect.size;
-                ImGui::GetWindowDrawList ()->AddRect ({ from.x, from.y }, { to.x, to.y }, ui::color (Tint::pink, 0.7f), 0.f, 1.5f);
+                ImGui::GetWindowDrawList ()->AddRect ({ from.x, from.y }, { to.x, to.y }, ui::color (Tint::pink, 0.7f), 0.f, ui::px (1.5f));
             }
 
             move_together (leader, roots, [&] { over_gizmo = ui_handles.update (registry, leader, roots, ui_system.get_screen (), area, free && !adds); });
@@ -542,7 +542,7 @@ namespace engine
         if (!box_start) return;
 
         const glm::vec2 from = glm::min (*box_start, mouse), to = glm::max (*box_start, mouse);
-        const bool      is_a_box = glm::distance (from, to) > 5.f;
+        const bool      is_a_box = glm::distance (from, to) > ui::px (5.f);
 
         if (!ImGui::IsMouseDown (ImGuiMouseButton_Left))
         {
@@ -556,8 +556,8 @@ namespace engine
         select_in_box (from, to);
 
         ImDrawList & list = *ImGui::GetWindowDrawList ();
-        list.AddRectFilled ({ from.x, from.y }, { to.x, to.y }, ui::color (ui::theme ().accent, 0.18f), 3.f);
-        list.AddRect       ({ from.x, from.y }, { to.x, to.y }, ui::color (ui::theme ().accent), 3.f, 1.5f);
+        list.AddRectFilled ({ from.x, from.y }, { to.x, to.y }, ui::color (ui::theme ().accent, 0.18f), ui::px (3.f));
+        list.AddRect       ({ from.x, from.y }, { to.x, to.y }, ui::color (ui::theme ().accent), ui::px (3.f), ui::px (1.5f));
     }
 
     void Editor::select_in_box (const glm::vec2 & from, const glm::vec2 & to)
@@ -924,8 +924,11 @@ namespace engine
 
         if (flying)
         {
-            camera.yaw   -= io.MouseDelta.x * 0.2f;
-            camera.pitch  = std::clamp (camera.pitch - io.MouseDelta.y * 0.2f, -89.f, 89.f);
+            // The mouse moves in real pixels, more for the same distance on a finer screen.
+            const float turn = 0.2f / area.scale;
+
+            camera.yaw   -= io.MouseDelta.x * turn;
+            camera.pitch  = std::clamp (camera.pitch - io.MouseDelta.y * turn, -89.f, 89.f);
 
             glm::vec3 direction { 0.f };
             if (ImGui::IsKeyDown (ImGuiKey_W)) direction.z -= 1.f;
@@ -1418,12 +1421,12 @@ namespace engine
             const ImVec2 corner (point.x - size * 0.5f, point.y - size * 0.5f);
 
             // A dark pill under it: the scene can have any colour.
-            list.AddRectFilled ({ corner.x - 4.f, corner.y - 3.f }, { corner.x + size + text.x + 12.f, corner.y + size + 3.f }, is_on ? ui::color (look.tint, 0.85f) : IM_COL32(12, 10, 24, 150), size);
+            list.AddRectFilled ({ corner.x - ui::px (4.f), corner.y - ui::px (3.f) }, { corner.x + size + text.x + ui::px (12.f), corner.y + size + ui::px (3.f) }, is_on ? ui::color (look.tint, 0.85f) : IM_COL32(12, 10, 24, 150), size);
 
             const ImU32 front = is_on ? ui::color (choose_text_color (ui::theme ().get (look.tint))) : IM_COL32(255, 255, 255, 235);
 
             ui::draw_icon (list, look.icon, corner, size, is_on ? front : ui::color (look.tint));
-            list.AddText  ({ corner.x + size + 5.f, point.y - text.y * 0.5f }, front, name.value.c_str ());
+            list.AddText  ({ corner.x + size + ui::px (5.f), point.y - text.y * 0.5f }, front, name.value.c_str ());
         });
     }
 
@@ -1480,7 +1483,7 @@ namespace engine
 
             if (tip.positive)
             {
-                list.AddLine         ({ center.x, center.y }, { tip.point.x, tip.point.y }, color, 2.5f);
+                list.AddLine         ({ center.x, center.y }, { tip.point.x, tip.point.y }, color, ui::px (2.5f));
                 list.AddCircleFilled ({ tip.point.x, tip.point.y }, ball, color);
 
                 const ImVec2 text = ImGui::CalcTextSize (names[tip.axis]);
@@ -1489,7 +1492,7 @@ namespace engine
             else
             {
                 list.AddCircleFilled ({ tip.point.x, tip.point.y }, ball * 0.8f, ui::color (tints[tip.axis], &tip == chosen ? 0.9f : 0.25f));
-                list.AddCircle       ({ tip.point.x, tip.point.y }, ball * 0.8f, color, 0, 1.5f);
+                list.AddCircle       ({ tip.point.x, tip.point.y }, ball * 0.8f, color, 0, ui::px (1.5f));
             }
         }
 

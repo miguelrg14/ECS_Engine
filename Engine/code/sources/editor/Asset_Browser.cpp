@@ -459,7 +459,7 @@ namespace engine
             list.AddText      ({ corner.x + ui::em () * 0.3f + std::max ((room - width) * 0.5f, 0.f), corner.y + size + (name - ImGui::GetTextLineHeight ()) * 0.5f }, ui::color (ui::theme ().text), text.c_str ());
             list.PopClipRect  ();
 
-            if (is_on || hovered) list.AddRect (corner, end, ui::color (look.tint, is_on ? 1.f : 0.6f), round, 2.f);
+            if (is_on || hovered) list.AddRect (corner, end, ui::color (look.tint, is_on ? 1.f : 0.6f), round, ui::px (2.f));
         }
 
         ImGui::PopID ();

@@ -301,7 +301,7 @@ namespace engine
         const ImGuiViewport & screen = *ImGui::GetMainViewport ();
         const ImGuiIO       & io     = ImGui::GetIO ();
 
-        area = { { screen.Pos.x, screen.Pos.y }, { screen.Size.x, screen.Size.y }, !io.WantCaptureMouse, !io.WantCaptureKeyboard };
+        area = { { screen.Pos.x, screen.Pos.y }, { screen.Size.x, screen.Size.y }, !io.WantCaptureMouse, !io.WantCaptureKeyboard, window.get_screen_scale () };
 
         if (const auto & output = render_system.get_output ())
         {

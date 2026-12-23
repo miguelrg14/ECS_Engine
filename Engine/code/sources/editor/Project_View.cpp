@@ -248,7 +248,7 @@ namespace engine
         const auto place = [&] (float width, bool first)
         {
             if (first) return;
-            ImGui::SameLine (0.f, 4.f);
+            ImGui::SameLine (0.f, ui::px (4.f));
             if (ImGui::GetCursorScreenPos ().x + width > right) { ImGui::NewLine (); ImGui::SetCursorScreenPos ({ left, ImGui::GetCursorScreenPos ().y }); }
         };
 

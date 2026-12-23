@@ -25,8 +25,9 @@ namespace engine::ui
     const Theme & theme     ();
     std::size_t   get_theme ();                                         // its place in get_themes ()
 
-    /// Between frames. `scale` is the size of everything: 1 is the normal one.
-    void set_style  (std::size_t theme_index, float scale);
+    /// Between frames. `scale` is the size the user wants for everything, 1 is the normal one.
+    /// `screen_scale` is the one of the monitor.
+    void set_style  (std::size_t theme_index, float scale, float screen_scale);
 
     /// Once, after creating the context of ImGui. The fonts are the ones of Windows; without them, the one of ImGui.
     void load_fonts ();
@@ -41,6 +42,12 @@ namespace engine::ui
 
     /// The unit for every size: the height of the text.
     float em ();
+
+    /// Pixels at 100 % to pixels now, for what does not come from em ().
+    float px (float size);
+
+    /// Docked windows keep their size in pixels: `factor` changes all of them.
+    void rescale_docks (float factor);
 
     // ---- Drawing
 

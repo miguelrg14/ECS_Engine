@@ -124,6 +124,7 @@ namespace engine
 
         std::size_t theme_index   = 0;
         float       scale         = 1.f;
+        float       screen_scale  = 1.f;               // the one the docked windows are sized for
         bool        style_changed = true;
 
         int  next_layout    = -1;                               // to apply in this frame

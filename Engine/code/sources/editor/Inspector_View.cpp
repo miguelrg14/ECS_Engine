@@ -176,9 +176,9 @@ namespace engine
         const float small = ui::em () * 1.35f;
 
         if (ui::icon_button ("focus", Icon::target, Tint::yellow, services.actions.get_help ("edit.focus", "Look at it").c_str (), false, small)) services.editor.focus ();
-        ImGui::SameLine (0.f, 2.f);
+        ImGui::SameLine (0.f, ui::px (2.f));
         if (ui::icon_button ("duplicate", Icon::copy, Tint::blue, services.actions.get_help ("edit.duplicate").c_str (), false, small)) services.editor.duplicate ();
-        ImGui::SameLine (0.f, 2.f);
+        ImGui::SameLine (0.f, ui::px (2.f));
         if (ui::icon_button ("delete", Icon::trash, Tint::red, services.actions.get_help ("edit.delete").c_str (), false, small)) services.editor.remove_selected ();
         ImGui::SameLine ();
 

@@ -57,7 +57,7 @@ int main (int argument_count, char * arguments[])
             settings.vsync     = project.vsync;
         }
 
-        if (measures) { settings.width = 1280; settings.height = 720; settings.maximized = false; }
+        if (measures) { settings.width = 1280; settings.height = 720; settings.maximized = false; settings.exact_size = true; }
 
         engine::Application application (settings, project);
 

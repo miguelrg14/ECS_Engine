@@ -31,7 +31,7 @@ namespace engine
     namespace
     {
 
-        constexpr int      size           = 128;
+        constexpr int      size           = 256;        // cells are up to 240 pixels at 125 %
         constexpr unsigned refresh_frames = 20;
 
         const char * const vertex_shader = R"(
@@ -96,6 +96,14 @@ namespace engine
                 if (to_screen) fragment_color.rgb = pow(fragment_color.rgb, vec3(1.0 / 2.2));
             }
         )";
+
+        /// So that a small cell does not skip pixels of the picture.
+        void make_mipmaps (std::uint32_t texture)
+        {
+            glBindTexture    (GL_TEXTURE_2D, texture);
+            glGenerateMipmap (GL_TEXTURE_2D);
+            glTexParameteri  (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        }
 
     }
 
@@ -221,6 +229,8 @@ namespace engine
         glEnable          (GL_DEPTH_TEST);
         glBindFramebuffer (GL_FRAMEBUFFER, 0);
 
+        make_mipmaps (picture.texture);
+
         return picture.texture;
     }
 
@@ -264,6 +274,8 @@ namespace engine
         mesh.draw ();
 
         glBindFramebuffer (GL_FRAMEBUFFER, 0);
+
+        make_mipmaps (picture.texture);
     }
 
 }

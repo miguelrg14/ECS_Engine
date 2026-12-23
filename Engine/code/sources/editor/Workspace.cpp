@@ -23,6 +23,7 @@
 #include "core/Profiler.hpp"
 #include "core/Project.hpp"
 #include "core/User_Files.hpp"
+#include "core/Window.hpp"
 #include "ecs/Registry.hpp"
 #include "editor/Actions.hpp"
 #include "editor/Editor.hpp"
@@ -147,6 +148,7 @@ namespace engine
         }
 
         // Now, and not in the first frame, which would have the colours of another theme.
+        // A file without Screen= was saved at 100 %.
         if (const char * file = ImGui::GetIO ().IniFilename) ImGui::LoadIniSettingsFromDisk (file);
 
         ui::load_fonts ();
@@ -156,10 +158,16 @@ namespace engine
 
     void Workspace::begin_frame ()
     {
-        if (!style_changed) return;
+        const float now = services.window.get_screen_scale ();
 
+        if (!style_changed && now == screen_scale) return;
+
+        // Another monitor, or a layout saved with another scale.
+        if (now != screen_scale) ui::rescale_docks (now / screen_scale);
+
+        screen_scale  = now;
         style_changed = false;
-        ui::set_style (theme_index, scale);
+        ui::set_style (theme_index, scale, screen_scale);
     }
 
     void Workspace::draw (float delta_time)
@@ -1223,7 +1231,8 @@ namespace engine
                 if (found != themes.end ()) workspace.theme_index = std::size_t(found - themes.begin ());
             }
 
-            if (name == "Size") workspace.scale = std::clamp (float(std::atof (value)), 0.7f, 2.f);
+            if (name == "Size")   workspace.scale        = std::clamp (float(std::atof (value)), 0.7f, 2.f);
+            if (name == "Screen") workspace.screen_scale = std::clamp (float(std::atof (value)), 1.f, 4.f);
 
             for (std::size_t i = 0; i < panel_count; ++i) if (name == panels[i].name) workspace.open[i] = std::atoi (value) != 0;
         };
@@ -1233,7 +1242,7 @@ namespace engine
             const Workspace & workspace = *static_cast< const Workspace * >(self->UserData);
 
             text->appendf ("[%s][Window]\n", self->TypeName);
-            text->appendf ("Theme=%s\nSize=%.2f\n", get_themes ()[workspace.theme_index].name.c_str (), double(workspace.scale));
+            text->appendf ("Theme=%s\nSize=%.2f\nScreen=%.2f\n", get_themes ()[workspace.theme_index].name.c_str (), double(workspace.scale), double(workspace.screen_scale));
 
             for (std::size_t i = 0; i < panel_count; ++i) text->appendf ("%s=%d\n", panels[i].name, workspace.open[i] ? 1 : 0);
 

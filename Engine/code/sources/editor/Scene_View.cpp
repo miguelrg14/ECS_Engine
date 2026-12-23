@@ -11,6 +11,7 @@
 #include "systems/Render_System.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace engine
 {
@@ -32,9 +33,12 @@ namespace engine
             return;
         }
 
-        const ImVec2 corner = ImGui::GetCursorScreenPos ();
+        const ImVec2 cursor = ImGui::GetCursorScreenPos ();
         const ImVec2 room   = ImGui::GetContentRegionAvail ();
-        const ImVec2 size   (std::max (room.x, 16.f), std::max (room.y, 16.f));
+
+        // Whole pixels, so that each one of the texture is one of the screen.
+        const ImVec2 corner (std::floor (cursor.x), std::floor (cursor.y));
+        const ImVec2 size   (std::floor (std::max (room.x, 16.f)), std::floor (std::max (room.y, 16.f)));
         const ImVec2 end    (corner.x + size.x, corner.y + size.y);
 
         wanted_width  = int(size.x);
@@ -52,6 +56,7 @@ namespace engine
 
         area.hovered = ImGui::IsItemHovered () || ImGui::IsItemActive ();
         area.focused = ImGui::IsWindowFocused ();
+        area.scale   = services.window.get_screen_scale ();
 
         // With the right button too, so that the keys that fly the camera are for it.
         if (ImGui::IsItemHovered () && ImGui::IsMouseClicked (ImGuiMouseButton_Right)) ImGui::SetWindowFocus ();
@@ -74,7 +79,7 @@ namespace engine
 
         // While the game runs, the frame moves: changes made now are lost when it stops.
 
-        const float line = std::max (ui::em () * 0.18f, 2.f);
+        const float line = std::max (ui::em () * 0.18f, ui::px (2.f));
 
         if (services.editor.is_playing ()) ui::draw_moving_border (list, { corner.x + line * 0.5f, corner.y + line * 0.5f }, { end.x - line * 0.5f, end.y - line * 0.5f }, line);
         else if (services.editor.get_mode () == Editor::Mode::paused) list.AddRect (corner, end, ui::color (Tint::yellow), 0.f, line);

@@ -21,7 +21,7 @@ namespace engine
     namespace
     {
 
-        constexpr float pixels_long  = 90.f;
+        constexpr float pixels_long  = 90.f;            // both at 100 %, times the scale of the area
         constexpr float pixels_reach = 8.f;             // how near the mouse has to be
 
         const ImU32 colors[] = { IM_COL32(235, 80, 75, 255), IM_COL32(125, 210, 85, 255), IM_COL32(80, 140, 245, 255), IM_COL32(230, 230, 230, 255) };
@@ -86,7 +86,8 @@ namespace engine
 
         // World units that take the wanted pixels at that distance.
         const float depth = -(view * glm::vec4(origin, 1.f)).z;
-        const float size  = pixels_long * 2.f * depth / (projection[1][1] * area.size.y);
+        const float reach = pixels_reach * area.scale;
+        const float size  = pixels_long * area.scale * 2.f * depth / (projection[1][1] * area.size.y);
 
         std::array< glm::vec3, 3 > axes { glm::vec3(1.f, 0.f, 0.f), glm::vec3(0.f, 1.f, 0.f), glm::vec3(0.f, 0.f, 1.f) };
 
@@ -102,7 +103,7 @@ namespace engine
 
         std::array< std::vector< glm::vec2 >, 3 > lines;
         int   over    = -1;
-        float nearest = pixels_reach;
+        float nearest = reach;
 
         for (int axis = 0; axis < 3; ++axis)
         {
@@ -135,7 +136,7 @@ namespace engine
             }
         }
 
-        if (mode == Mode::scale && glm::distance (mouse, *center) < pixels_reach) over = 3;
+        if (mode == Mode::scale && glm::distance (mouse, *center) < reach) over = 3;
 
         // ---- Start, continue or end the drag.
 
@@ -164,7 +165,7 @@ namespace engine
         }
 
         if (drag && !ImGui::IsMouseDown (ImGuiMouseButton_Left)) drag.reset ();
-        if (drag) apply (transform, ray, mouse, size);
+        if (drag) apply (transform, ray, mouse, size, area.scale);
 
         // ---- Draw.
 
@@ -180,7 +181,7 @@ namespace engine
             {
                 if (std::isnan (line[i - 1].x) || std::isnan (line[i].x)) continue;
 
-                canvas.AddLine ({ line[i - 1].x, line[i - 1].y }, { line[i].x, line[i].y }, color, highlighted ? 4.f : 3.f);
+                canvas.AddLine ({ line[i - 1].x, line[i - 1].y }, { line[i].x, line[i].y }, color, (highlighted ? 4.f : 3.f) * area.scale);
             }
 
             if (mode == Mode::rotate || line.empty ()) continue;
@@ -191,20 +192,22 @@ namespace engine
             {
                 const glm::vec2 along  = glm::distance (tip, *center) > 1.f ? glm::normalize (tip - *center) : glm::vec2(0.f, -1.f);
                 const glm::vec2 across (-along.y, along.x);
-                const glm::vec2 a = tip + along * 14.f, b = tip + across * 6.f, c = tip - across * 6.f;
+                const glm::vec2 a = tip + along * (14.f * area.scale), b = tip + across * (6.f * area.scale), c = tip - across * (6.f * area.scale);
 
                 canvas.AddTriangleFilled ({ a.x, a.y }, { b.x, b.y }, { c.x, c.y }, color);
             }
             else
             {
-                canvas.AddRectFilled ({ tip.x - 6.f, tip.y - 6.f }, { tip.x + 6.f, tip.y + 6.f }, color);
+                const float half = 6.f * area.scale;
+                canvas.AddRectFilled ({ tip.x - half, tip.y - half }, { tip.x + half, tip.y + half }, color);
             }
         }
 
         if (mode == Mode::scale)
         {
             const bool highlighted = drag ? drag->axis == 3 : can_start && over == 3;
-            canvas.AddRectFilled ({ center->x - 7.f, center->y - 7.f }, { center->x + 7.f, center->y + 7.f }, highlighted ? active : colors[3]);
+            const float half = 7.f * area.scale;
+            canvas.AddRectFilled ({ center->x - half, center->y - half }, { center->x + half, center->y + half }, highlighted ? active : colors[3]);
         }
 
         return drag || over >= 0;
@@ -230,7 +233,7 @@ namespace engine
         return result;
     }
 
-    void Gizmo::apply (Transform & transform, const Ray & ray, const glm::vec2 & mouse, float size) const
+    void Gizmo::apply (Transform & transform, const Ray & ray, const glm::vec2 & mouse, float size, float scale) const
     {
         const Drag & from = *drag;
 
@@ -271,7 +274,7 @@ namespace engine
             {
                 if (from.axis == 3)
                 {
-                    const float factor = std::max (snapped (1.f + (mouse.x - from.mouse.x) / 100.f, scale_step), 0.01f);
+                    const float factor = std::max (snapped (1.f + (mouse.x - from.mouse.x) / (100.f * scale), scale_step), 0.01f);
                     transform.scale = from.start.scale * factor;
                     return;
                 }

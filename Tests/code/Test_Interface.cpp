@@ -8,6 +8,7 @@
 #include "../../Engine/code/sources/editor/World_View.hpp"
 
 #include <components.hpp>
+#include <core/Window.hpp>
 #include <editor/Icons.hpp>
 #include <editor/Theme.hpp>
 #include <editor/View_Area.hpp>
@@ -132,6 +133,23 @@ TEST (view_area_goes_to_the_screen_and_back)
     CHECK ( area.contains ({ 100.f,  50.f }));
     CHECK (!area.contains ({ 900.f, 100.f }));
     CHECK (!area.contains ({  99.f, 100.f }));
+}
+
+TEST (a_window_grows_with_the_scale_of_the_screen)
+{
+    CHECK (choose_window_size ({ 1280, 720 }, 1.25f, { 1920, 1000 }) == glm::ivec2(1600, 900));
+    CHECK (choose_window_size ({ 1280, 720 }, 2.f,   { 3840, 2000 }) == glm::ivec2(2560, 1440));
+}
+
+TEST (a_window_that_does_not_fit_keeps_its_shape)
+{
+    CHECK (choose_window_size ({ 1600, 900 }, 1.25f, { 1920,  990 }) == glm::ivec2(1760,  990));
+    CHECK (choose_window_size ({ 1600, 900 }, 1.f,   { 1200, 1000 }) == glm::ivec2(1200,  675));
+}
+
+TEST (a_window_at_100_percent_is_not_changed)
+{
+    CHECK (choose_window_size ({ 1280, 720 }, 1.f, { 1920, 1000 }) == glm::ivec2(1280, 720));
 }
 
 TEST (sun_angles_go_to_a_rotation_and_back)

@@ -5,10 +5,35 @@
 #include "core/Log.hpp"
 
 #include <glad/glad.h>
+
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 namespace engine
 {
+
+    namespace
+    {
+
+        /// Of one monitor, where 96 dots per inch is 1. Without the manifest Windows always says 96.
+        float scale_of_display (int display)
+        {
+            float dots = 0.f;
+
+            if (display < 0 || SDL_GetDisplayDPI (display, nullptr, &dots, nullptr) != 0) return 1.f;
+
+            return std::clamp (dots / 96.f, 1.f, 4.f);
+        }
+
+    }
+
+    glm::ivec2 choose_window_size (const glm::ivec2 & wanted, float scale, const glm::ivec2 & room)
+    {
+        const float factor = std::min ({ scale, float(room.x) / float(wanted.x), float(room.y) / float(wanted.y) });
+
+        return { int(std::lround (float(wanted.x) * factor)), int(std::lround (float(wanted.y) * factor)) };
+    }
 
     Window::Window (const Settings & settings)
     :
@@ -38,13 +63,27 @@ namespace engine
         if (settings.resizable) flags |= SDL_WINDOW_RESIZABLE;
         if (settings.maximized) flags |= SDL_WINDOW_MAXIMIZED;
 
+        glm::ivec2 size (int(settings.width), int(settings.height));
+
+        if (!settings.exact_size)
+        {
+            // The window opens in the first monitor. Its title bar needs some room too.
+            const float scale = scale_of_display (0);
+            SDL_Rect    bounds;
+
+            if (SDL_GetDisplayUsableBounds (0, &bounds) == 0)
+            {
+                size = choose_window_size (size, scale, { bounds.w, bounds.h - int(40.f * scale) });
+            }
+        }
+
         window_handle = SDL_CreateWindow
         (
             settings.title.c_str (),
             SDL_WINDOWPOS_CENTERED,
             SDL_WINDOWPOS_CENTERED,
-            int(settings.width),
-            int(settings.height),
+            size.x,
+            size.y,
             flags
         );
 
@@ -78,6 +117,8 @@ namespace engine
         SDL_GL_GetDrawableSize (window_handle, &drawable_width, &drawable_height);
         on_resize (unsigned(drawable_width), unsigned(drawable_height));
 
+        log_info ("Window: %ux%u pixels, screen at %.0f %%", width, height, double(get_screen_scale () * 100.f));
+
         log_info ("OpenGL %s | %s | %s",
             reinterpret_cast< const char * >(glGetString (GL_VERSION )),
             reinterpret_cast< const char * >(glGetString (GL_VENDOR  )),
@@ -90,6 +131,11 @@ namespace engine
         if (window_handle ) SDL_DestroyWindow    (window_handle );
 
         SDL_QuitSubSystem (SDL_INIT_VIDEO);
+    }
+
+    float Window::get_screen_scale () const
+    {
+        return scale_of_display (SDL_GetWindowDisplayIndex (window_handle));
     }
 
     void Window::swap_buffers ()
