@@ -420,14 +420,14 @@ end_frame     resolve the samples → bloom → tone mapping
 
 A value that is not a number in one pixel becomes a black square after the bloom. Two operations could give it by rounding, a power of a number slightly under zero; both are fixed at the source, and the bloom also ignores such pixels, because a shader being edited can produce them.
 
-Time per frame of `--benchmark`, without vsync, median of three alternating runs (GTX 1660 Ti, 1280 x 720). Both columns were measured on the same day, with more background load than the table of phase 15:
+Time per frame of `--benchmark`, without vsync, median of 12 alternating runs of each version (GTX 1660 Ti, 1280 x 720), all in the same session:
 
-| Moving cubes | Phase 15 | Phase 16 |
-|---:|---:|---:|
-| 0 | 1.66 ms | 2.55 ms |
-| 1,000 | 1.68 ms | 2.60 ms |
-| 10,000 | 3.14 ms | 5.22 ms |
-| 50,000 | 7.72 ms | 9.70 ms |
+| Moving cubes | Phase 15 | Phase 16 | Phase 17 |
+|---:|---:|---:|---:|
+| 0 | 1.18 ms | 1.45 ms | 1.44 ms |
+| 1,000 | 1.22 ms | 1.74 ms | 1.68 ms |
+| 10,000 | 1.92 ms | 3.05 ms | 3.04 ms |
+| 50,000 | 5.11 ms | 6.68 ms | 6.73 ms |
 
 Limits: no transparency, no reflections of the scene itself (only of the sky), and no light from the moon.
 
@@ -437,7 +437,7 @@ The key to the left of the `1` opens `Tools_Panel`, a window with three tabs. It
 
 **Profiler.** A `Profile_Scope` measures a block. Each thread writes its spans in a list of its own, and the `Kernel` collects them at the start of the next frame, so threads do not wait for each other. The kernel already measures every task, and a worker that helps with a loop uses the name of whoever asked for it. The last 300 frames are kept.
 
-While stopped, a scope costs about 7 ns. While recording, about 170 ns, with some 30 scopes per frame in the demo.
+While stopped, a scope costs about 7 ns. While recording, about 170 ns, with some 30 scopes per frame in the demo. With the panel closed, the frame takes the same as in phase 16: the differences in the table of that phase are smaller than those between two runs.
 
 `Gpu_Timer` does the same for the graphics card, with timestamp queries that are read when they are ready, some frames later. Its lane shares the time axis with the threads. The clocks are matched once, when recording starts, because asking the card for its time makes the program wait. After that, one rule corrects them: nothing starts in the card before the program asks for it.
 
