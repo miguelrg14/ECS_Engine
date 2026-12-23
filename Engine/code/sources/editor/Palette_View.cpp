@@ -110,64 +110,6 @@ namespace engine
             }
         }
 
-        /// The gradient of the theme around the window, with a soft light outside.
-        void draw_frame (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float round, bool moves)
-        {
-            const float time = moves ? float(std::fmod (ImGui::GetTime () * 0.08, 1.0)) : 0.f;
-
-            std::vector< ImVec2 > points;
-
-            // Around, from the top left, with every side in pieces so that each one has its colour.
-
-            const auto line = [&] (ImVec2 a, ImVec2 b)
-            {
-                constexpr int parts = 24;
-                for (int i = 0; i < parts; ++i) points.push_back ({ a.x + (b.x - a.x) * float(i) / parts, a.y + (b.y - a.y) * float(i) / parts });
-            };
-
-            const auto arc = [&] (ImVec2 center, float start)
-            {
-                constexpr int parts = 8;
-
-                for (int i = 0; i < parts; ++i)
-                {
-                    const float angle = start + glm::half_pi< float >() * float(i) / parts;
-                    points.push_back ({ center.x + std::cos (angle) * round, center.y + std::sin (angle) * round });
-                }
-            };
-
-            const float half = glm::half_pi< float >();
-
-            line ({ from.x + round, from.y }, { to.x - round, from.y });
-            arc  ({ to.x - round, from.y + round }, -half);
-            line ({ to.x, from.y + round }, { to.x, to.y - round });
-            arc  ({ to.x - round, to.y - round }, 0.f);
-            line ({ to.x - round, to.y }, { from.x + round, to.y });
-            arc  ({ from.x + round, to.y - round }, half);
-            line ({ from.x, to.y - round }, { from.x, from.y + round });
-            arc  ({ from.x + round, from.y + round }, half * 2.f);
-
-            const float em = ui::em ();
-
-            list.PushClipRectFullScreen ();
-
-            for (const auto & [width, opacity] : { std::pair{ 1.1f, 0.06f }, std::pair{ 0.6f, 0.14f }, std::pair{ 0.17f, 1.f } })
-            {
-                for (std::size_t i = 0; i < points.size (); ++i)
-                {
-                    const ImVec2 a = points[i], b = points[(i + 1) % points.size ()];
-
-                    // There and back, so that the end meets the start.
-                    const float turn  = std::fmod ((a.x - from.x) / (to.x - from.x) * 0.5f + time, 1.f);
-                    const float place = 1.f - std::abs (turn * 2.f - 1.f);
-
-                    list.AddLine (a, b, ui::color (ui::theme ().along_gradient (place), opacity), em * width);
-                }
-            }
-
-            list.PopClipRect ();
-        }
-
     }
 
     void Palette_View::run_chosen ()
@@ -309,6 +251,8 @@ namespace engine
                     if (services.registry.has< Scene_Folder >(entity)) services.editor.select_folder (entity);
                     else                                               services.debug_ui.set_selected (entity);
 
+                    ui::pulse (std::uint64_t(int(entity)));
+
                     services.editor.focus ();
                 };
                 break;
@@ -398,7 +342,7 @@ namespace engine
 
         const ImVec2 from = ImGui::GetWindowPos (), size = ImGui::GetWindowSize ();
 
-        draw_frame (*ImGui::GetWindowDrawList (), from, { from.x + size.x, from.y + size.y }, round, !workspace.get_preferences ().less_motion);
+        ui::draw_glow_frame (*ImGui::GetWindowDrawList (), from, { from.x + size.x, from.y + size.y }, round, true, ui::em (), true);
 
         ImGui::EndPopup ();
     }

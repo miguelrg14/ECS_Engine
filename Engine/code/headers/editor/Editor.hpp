@@ -85,6 +85,7 @@ namespace engine
         Snapshot    before_playing;             // empty when the program started playing
         Free_Camera camera;
         bool        stops_soon      = false;
+        std::size_t folders_made    = 0;
         bool        has_edit_camera = false;    // false until the first time in edit mode
         Free_Camera edit_camera;
         bool        flying = false;             // with the right button, since it was over the scene
@@ -157,6 +158,9 @@ namespace engine
         void toggle_play  ();                               // from editing to playing, or back
         void toggle_pause ();
         bool is_flying () const { return flying; }          // the mouse is turning the camera, and keys move it
+
+        /// How many folders have been made since it started.
+        std::size_t get_folders_made () const { return folders_made; }
         void undo  ();
         void redo  ();
         void save  ();

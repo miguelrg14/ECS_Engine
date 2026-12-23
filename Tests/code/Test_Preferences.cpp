@@ -262,3 +262,24 @@ TEST (notices_are_never_more_than_four)
     CHECK (notices.get_all ().front ().text == "5" && notices.get_all ().back ().text == "8");
 }
 
+
+TEST (first_steps_are_kept)
+{
+    Preferences preferences;
+
+    preferences.saw_first_steps = true;
+    preferences.first_steps     = { "move_object", "play" };
+
+    const Preferences read = Preferences::from_text (preferences.to_text ());
+
+    CHECK (read.saw_first_steps);
+    CHECK (read.first_steps == preferences.first_steps);
+}
+
+TEST (old_preferences_have_not_seen_the_first_steps)
+{
+    const Preferences read = Preferences::from_text (R"({ "theme": "Candy" })");
+
+    CHECK (!read.saw_first_steps);
+    CHECK ( read.first_steps.empty ());
+}

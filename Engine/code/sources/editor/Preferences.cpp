@@ -36,6 +36,8 @@ namespace engine
             { "corners",         corners         },
             { "spacing",         spacing         },
             { "less_motion",     less_motion     },
+            { "saw_first_steps", saw_first_steps },
+            { "first_steps",     first_steps     },
             { "recent_projects", recent_projects },
             { "recent_choices",  recent_choices  },
             { "favourite_folders",    favourite_folders    },
@@ -59,6 +61,8 @@ namespace engine
         read (file, "corners",         preferences.corners);
         read (file, "spacing",         preferences.spacing);
         read (file, "less_motion",     preferences.less_motion);
+        read (file, "saw_first_steps", preferences.saw_first_steps);
+        read (file, "first_steps",     preferences.first_steps);
         read (file, "recent_projects", preferences.recent_projects);
         read (file, "recent_choices",  preferences.recent_choices);
         read (file, "favourite_folders",    preferences.favourite_folders);

@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <unordered_set>
 #include <vector>
 
 #include <imgui.h>
@@ -80,6 +81,7 @@ namespace engine
         Thumbnails      & thumbnails;
 
         std::vector< Asset_Entry > entries;                 // every folder and file, sorted by path
+        std::unordered_set< std::uint64_t > known;          // to tell what is new
         std::vector< std::string > material_list;
         double                     next_scan = 0.0;
 

@@ -9,6 +9,7 @@
 
 #include <components.hpp>
 #include <core/Window.hpp>
+#include <editor/Toolbar_Fit.hpp>
 #include <editor/Icons.hpp>
 #include <editor/Theme.hpp>
 #include <editor/View_Area.hpp>
@@ -330,4 +331,52 @@ TEST (the_look_of_an_entity_is_its_most_telling_component)
 
     registry.add< Name >(entity, "Lamp");
     CHECK (name_of (registry, entity) == "Lamp");
+}
+
+namespace
+{
+    /// The sizes of the toolbar with a text of `em` pixels.
+    Toolbar_Fit fit (float width, float em) { return fit_toolbar (width, em, std::floor (em * 1.9f), std::floor (em * 0.25f)); }
+}
+
+TEST (everything_fits_in_a_wide_toolbar)
+{
+    const Toolbar_Fit wide = fit (1920.f, 16.f);
+
+    CHECK (wide.play_text && wide.windows && wide.history && wide.options);
+    CHECK (!wide.has_more ());
+    CHECK (std::abs (wide.play_x + wide.group_width * 0.5f - 960.f) <= 1.f);
+}
+
+TEST (nothing_leaves_the_toolbar_at_200_percent)
+{
+    for (const float width : { 640.f, 800.f, 1280.f, 1600.f })
+    {
+        const Toolbar_Fit narrow = fit (width, 32.f);
+
+        CHECK (narrow.right_x >= narrow.left_end);
+        CHECK (narrow.play_x + narrow.group_width <= narrow.right_x);
+    }
+}
+
+TEST (play_never_goes_over_the_tools)
+{
+    for (float width = 560.f; width < 2000.f; width += 7.f)
+    {
+        for (const float em : { 16.f, 24.f, 32.f })
+        {
+            const Toolbar_Fit any = fit (width, em);
+
+            CHECK (any.play_x >= any.left_end);
+            if (any.options) CHECK (any.play_x + any.group_width <= any.right_x);
+        }
+    }
+}
+
+TEST (the_tools_and_play_are_always_there)
+{
+    const Toolbar_Fit tiny = fit (100.f, 32.f);
+
+    CHECK (!tiny.options && tiny.has_more ());
+    CHECK (tiny.left_end > 0.f && tiny.play_width > 0.f && tiny.play_x >= tiny.left_end);
 }

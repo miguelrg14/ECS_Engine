@@ -6,8 +6,11 @@
 #include "editor/Icons.hpp"
 #include "editor/Theme.hpp"
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <glm/vec2.hpp>
@@ -72,18 +75,45 @@ namespace engine::ui
 
     void draw_icon     (ImDrawList & list, Icon icon, const ImVec2 & corner, float size, ImU32 color);
 
-    /// The gradient of the theme, from left to right.
+    /// Three colours from left to right, with round corners if asked.
+    void draw_gradient (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, const std::array< glm::vec3, 3 > & colors,
+                        float opacity = 1.f, float round = 0.f, ImDrawFlags corners = 0);
+
+    /// The one of the theme.
     void draw_gradient (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float opacity = 1.f);
+
+    /// The gradient of the theme around a round rectangle, with a soft light outside. `size` is the
+    /// one of a text for a window; `over_all` draws it outside of what clips the list too.
+    void draw_glow_frame (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float round, bool moves, float size, bool over_all);
 
     /// The same around a rectangle, moving.
     void draw_moving_border (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float thickness);
+
+    // ---- Movement. With less motion nothing moves or shines.
+
+    /// A value that follows the goal, kept by the window under that id.
+    float animate  (ImGuiID id, float goal, float speed = 14.f);
+
+    /// Something that has just been found or made shines for a moment.
+    void  pulse    (std::uint64_t what);
+    float pulse_of (std::uint64_t what);                                // from 1 to 0
+
+    /// The name under which a file or a material shines. Entities do with their number.
+    std::uint64_t pulse_id (std::string_view path);
+
+    /// The light of a pulse over the last item, or over that rectangle.
+    void  draw_pulse (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, std::uint64_t what, float round);
+
+    /// Once in each frame.
+    void  update_pulses (float delta_time);
 
     // ---- Buttons and text
 
     bool icon_button (const char * id, Icon icon, Tint tint, const char * tooltip = nullptr, bool active = false, float size = 0.f);
 
-    /// A button that stands out, with an icon and a text.
-    bool big_button  (const char * label, Icon icon, Tint tint, const ImVec2 & size = { 0.f, 0.f });
+    /// A button that stands out, with an icon and a text. With `to_red` its colour is that far from
+    /// green to red, for the one that changes between both.
+    bool big_button  (const char * label, Icon icon, Tint tint, const ImVec2 & size = { 0.f, 0.f }, const float * to_red = nullptr);
 
     bool menu_item   (Icon icon, Tint tint, const char * label, const char * shortcut = nullptr, bool selected = false, bool enabled = true);
     bool begin_menu  (Icon icon, Tint tint, const char * label, bool enabled = true);
@@ -96,8 +126,9 @@ namespace engine::ui
 
     // ---- Values: the label at the left, the widget at the right. True when the value changes.
 
-    /// Writes the label and leaves the cursor, and the width, ready for a widget.
-    void property    (const char * label);
+    /// Writes the label and leaves the cursor, and the width, ready for a widget. A long label takes
+    /// room from a widget that does not need it: `widget` is what it needs, in texts.
+    void property    (const char * label, float widget = 9.f);
 
     bool toggle      (const char * label, bool & value);
     bool drag        (const char * label, float & value, float speed = 0.05f, float low = 0.f, float high = 0.f, const char * format = "%.2f");

@@ -27,7 +27,7 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Sky and image** | Physical sky that follows the sun and lights the scene (image-based lighting), ambient occlusion, bloom, distance fog, ACES tone mapping. |
 | **Animation** | glTF models with skeleton and clips, cross-fades, skinning on the GPU. |
 | **Scenes** | Levels, prefabs and materials are JSON files. A copy of a prefab keeps only what is different in it, in any of its parts, and receives the rest from the file. One `reflect` function per type is enough to save it, load it and edit it. |
-| **Editor** | Windows that dock, resize, stack as tabs or leave the main window; five layouts and your own, seven colour themes and your own, made from one colour and always readable, keys that can be changed, a command palette, and any size, sharp at any scale of Windows. Create, select several objects, change them together, group and undo; folders with a colour and an icon that hide or lock what is inside, and filters by kind; play inside the editor and stop to get the scene back; inspector for any component or script, with visual editors for curves and gradients; a window for materials with a live preview; hot reload of shaders and textures. |
+| **Editor** | Windows that dock, resize, stack as tabs or leave the main window; five layouts and your own, seven colour themes and your own, made from one colour and always readable, keys that can be changed, a command palette, and any size, sharp at any scale of Windows. Create, select several objects, change them together, group and undo; folders with a colour and an icon that hide or lock what is inside, and filters by kind; play inside the editor and stop to get the scene back; inspector for any component or script, with visual editors for curves and gradients; a window for materials with a live preview; first steps for who opens it the first time; a toolbar that fits any width and size; hot reload of shaders and textures. |
 | **Game interface** | Text, images, buttons, bars and lists as components, with anchors for any screen size, moved with the mouse in the scene. Menus work with mouse, keyboard and gamepad; a button can do the same as any input action. |
 | **Sound and particles** | Own mixer with volume, pitch and position over SDL audio; instanced particles with emitters in the scene, whose size and colour over their life are a curve and a gradient. |
 | **Projects** | A game is a folder with its assets and a `project.json`. *Build game* writes a folder with the finished game, which starts without the editor. |
@@ -41,11 +41,21 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Profiler** | What each thread and the graphics card did in each of the last 300 frames, with a pause at the first slow one. Traces open in Perfetto. |
 | **Console** | Log and commands with completion: open scenes, spawn prefabs, read and change any field of an entity. The game adds its own. |
 | **Asset browser** | Thumbnails of models, materials and textures, dragged to the scene or to a field; a material is edited with a double click and deleted after choosing what takes its place. Folders with a menu on the right button to create, add, copy, move and delete, favourites, sorting, back and forward, and files dropped from Windows. What is moved or renamed is changed in everything that uses it; what is deleted goes to the recycle bin. |
-| **Tests and CI** | 304 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Tests and CI** | 317 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
   <img src="docs/images/editor.png" alt="The editor: a bar with a gradient from violet to orange, the hierarchy at the left, the arena in the middle with the handles of the selected object, the inspector at the right with a coloured card for each component, and the materials as spheres at the bottom" width="900">
   <br><em>The editor. Every kind of object, component and asset has the same icon and colour everywhere</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/materials.png" alt="The window of a material over the editor: a sphere of wood in the preview, buttons to change its shape, and cards with its colour, relief, surface and light" width="900">
+  <br><em>A material with its preview, as it looks in the game</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/curves.png" alt="An emitter of golden sparks in the arena while the popup that edits their size over life is open, with a curve shaped like a bell and its presets" width="900">
+  <br><em>The size of the particles along their life is a curve</em>
 </p>
 
 <p align="center">
@@ -262,9 +272,11 @@ Genesis_Engine/
 | 20 · Game interface | Text, images, buttons and bars as components, edited in the scene, for mouse, keyboard and gamepad | ✅ |
 | 21 · Editor for large scenes | Several objects at once, prefabs with differences in any part, folders and assets that can be moved | ✅ |
 | 22 · Physics and characters | More shapes, joints, layers, a character that climbs steps and slopes | ✅ |
-| 23 · Interface of the editor | Themes and layouts of the user, keys that can be changed, a palette of commands, visual editors | Next |
+| 23 · Interface of the editor | Themes and layouts of the user, keys that can be changed, a palette of commands, visual editors, first steps | ✅ |
+| 24 · Scripting language | Scripts in Lua, reloaded while the game runs | Next |
+| 25 · Animation | State machine with blending, events in the clips, inverse kinematics | |
 
-Later come a scripting language, and a graphics layer with Vulkan, DirectX 12, ray tracing and path tracing. The whole plan is in **[docs/roadmap.md](docs/roadmap.md)**.
+Later come navigation, a launcher, other platforms, and a graphics layer with Vulkan, DirectX 12, ray tracing and path tracing. The whole plan is in **[docs/roadmap.md](docs/roadmap.md)**.
 
 ---
 

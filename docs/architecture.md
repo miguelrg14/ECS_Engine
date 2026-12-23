@@ -651,6 +651,14 @@ The `Material` window shows one material of the library on a sphere, a cube, a p
 
 Changes to a material are part of undo, like the ones of the scene. Deleting one is not: a dialog asks which material takes its place, then the files that had it are rewritten, the library is saved and the old name is recorded in `moved.json`. The library keeps at least one material.
 
+### First steps
+A window that opens by itself once for each person, and always from *Help*: recent projects, scenes of this one and seven things to try, each one ticked when it is done. `editor/First_Steps` has the rules without Dear ImGui; `Workspace` only tells it what happens. It does not appear with `--benchmark`.
+
+### Movement
+Backgrounds of buttons and rows fade, the arrow of a card turns, *Play* changes its colour little by little, and what has just been made or found shines for a moment. `editor/Motion` does the arithmetic, the same at any frame rate, and *less motion* in the preferences turns all of it off. The state changes with the click and only the drawing comes later; heights are never animated, so nothing moves away from the mouse.
+
+The toolbar gives up, in order, the text of *Play* and the groups that are used less, which go to a menu with three dots (`editor/Toolbar_Fit`). In a narrow place the tabs that are not in front show only their icon.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
@@ -723,5 +731,7 @@ Changes to a material are part of undo, like the ones of the scene. Deleting one
 | `core/Color`, `core/Curve`, `core/Gradient` | `.hpp/.cpp` | Colour spaces, and values that change along a line. |
 | `editor/Curve_Editor` | `.hpp/.cpp` | The popups that edit curves and gradients. |
 | `editor/Material_View`, `editor/Material_Preview` | `.hpp/.cpp` | The window of a material, its dialogs and its preview. |
+| `editor/First_Steps`, `editor/First_Steps_View` | `.hpp/.cpp` | What a new user is invited to try, and its window. |
+| `editor/Motion`, `editor/Toolbar_Fit` | `.hpp/.cpp` | How things move, and what fits in the toolbar. |
 | `systems/Particle_System` | `Particle_System.hpp/.cpp` | Moves and draws the particles of every `Particle_Emitter`. |
 | `Game` | `main.cpp`, `Demo_Scene`, `Game_Events.hpp`, `Game_Components.hpp`, `scripts/` | Builds the level and handles global keys; the game itself is scripts, components and events. |

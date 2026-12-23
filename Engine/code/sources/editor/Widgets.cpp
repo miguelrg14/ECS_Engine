@@ -6,6 +6,8 @@
 #include <SDL_stdinc.h>
 #include <imgui_internal.h>
 
+#include "editor/Motion.hpp"
+
 #include <glm/common.hpp>
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -16,9 +18,12 @@
 #include <charconv>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace engine::ui
 {
@@ -54,6 +59,28 @@ namespace engine::ui
             if (text && ImGui::IsItemHovered (ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip ("%s", text);
         }
 
+        /// True for a tab that is not in front, in a place where the names of all do not fit.
+        bool is_crowded_tab (const char * name)
+        {
+            const ImGuiWindow   * window = ImGui::FindWindowByName ((std::string("###") + name).c_str ());
+            const ImGuiDockNode * node   = window ? window->DockNode : nullptr;
+
+            if (!node || !node->TabBar || node->Windows.Size < 2 || node->TabBar->SelectedTabId == window->TabId) return false;
+
+            float needed = 0.f;
+
+            for (const ImGuiWindow * other : node->Windows)
+            {
+                // The name after "###": the one before may be already short.
+                const char * const mark = std::strstr (other->Name, "###");
+                const std::string  text = mark ? with_gap (mark + 3) : other->Name;
+
+                needed += ImGui::TabItemCalcSize (text.c_str (), true).x + ImGui::GetStyle ().ItemInnerSpacing.x;
+            }
+
+            return needed > node->Size.x;
+        }
+
         /// Text for a colour of the theme used as a background.
         ImU32 text_over (const glm::vec3 & background) { return color (choose_text_color (background)); }
 
@@ -66,7 +93,8 @@ namespace engine::ui
 
     namespace
     {
-        bool touched = false;
+        bool   touched = false;
+        Pulses pulses;
     }
 
     void mark_touched () { touched = true; }
@@ -320,16 +348,92 @@ namespace engine::ui
         }
     }
 
-    void draw_gradient (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float opacity)
+    void draw_gradient (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, const std::array< glm::vec3, 3 > & colors,
+                        float opacity, float round, ImDrawFlags corners)
     {
         const float middle = std::floor ((from.x + to.x) * 0.5f);
 
-        const auto & [left, center, right] = theme ().gradient;
+        // Each half is a shape of its own, with vertices at the middle, round only on the outside. It
+        // goes one pixel into the other and is cut there, so that no soft edge leaves a line.
+        const ImDrawFlags all = corners ? corners : ImDrawFlags_RoundCornersAll;
 
-        const ImU32 a = color (left, opacity), b = color (center, opacity), c = color (right, opacity);
+        for (int half = 0; half < 2; ++half)
+        {
+            const float left = half ? middle : from.x, right = half ? to.x : middle;
 
-        list.AddRectFilledMultiColor (from, { middle, to.y }, a, b, b, a);
-        list.AddRectFilledMultiColor ({ middle, from.y }, to, b, c, c, b);
+            const ImDrawFlags outside = all & (half ? ImDrawFlags_RoundCornersRight : ImDrawFlags_RoundCornersLeft);
+
+            list.PushClipRect ({ left, from.y }, { right, to.y }, true);
+
+            const int first = list.VtxBuffer.Size;
+
+            list.AddRectFilled ({ half ? left - 1.f : left, from.y }, { half ? right : right + 1.f, to.y }, color (colors[0], opacity),
+                                round, outside ? outside : ImDrawFlags_RoundCornersNone);
+
+            ImGui::ShadeVertsLinearColorGradientKeepAlpha (&list, first, list.VtxBuffer.Size, { left, from.y }, { right, from.y },
+                                                           color (colors[half]), color (colors[half + 1]));
+            list.PopClipRect ();
+        }
+    }
+
+    void draw_gradient (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float opacity)
+    {
+        draw_gradient (list, from, to, theme ().gradient, opacity);
+    }
+
+    void draw_glow_frame (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float round, bool moves, float size, bool over_all)
+    {
+        const float time = moves && !current_options.less_motion ? float(std::fmod (ImGui::GetTime () * 0.08, 1.0)) : 0.f;
+
+        std::vector< ImVec2 > points;
+
+        // Around, from the top left, with every side in pieces so that each one has its colour.
+
+        const auto line = [&] (ImVec2 a, ImVec2 b)
+        {
+            constexpr int parts = 24;
+            for (int i = 0; i < parts; ++i) points.push_back ({ a.x + (b.x - a.x) * float(i) / parts, a.y + (b.y - a.y) * float(i) / parts });
+        };
+
+        const auto arc = [&] (ImVec2 center, float start)
+        {
+            constexpr int parts = 8;
+
+            for (int i = 0; i < parts; ++i)
+            {
+                const float angle = start + glm::half_pi< float >() * float(i) / parts;
+                points.push_back ({ center.x + std::cos (angle) * round, center.y + std::sin (angle) * round });
+            }
+        };
+
+        const float half = glm::half_pi< float >();
+
+        line ({ from.x + round, from.y }, { to.x - round, from.y });
+        arc  ({ to.x - round, from.y + round }, -half);
+        line ({ to.x, from.y + round }, { to.x, to.y - round });
+        arc  ({ to.x - round, to.y - round }, 0.f);
+        line ({ to.x - round, to.y }, { from.x + round, to.y });
+        arc  ({ from.x + round, to.y - round }, half);
+        line ({ from.x, to.y - round }, { from.x, from.y + round });
+        arc  ({ from.x + round, from.y + round }, half * 2.f);
+
+        if (over_all) list.PushClipRectFullScreen ();
+
+        for (const auto & [width, opacity] : { std::pair{ 1.1f, 0.06f }, std::pair{ 0.6f, 0.14f }, std::pair{ 0.17f, 1.f } })
+        {
+            for (std::size_t i = 0; i < points.size (); ++i)
+            {
+                const ImVec2 a = points[i], b = points[(i + 1) % points.size ()];
+
+                // There and back, so that the end meets the start.
+                const float turn  = std::fmod ((a.x - from.x) / (to.x - from.x) * 0.5f + time, 1.f);
+                const float place = 1.f - std::abs (turn * 2.f - 1.f);
+
+                list.AddLine (a, b, color (theme ().along_gradient (place), opacity), size * width);
+            }
+        }
+
+        if (over_all) list.PopClipRect ();
     }
 
     void draw_moving_border (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float thickness)
@@ -371,6 +475,45 @@ namespace engine::ui
     }
 
     // ------------------------------------------------------------------------
+    // Movement
+
+    float animate (ImGuiID id, float goal, float speed)
+    {
+        if (current_options.less_motion) return goal;
+
+        ImGuiStorage & storage = *ImGui::GetStateStorage ();
+
+        const float value = storage.GetFloat (id, 0.f);
+
+        if (value == goal) return goal;                                 // what rests at 0 is never written
+
+        const float next = approach (value, goal, ImGui::GetIO ().DeltaTime, speed);
+
+        storage.SetFloat (id, next);
+
+        return next;
+    }
+
+    void pulse (std::uint64_t what) { pulses.start (what); }
+
+    float pulse_of (std::uint64_t what) { return current_options.less_motion ? 0.f : pulses.get (what); }
+
+    void update_pulses (float delta_time) { pulses.update (delta_time); }
+
+    // The high bit keeps the files apart from the entities.
+    std::uint64_t pulse_id (std::string_view path) { return std::hash< std::string_view >{} (path) | (std::uint64_t(1) << 63); }
+
+    void draw_pulse (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, std::uint64_t what, float round)
+    {
+        const float light = pulse_of (what);
+
+        if (light <= 0.f) return;
+
+        list.AddRectFilled (from, to, color (theme ().accent, 0.35f * light), round);
+        list.AddRect       (from, to, color (theme ().accent, light), round, px (2.f));
+    }
+
+    // ------------------------------------------------------------------------
     // Buttons and text
 
     bool icon_button (const char * id, Icon icon, Tint tint, const char * help, bool active, float size)
@@ -382,7 +525,8 @@ namespace engine::ui
 
         const bool  disabled = (ImGui::GetItemFlags () & ImGuiItemFlags_Disabled) != 0;
         const bool  hovered  = ImGui::IsItemHovered ();
-        const float strength = ImGui::IsItemActive () ? 0.55f : active ? 0.38f : hovered ? 0.22f : 0.f;
+        const float wanted   = ImGui::IsItemActive () ? 0.55f : active ? 0.38f : hovered ? 0.22f : 0.f;
+        const float strength = animate (ImGui::GetItemID (), wanted);
 
         ImDrawList & list = *ImGui::GetWindowDrawList ();
 
@@ -397,11 +541,11 @@ namespace engine::ui
         return pressed;
     }
 
-    bool big_button (const char * label, Icon icon, Tint tint, const ImVec2 & wanted)
+    bool big_button (const char * label, Icon icon, Tint tint, const ImVec2 & wanted, const float * to_red)
     {
         const char * const end  = ImGui::FindRenderedTextEnd (label);
         const ImVec2       text = ImGui::CalcTextSize (label, end);
-        const float        gap  = em () * 0.4f, picture = em () * 0.95f;
+        const float        gap  = text.x > 0.f ? em () * 0.4f : 0.f, picture = em () * 0.95f;
 
         const ImVec2 size (wanted.x < 0.f ? ImGui::GetContentRegionAvail ().x : std::max (wanted.x, picture + gap + text.x + em () * 1.6f),
                            wanted.y > 0.f ? wanted.y : ImGui::GetFrameHeight ());
@@ -410,9 +554,11 @@ namespace engine::ui
         const bool   pressed  = ImGui::InvisibleButton (label, size);
         const bool   disabled = (ImGui::GetItemFlags () & ImGuiItemFlags_Disabled) != 0;
 
-        glm::vec3 background = theme ().get (tint);
-        if (ImGui::IsItemActive ())       background = blend (background, theme ().deep, 0.25f);
-        else if (ImGui::IsItemHovered ()) background = blend (background, glm::vec3(1.f), 0.18f);
+        glm::vec3 background = to_red ? blend (theme ().get (Tint::green), theme ().get (Tint::red), *to_red) : theme ().get (tint);
+        const float light = animate (ImGui::GetItemID (), ImGui::IsItemHovered () ? 0.18f : 0.f);
+
+        if (ImGui::IsItemActive ()) background = blend (background, theme ().deep, 0.25f);
+        else                        background = blend (background, glm::vec3(1.f), light);
         if (disabled)                     background = blend (theme ().raised, theme ().window, 0.3f);
 
         ImDrawList & list = *ImGui::GetWindowDrawList ();
@@ -512,27 +658,36 @@ namespace engine::ui
     // ------------------------------------------------------------------------
     // Values
 
-    void property (const char * label)
+    void property (const char * label, float widget)
     {
         const float  available = ImGui::GetContentRegionAvail ().x;
-        const float  column    = std::clamp (available * 0.36f, em () * 4.5f, em () * 11.f);
+        const float  usual     = std::clamp (available * 0.36f, em () * 4.5f, em () * 11.f);
+        const float  air       = em () * 0.4f;
         const float  start     = ImGui::GetCursorPosX ();
         const ImVec2 corner    = ImGui::GetCursorScreenPos ();
         const char * end       = ImGui::FindRenderedTextEnd (label);
+        const ImVec2 text      = ImGui::CalcTextSize (label, end);
+
+        // A long name takes what the widget can leave; if it still does not fit, it ends in "..." and
+        // the whole of it is shown under the mouse.
+
+        const float column = std::max (usual, std::min (text.x + air, available - em () * widget));
+        const bool  fits   = text.x <= column - air + 0.5f;
 
         ImGui::AlignTextToFramePadding ();
 
-        // Cut when it does not fit; then the whole name is shown under the mouse.
+        const ImVec2 place = ImGui::GetCursorScreenPos ();
+        const float  top   = place.y + ImGui::GetCurrentWindow ()->DC.CurrLineTextBaseOffset;
+        const float  right = corner.x + column - air;
 
-        const bool fits = ImGui::CalcTextSize (label, end).x <= column - em () * 0.4f;
+        ImGui::Dummy          ({ std::max (column - air, 1.f), ImGui::GetTextLineHeight () });
+        const bool hovered = ImGui::IsItemHovered ();
 
-        ImGui::PushClipRect    (corner, { corner.x + column - em () * 0.4f, corner.y + ImGui::GetFrameHeight () }, true);
-        ImGui::PushStyleColor  (ImGuiCol_Text, color (blend (theme ().dim, theme ().text, 0.45f)));
-        ImGui::TextUnformatted (label, end);
-        ImGui::PopStyleColor   ();
-        ImGui::PopClipRect     ();
+        ImGui::PushStyleColor     (ImGuiCol_Text, color (blend (theme ().dim, theme ().text, 0.45f)));
+        ImGui::RenderTextEllipsis (ImGui::GetWindowDrawList (), { place.x, top }, { right, top + text.y }, right, label, end, &text);
+        ImGui::PopStyleColor      ();
 
-        if (!fits && ImGui::IsItemHovered ()) ImGui::SetTooltip ("%.*s", int(end - label), label);
+        if (!fits && hovered) ImGui::SetTooltip ("%.*s", int(end - label), label);
 
         ImGui::SameLine         (start + column);
         ImGui::SetNextItemWidth (-FLT_MIN);
@@ -540,7 +695,7 @@ namespace engine::ui
 
     bool toggle (const char * label, bool & value)
     {
-        property (label);
+        property (label, 2.5f);
 
         const float  height = ImGui::GetFrameHeight (), track = height * 0.68f, width = track * 1.85f;
         const ImVec2 corner = ImGui::GetCursorScreenPos ();
@@ -551,10 +706,12 @@ namespace engine::ui
 
         // The knob slides.
 
-        float & place = *ImGui::GetStateStorage ()->GetFloatRef (ImGui::GetID (label), value ? 1.f : 0.f);
-        const float speed = current_options.less_motion ? 1.f : std::min (ImGui::GetIO ().DeltaTime * 14.f, 1.f);
+        const ImGuiID slides = ImGui::GetID ("slide");
 
-        place += ((value ? 1.f : 0.f) - place) * speed;
+        // The first time it is where it says, without moving there.
+        if (value && ImGui::GetStateStorage ()->GetFloat (slides, -1.f) < 0.f) ImGui::GetStateStorage ()->SetFloat (slides, 1.f);
+
+        const float place = animate (slides, value ? 1.f : 0.f);
 
         ImDrawList & list = *ImGui::GetWindowDrawList ();
 
@@ -806,7 +963,28 @@ namespace engine::ui
 
         const float picture = em () * 1.1f, arrow = em () * 0.75f;
 
-        draw_icon (list, open ? Icon::down : Icon::right, { corner.x + em () * 0.6f, corner.y + (height - arrow) * 0.5f }, arrow, color (theme ().dim));
+        // The arrow turns, from the right when folded to down when open.
+
+        const ImGuiID turns = ImGui::GetID ("turn");
+
+        if (open && ImGui::GetStateStorage ()->GetFloat (turns, -1.f) < 0.f) ImGui::GetStateStorage ()->SetFloat (turns, 1.f);
+
+        const float  turned = animate (turns, open ? 1.f : 0.f);
+        const ImVec2 arrow_at (corner.x + em () * 0.6f, corner.y + (height - arrow) * 0.5f);
+        const int    first_vertex = list.VtxBuffer.Size;
+
+        draw_icon (list, Icon::right, arrow_at, arrow, color (theme ().dim));
+
+        const ImVec2 middle (arrow_at.x + arrow * 0.5f, arrow_at.y + arrow * 0.5f);
+        const float  angle = turned * glm::half_pi< float >(), cosine = std::cos (angle), sine = std::sin (angle);
+
+        for (int i = first_vertex; i < list.VtxBuffer.Size; ++i)
+        {
+            ImVec2 &    point = list.VtxBuffer[i].pos;
+            const float x     = point.x - middle.x, y = point.y - middle.y;
+
+            point = { middle.x + x * cosine - y * sine, middle.y + x * sine + y * cosine };
+        }
         draw_icon (list, icon, { corner.x + em () * 1.6f, corner.y + (height - picture) * 0.5f }, picture, color (tone));
 
         ImGui::PushFont (bold_font, 0.f);
@@ -825,6 +1003,10 @@ namespace engine::ui
         // Folded there is nothing after the title, and ImGui wants something where the cursor is moved.
         if (!open) ImGui::Dummy ({ 0.f, 0.f });
 
+        // What it has appears little by little. The height is not animated: what is under it would
+        // move while the mouse goes there.
+        ImGui::PushStyleVar (ImGuiStyleVar_Alpha, ImGui::GetStyle ().Alpha * (open ? std::clamp (turned, 0.05f, 1.f) : 1.f));
+
         // The same names in two components are different widgets.
         ImGui::PushID (label);
 
@@ -833,7 +1015,8 @@ namespace engine::ui
 
     void end_card ()
     {
-        ImGui::PopID ();
+        ImGui::PopID       ();
+        ImGui::PopStyleVar ();                                          // of the fade
 
         // Some air under the last value.
         if (ImGui::GetCursorPosY () > em () * 2.f) ImGui::Dummy ({ 0.f, em () * 0.05f });
@@ -853,7 +1036,12 @@ namespace engine::ui
         ImGui::PushStyleColor (ImGuiCol_TabSelected,               color (blend (theme ().window, tone, 0.12f)));
         ImGui::PushStyleColor (ImGuiCol_TabDimmedSelected,         color (blend (theme ().window, tone, 0.06f)));
 
-        const bool visible = ImGui::Begin ((with_gap (name) + "###" + name).c_str (), open, flags | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoFocusOnAppearing);
+        // In a narrow place the tabs that are not in front show only their icon.
+
+        const bool        compact = is_crowded_tab (name);
+        const std::string title   = (compact ? with_gap ("") : with_gap (name)) + "###" + name;
+
+        const bool visible = ImGui::Begin (title.c_str (), compact ? nullptr : open, flags | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoFocusOnAppearing);
 
         ImGui::PopStyleColor (5);
 
@@ -875,13 +1063,18 @@ namespace engine::ui
                 draw_icon         (list, icon, { tab.Min.x + ImGui::GetStyle ().FramePadding.x, tab.Min.y + (tab.GetHeight () - size) * 0.5f }, size, color (tone));
                 list.PopClipRect  ();
             }
+
+            if (compact && ImGui::IsMouseHoveringRect (tab.Min, tab.Max, false) && ImGui::GetCurrentContext ()->HoveredWindow == window.DockNode->HostWindow)
+            {
+                ImGui::SetTooltip ("%s", name);
+            }
         }
         else if (!(flags & ImGuiWindowFlags_NoTitleBar))
         {
-            const ImRect title = window.TitleBarRect ();
+            const ImRect bar = window.TitleBarRect ();
 
-            window.DrawList->PushClipRect (title.Min, title.Max, false);
-            draw_icon (*window.DrawList, icon, { title.Min.x + ImGui::GetStyle ().FramePadding.x, title.Min.y + (title.GetHeight () - size) * 0.5f }, size, color (tone));
+            window.DrawList->PushClipRect (bar.Min, bar.Max, false);
+            draw_icon (*window.DrawList, icon, { bar.Min.x + ImGui::GetStyle ().FramePadding.x, bar.Min.y + (bar.GetHeight () - size) * 0.5f }, size, color (tone));
             window.DrawList->PopClipRect ();
         }
 

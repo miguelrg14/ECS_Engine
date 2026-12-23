@@ -438,8 +438,12 @@ namespace engine
 
         const ImVec2 end (corner.x + width, corner.y + height);
 
-        if (selected)     list.AddRectFilled (corner, end, ui::color (look.tint, 0.28f), em * 0.35f);
-        else if (hovered) list.AddRectFilled (corner, end, ui::color (ui::theme ().text, 0.07f), em * 0.35f);
+        const float light = ui::animate (ImGui::GetID ("row"), hovered && !selected ? 0.07f : 0.f);
+
+        if (selected)        list.AddRectFilled (corner, end, ui::color (look.tint, 0.28f), em * 0.35f);
+        else if (light > 0.f) list.AddRectFilled (corner, end, ui::color (ui::theme ().text, light), em * 0.35f);
+
+        ui::draw_pulse (list, corner, end, std::uint64_t(int(entity)), em * 0.35f);
 
         if (selected) list.AddRectFilled (corner, { corner.x + em * 0.2f, end.y }, ui::color (look.tint), em * 0.1f);
 
@@ -605,7 +609,10 @@ namespace engine
 
         const bool chosen = chosen_folder == folder;
 
-        list.AddRectFilled (corner, end, ui::color (look.tint, chosen ? 0.34f : hovered ? 0.18f : 0.09f), em * 0.35f);
+        const float light = ui::animate (ImGui::GetID ("folder row"), chosen ? 0.34f : hovered ? 0.18f : 0.09f);
+
+        list.AddRectFilled (corner, end, ui::color (look.tint, light), em * 0.35f);
+        ui::draw_pulse     (list, corner, end, std::uint64_t(int(folder)), em * 0.35f);
 
         if (chosen) list.AddRectFilled (corner, { corner.x + em * 0.2f, end.y }, ui::color (look.tint), em * 0.1f);
 

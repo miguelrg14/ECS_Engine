@@ -447,9 +447,6 @@ namespace engine
         const bool   free     = area.hovered && !flying;
         const bool   adds     = ImGui::GetIO ().KeyCtrl || ImGui::GetIO ().KeyShift;
 
-        // Over the interface they would only be in the way of editing it.
-        if (show_labels && !is_ui (registry, selected)) draw_labels ();
-
         ui_system.get_visible () = show_ui;
         ui_system.reveal (selected);                                        // what is hidden can be edited too
 
@@ -505,6 +502,10 @@ namespace engine
         }
 
         update_box (free && !over_gizmo);
+
+        // After the handles, so that no axis crosses a name. Over the interface they would only be
+        // in the way of editing it.
+        if (show_labels && !is_ui (registry, selected)) draw_labels ();
 
         draw_compass ();
     }
@@ -722,6 +723,8 @@ namespace engine
 
         if (copies.empty ()) return;
 
+        for (const Entity copy : copies) ui::pulse (std::uint64_t(int(copy)));
+
         debug_ui.set_selection (copies);
         mark_changed ();
     }
@@ -837,6 +840,7 @@ namespace engine
         const std::string name   = free_folder_name (registry, "Folder");
         const Entity      folder = registry.create ();
 
+        ++folders_made;
         registry.add< Name         >(folder, name);
         registry.add< Scene_Folder >(folder);
 
@@ -844,6 +848,7 @@ namespace engine
 
         for (const Entity entity : content) engine::put_in_folder (registry, entity, folder);
 
+        ui::pulse     (std::uint64_t(int(folder)));
         unfold_folder (folder);
         mark_changed  ();
 
@@ -898,6 +903,8 @@ namespace engine
             const std::string  name  = depth > 0 ? given : free_folder_name (registry, given);      // inside the copy they are told apart
             const Scene_Folder data  = registry.get< Scene_Folder >(original);
             const Entity       made  = registry.create ();
+
+            ui::pulse (std::uint64_t(int(made)));
 
             registry.add< Name         >(made, name);
             registry.add< Scene_Folder >(made, data);
@@ -1315,6 +1322,7 @@ namespace engine
                 const ImVec2 mouse = ImGui::GetIO ().MousePos;
 
                 debug_ui.set_selected (placed);
+                ui::pulse (std::uint64_t(int(placed)));
 
                 if (const Ui_Element * parent = registry.try_get< Ui_Element >(registry.get< Transform >(placed).parent); !parent)
                 {
@@ -1344,6 +1352,7 @@ namespace engine
         else if (const Entity placed = place (asset, point); placed != null_entity)
         {
             debug_ui.set_selected (placed);
+            ui::pulse (std::uint64_t(int(placed)));
         }
 
         mark_changed ();
@@ -1351,7 +1360,11 @@ namespace engine
 
     void Editor::place_and_select (const Asset & asset)
     {
-        if (const Entity placed = place (asset); placed != null_entity) debug_ui.set_selected (placed);
+        if (const Entity placed = place (asset); placed != null_entity)
+        {
+            debug_ui.set_selected (placed);
+            ui::pulse (std::uint64_t(int(placed)));
+        }
 
         mark_changed ();
     }
@@ -1455,6 +1468,7 @@ namespace engine
         }
 
         debug_ui.set_selected (entity);
+        ui::pulse    (std::uint64_t(int(entity)));
         mark_changed ();
 
         return entity;
@@ -1474,6 +1488,7 @@ namespace engine
         const auto finish = [this] (Entity entity)
         {
             debug_ui.set_selected (entity);
+            ui::pulse    (std::uint64_t(int(entity)));
             mark_changed ();
             return entity;
         };
@@ -1750,15 +1765,21 @@ namespace engine
             const bool      is_on = debug_ui.is_selected (entity);
             const ImVec2    text  = ImGui::CalcTextSize (name.value.c_str ());
 
-            const ImVec2 corner (point.x - size * 0.5f, point.y - size * 0.5f);
+            // The one of the selected object goes under its place: the handles are there.
+            const float  lower = is_on ? size * 1.5f : 0.f;
+            const ImVec2 corner (point.x - size * 0.5f, point.y - size * 0.5f + lower);
+            const ImVec2 from (corner.x - ui::px (4.f), corner.y - ui::px (3.f)), to (corner.x + size + text.x + ui::px (12.f), corner.y + size + ui::px (3.f));
 
-            // A dark pill under it: the scene can have any colour.
-            list.AddRectFilled ({ corner.x - ui::px (4.f), corner.y - ui::px (3.f) }, { corner.x + size + text.x + ui::px (12.f), corner.y + size + ui::px (3.f) }, is_on ? ui::color (look.tint, 0.85f) : IM_COL32(12, 10, 24, 150), size);
+            // A pill under it: the scene can have any colour. The selected one is solid, with the
+            // text on the window colour of the theme and its own colour around.
+            list.AddRectFilled (from, to, is_on ? ui::color (ui::theme ().window) : IM_COL32(12, 10, 24, 150), size);
 
-            const ImU32 front = is_on ? ui::color (choose_text_color (ui::theme ().get (look.tint))) : IM_COL32(255, 255, 255, 235);
+            if (is_on) list.AddRect (from, to, ui::color (look.tint), size, ui::px (2.f));
 
-            ui::draw_icon (list, look.icon, corner, size, is_on ? front : ui::color (look.tint));
-            list.AddText  ({ corner.x + size + ui::px (5.f), point.y - text.y * 0.5f }, front, name.value.c_str ());
+            const ImU32 front = is_on ? ui::color (ui::theme ().text) : IM_COL32(255, 255, 255, 235);
+
+            ui::draw_icon (list, look.icon, corner, size, ui::color (look.tint));
+            list.AddText  ({ corner.x + size + ui::px (5.f), point.y + lower - text.y * 0.5f }, front, name.value.c_str ());
         });
     }
 

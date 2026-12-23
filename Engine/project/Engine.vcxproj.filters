@@ -402,6 +402,15 @@
     <ClInclude Include="..\code\headers\editor\Asset_Files.hpp">
       <Filter>code\headers\editor</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\editor\First_Steps.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Motion.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Toolbar_Fit.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\animation\Model.hpp">
       <Filter>code\headers\animation</Filter>
     </ClInclude>
@@ -481,6 +490,9 @@
       <Filter>code\sources\editor</Filter>
     </ClInclude>
     <ClInclude Include="..\code\sources\editor\Material_View.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\First_Steps_View.hpp">
       <Filter>code\sources\editor</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\ui\Font.hpp">
@@ -768,6 +780,18 @@
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\editor\Material_View.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\First_Steps.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Motion.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Toolbar_Fit.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\First_Steps_View.cpp">
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp">

@@ -157,6 +157,17 @@ namespace engine
 
         material_list = services.resources.material_names ();
 
+        // What appears shines, whoever made it: the editor, a copy or another program.
+
+        std::unordered_set< std::uint64_t > now;
+
+        for (const Asset_Entry & entry : entries      ) now.insert (ui::pulse_id (entry.path));
+        for (const std::string & name  : material_list) now.insert (ui::pulse_id (name));
+
+        if (!known.empty ()) for (const std::uint64_t id : now) if (!known.contains (id)) ui::pulse (id);
+
+        known = std::move(now);
+
         const auto has_folder = [this] (const std::string & path)
         {
             return std::ranges::any_of (entries, [&] (const Asset_Entry & entry) { return entry.is_folder && entry.path == path; });
@@ -741,7 +752,13 @@ namespace engine
 
             const bool is_on = is_chosen (item);
 
+            const float light = ui::animate (ImGui::GetID ("cell"), hovered && !is_on ? 0.25f : 0.f);
+
             list.AddRectFilled (corner, end, ui::color (is_on ? ui::theme ().get (look.tint) : ui::theme ().raised, is_on ? 0.45f : 0.75f), round);
+
+            if (light > 0.f) list.AddRectFilled (corner, end, ui::color (look.tint, light), round);
+
+            ui::draw_pulse (list, corner, end, ui::pulse_id (entry.path), round);
 
             if (entry.is_folder)
             {

@@ -36,6 +36,8 @@ namespace engine
     class Kernel;
     class Log_History;
     class Material_View;
+    class First_Steps_View;
+    enum class First_Step;
     class Notices;
     class Palette_View;
     class Physics_System;
@@ -93,6 +95,15 @@ namespace engine
     {
     public:
 
+        /// A project that was opened before.
+        struct Recent_Project
+        {
+            std::string folder;                                 // absolute, UTF-8
+            std::string name, where;                            // of the folder
+            bool        exists  = false;
+            bool        is_here = false;                        // the one that is open
+        };
+
         enum class Panel { scene, hierarchy, inspector, world, assets, console, profiler, stats, project, material, count };
 
         /// Ready-made places for the windows.
@@ -125,7 +136,8 @@ namespace engine
         std::unique_ptr< Preferences_View > preferences_view;   // null in an exported game
         std::unique_ptr< Notices >        notices;              // null in an exported game
 
-        std::vector< bool > recent_exists;                      // the folders of the recent projects, when the list opens
+        std::unique_ptr< First_Steps_View > first_steps_view;
+        bool seen_editing = false;                              // the editor starts playing, without anyone asking
 
         std::array< bool, std::size_t(Panel::count) > open;
 
@@ -143,6 +155,8 @@ namespace engine
         bool        preferences_changed = false;
         bool        keys_changed        = false;
         bool        records_recent      = true;
+        bool        shows_first_steps   = false;                // asked before its window exists
+        std::vector< Recent_Project > recent_read;
 
         bool        reads_old_look = false;                     // theme and size of an editor.ini, without preferences
         float       screen_scale  = 1.f;               // the one the docked windows are sized for
@@ -233,6 +247,12 @@ namespace engine
 
         Preferences & get_preferences () { return preferences; }
 
+        /// The disk is looked at only with `again`, or when the list is another one.
+        const std::vector< Recent_Project > & read_recent (bool again);
+
+        /// Something of the first steps has been done.
+        void complete_step (First_Step step);
+
         /// The window of the preferences, at the page of the theme that is wanted.
         void open_preferences (int page = 0);
 
@@ -289,6 +309,7 @@ namespace engine
         void draw_layout_menu ();
         void draw_theme_menu ();
         void draw_recent_menu ();
+        void watch_first_steps ();
         void read_log        (bool tools_visible);
         void notify_saved    ();
         void play_full       ();

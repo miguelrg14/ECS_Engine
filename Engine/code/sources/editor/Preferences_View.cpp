@@ -71,10 +71,7 @@ namespace engine
 
             box (0.f, 0.f, 1.f, 1.f, theme.deep, round);
 
-            for (int piece = 0; piece < 24; ++piece)
-            {
-                box (float(piece) / 24.f, 0.f, float(piece + 1) / 24.f + 0.002f, 0.12f, theme.along_gradient (float(piece) / 23.f), 0.f);
-            }
+            ui::draw_gradient (list, at (0.f, 0.f), at (1.f, 0.12f), theme.gradient, 1.f, round, ImDrawFlags_RoundCornersTop);
 
             box (0.02f, 0.15f, 0.24f, 0.97f, theme.window, round);
             box (0.26f, 0.15f, 0.72f, 0.66f, theme.window, round);
@@ -297,13 +294,15 @@ namespace engine
 
             if (ImGui::InvisibleButton ("page", { width, height })) { page = Page(i); query[0] = 0; }
 
+            const float light = ui::animate (ImGui::GetItemID (), selected ? 0.22f : ImGui::IsItemHovered () ? 0.1f : 0.f);
+
             ImGui::PopID ();
 
             ImDrawList & list = *ImGui::GetWindowDrawList ();
 
-            if (selected || ImGui::IsItemHovered ())
+            if (light > 0.f)
             {
-                list.AddRectFilled (corner, { corner.x + width, corner.y + height }, ui::color (info.tint, selected ? 0.22f : 0.1f), round);
+                list.AddRectFilled (corner, { corner.x + width, corner.y + height }, ui::color (info.tint, light), round);
                 if (selected) list.AddRectFilled (corner, { corner.x + em * 0.25f, corner.y + height }, ui::color (info.tint), round);
             }
 
@@ -379,7 +378,7 @@ namespace engine
 
             draw_miniature (list, theme, corner, to);
 
-            if (theme.name == current) ui::draw_moving_border (list, { corner.x - 1.f, corner.y - 1.f }, { to.x + 1.f, to.y + 1.f }, ui::px (3.f));
+            if (theme.name == current) ui::draw_glow_frame (list, corner, to, width * 0.04f * ui::roundness (), true, em * 0.5f, false);
             else                       list.AddRect (corner, to, ui::color (ImGui::IsItemHovered () ? ui::theme ().accent : ui::theme ().raised), width * 0.04f * ui::roundness (), ui::px (ImGui::IsItemHovered () ? 2.f : 1.f));
 
             label (corner, theme.name.c_str (), themes.is_own (theme.name) ? "yours" : nullptr);
@@ -396,7 +395,7 @@ namespace engine
             ImDrawList & list = *ImGui::GetWindowDrawList ();
             const ImVec2 to (corner.x + width, corner.y + picture);
 
-            ui::draw_gradient (list, corner, to, ImGui::IsItemHovered () ? 0.4f : 0.2f);
+            ui::draw_gradient (list, corner, to, ui::theme ().gradient, ImGui::IsItemHovered () ? 0.4f : 0.2f, width * 0.04f * ui::roundness ());
             list.AddRect      (corner, to, ui::color (ui::theme ().accent, 0.7f), width * 0.04f * ui::roundness ());
             ui::draw_icon     (list, Icon::plus, { corner.x + (width - em * 2.6f) * 0.5f, corner.y + (picture - em * 2.6f) * 0.5f }, em * 2.6f, ui::color (ui::theme ().text));
 

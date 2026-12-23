@@ -1,12 +1,14 @@
 // Copyright (c) 2026 Miguel Rodriguez Gallego
 // This code is released under the MIT License.
 
+#include "editor/Toolbar_Fit.hpp"
 #include "editor/Workspace.hpp"
 
 #include "Asset_Browser.hpp"
 #include "Console_View.hpp"
 #include "Hierarchy_View.hpp"
 #include "Inspector_View.hpp"
+#include "First_Steps_View.hpp"
 #include "Material_View.hpp"
 #include "Layout_Text.hpp"
 #include "Notices.hpp"
@@ -145,6 +147,7 @@ namespace engine
         project_view   = std::make_unique< Project_View   >(services, *this);
         palette        = std::make_unique< Palette_View   >(services, *this);
         material_view  = std::make_unique< Material_View  >(services, *this, *thumbnails);
+        first_steps_view = std::make_unique< First_Steps_View >(services, *this);
 
         add_settings ();
 
@@ -154,6 +157,8 @@ namespace engine
             add_actions     ();
             load_user_files ();
         }
+
+        if (shows_first_steps) first_steps_view->open ();
 
         if (files)  notices          = std::make_unique< Notices >();
         if (themes) preferences_view = std::make_unique< Preferences_View >(services, *this, *themes);
@@ -200,6 +205,7 @@ namespace engine
 
     void Workspace::draw (float delta_time)
     {
+        ui::update_pulses       (delta_time);
         stats_view->add_frame   (delta_time);
         thumbnails->begin_frame ();
 
@@ -279,6 +285,8 @@ namespace engine
         draw_dialogs ();
         draw_project_dialogs ();
         material_view->draw_dialogs ();
+        watch_first_steps ();
+        first_steps_view->draw ();
         draw_keys    ();
         draw_about   ();
         if (preferences_view) preferences_view->draw ();
@@ -355,6 +363,7 @@ namespace engine
     {
         preferences.theme = name;
         preview.reset ();
+        complete_step (First_Step::theme);
         change_preferences ();
     }
 
@@ -453,7 +462,35 @@ namespace engine
 
     void Workspace::notify_saved ()
     {
-        if (!services.editor.has_unsaved_changes ()) notify (Icon::save, Tint::green, scene_name (services.scene) + " saved");
+        if (services.editor.has_unsaved_changes ()) return;
+
+        notify        (Icon::save, Tint::green, scene_name (services.scene) + " saved");
+        complete_step (First_Step::save);
+    }
+
+    void Workspace::complete_step (First_Step step)
+    {
+        First_Steps steps (preferences.first_steps);
+
+        if (!steps.complete (step)) return;
+
+        change_preferences ();
+        ui::pulse (ui::pulse_id (get_info (step).id));
+
+        if (steps.count_done () == std::size_t(First_Step::count)) notify (Icon::star, Tint::yellow, "All the first steps are done. The editor is yours.");
+    }
+
+    void Workspace::watch_first_steps ()
+    {
+        Editor & editor = services.editor;
+
+        if (editor.is_flying ())                      complete_step (First_Step::look_around);
+        if (editor.get_gizmo ().is_dragging ())       complete_step (First_Step::move_object);
+        if (editor.get_folders_made () > 0)           complete_step (First_Step::folder);
+
+        seen_editing |= editor.get_mode () == Editor::Mode::editing;
+
+        if (seen_editing && editor.get_mode () == Editor::Mode::playing) complete_step (First_Step::play);
     }
 
     void Workspace::read_log (bool tools_visible)
@@ -521,6 +558,14 @@ namespace engine
         std::error_code error;
 
         if (!records_recent || !std::filesystem::exists (Project::file_name, error)) return;
+
+        // By itself only once. It is marked when it opens, not when it closes.
+        if (!preferences.saw_first_steps)
+        {
+            preferences.saw_first_steps = true;
+            shows_first_steps           = true;
+            change_preferences ();
+        }
 
         const std::string here = platform::to_utf8 (std::filesystem::current_path (error));
 
@@ -598,34 +643,49 @@ namespace engine
 
     void Workspace::open_project (const std::string & folder) { change_project (folder); }
 
-    void Workspace::draw_recent_menu ()
+    const std::vector< Workspace::Recent_Project > & Workspace::read_recent (bool again)
     {
         const std::vector< std::string > & recent = preferences.recent_projects;
 
-        if (!ui::begin_menu (Icon::project, Tint::violet, "Open recent", !recent.empty ())) return;
+        // A folder of the network would stop every frame.
+        if (!again && recent_read.size () == recent.size ()) return recent_read;
 
-        std::error_code error;
+        std::error_code   error;
+        const std::string here = platform::to_utf8 (std::filesystem::current_path (error));
 
-        // Looked for only when the list appears: a folder of the network would stop every frame.
-        if (ImGui::IsWindowAppearing () || recent_exists.size () != recent.size ())
+        recent_read.clear ();
+
+        for (const std::string & folder : recent)
         {
-            recent_exists.clear ();
+            const std::filesystem::path path = platform::from_utf8 (folder);
 
-            for (const std::string & folder : recent) recent_exists.push_back (std::filesystem::exists (platform::from_utf8 (folder) / Project::file_name, error));
+            recent_read.push_back ({ folder, platform::to_utf8 (path.filename ()), platform::to_utf8 (path.parent_path ()),
+                                     std::filesystem::exists (path / Project::file_name, error), folder == here });
         }
 
-        const std::string here = platform::to_utf8 (std::filesystem::current_path (error));
-        std::string       chosen;
+        return recent_read;
+    }
+
+    void Workspace::draw_recent_menu ()
+    {
+        if (!ui::begin_menu (Icon::project, Tint::violet, "Open recent", !preferences.recent_projects.empty ())) return;
+
+        const std::vector< Recent_Project > & recent = read_recent (ImGui::IsWindowAppearing ());
+
+        std::string chosen;
 
         for (std::size_t i = 0; i < recent.size (); ++i)
         {
-            const std::filesystem::path path    = platform::from_utf8 (recent[i]);
-            const std::string           name    = platform::to_utf8 (path.filename ());
-            const std::string           where   = recent_exists[i] ? platform::to_utf8 (path.parent_path ()) : "not there now";
-            const bool                  is_here = recent[i] == here;
+            const Recent_Project & project = recent[i];
 
             ImGui::PushID (int(i));
-            if (ui::menu_item (Icon::project, Tint(i % tint_count), name.c_str (), where.c_str (), is_here, recent_exists[i] && !is_here)) chosen = recent[i];
+
+            if (ui::menu_item (Icon::project, Tint(i % tint_count), project.name.c_str (), project.exists ? project.where.c_str () : "not there now",
+                               project.is_here, project.exists && !project.is_here))
+            {
+                chosen = project.folder;
+            }
+
             ImGui::PopID ();
         }
 
@@ -835,6 +895,7 @@ namespace engine
 
         if (menu ("Help"))
         {
+            item ("view.first_steps");
             item ("view.palette");
             item ("view.keys");
             item ("view.about");
@@ -911,11 +972,7 @@ namespace engine
 
             list.AddRectFilled (from, to, ui::color (theme.window), em * 0.35f * ui::roundness ());
 
-            for (int piece = 0; piece < 24; ++piece)
-            {
-                const float each = (to.x - from.x - em * 0.6f) / 24.f, x = from.x + em * 0.3f + float(piece) * each;
-                list.AddRectFilled ({ x, from.y + em * 0.25f }, { x + each + 0.5f, from.y + em * 0.6f }, ui::color (theme.along_gradient (float(piece) / 23.f)));
-            }
+            ui::draw_gradient (list, { from.x + em * 0.3f, from.y + em * 0.25f }, { to.x - em * 0.3f, from.y + em * 0.6f }, theme.gradient, 1.f, em * 0.17f * ui::roundness ());
 
             for (std::size_t tint = 0; tint < tint_count; ++tint)
             {
@@ -952,7 +1009,7 @@ namespace engine
         const float em     = ui::em ();
         const float height = std::floor (em * 2.6f), side = std::floor (em * 1.9f), gap = std::floor (em * 0.25f);
 
-        ImGui::PushStyleVar   (ImGuiStyleVar_WindowPadding, { em * 0.5f, (height - side) * 0.5f });
+        ImGui::PushStyleVar   (ImGuiStyleVar_WindowPadding, { std::floor (em * 0.5f), (height - side) * 0.5f });
         ImGui::PushStyleVar   (ImGuiStyleVar_WindowBorderSize, 0.f);
         ImGui::PushStyleVar   (ImGuiStyleVar_ItemSpacing, { gap, 0.f });
         ImGui::PushStyleColor (ImGuiCol_WindowBg, ui::color (ui::theme ().deep));
@@ -977,6 +1034,11 @@ namespace engine
                 if (ui::icon_button (id, icon, tint, actions.get_help (action, help).c_str (), active, side)) actions.run (action);
             };
 
+            // With the space that there is between the buttons now, not the one pushed for the window.
+            const Toolbar_Fit fit = fit_toolbar (ImGui::GetWindowWidth (), em, side, ImGui::GetStyle ().ItemSpacing.x);
+
+            const char * steps_popup = nullptr;                     // opened after the menu that asks for it
+
             // What the handles do.
 
             button ("move",   "tool.move",   Icon::move,   Tint::orange, "Move",   gizmo.mode == Gizmo::Mode::move);
@@ -985,22 +1047,29 @@ namespace engine
             next ();
             button ("scale",  "tool.scale",  Icon::scale,  Tint::blue,   "Scale",  gizmo.mode == Gizmo::Mode::scale);
 
-            separate ();
+            if (fit.options)
+            {
+                separate ();
 
-            button ("local", "tool.local", gizmo.local ? Icon::axes : Icon::globe, Tint::teal, gizmo.local ? "Axes of the object. Click for the ones of the world" : "Axes of the world. Click for the ones of the object", gizmo.local);
-            next ();
-            button ("snap", "tool.snap", Icon::magnet, Tint::pink, "Move in steps. Ctrl does the opposite while it is held", gizmo.snaps);
-            next ();
-            if (ui::icon_button ("steps", Icon::down, Tint::pink, "Size of the steps", false, side)) ImGui::OpenPopup ("steps");
+                button ("local", "tool.local", gizmo.local ? Icon::axes : Icon::globe, Tint::teal, gizmo.local ? "Axes of the object. Click for the ones of the world" : "Axes of the world. Click for the ones of the object", gizmo.local);
+                next ();
+                button ("snap", "tool.snap", Icon::magnet, Tint::pink, "Move in steps. Ctrl does the opposite while it is held", gizmo.snaps);
+                next ();
+                if (ui::icon_button ("steps", Icon::down, Tint::pink, "Size of the steps", false, side)) steps_popup = "steps";
+            }
 
-            // Playing, in the middle.
+            // Playing, in the middle if there is room.
 
-            const bool  editing = editor.get_mode () == Editor::Mode::editing;
-            const float play    = em * 6.f;
+            const bool editing = editor.get_mode () == Editor::Mode::editing;
 
-            ImGui::SameLine ((ImGui::GetWindowWidth () - play - (side + gap) * 3.f) * 0.5f);
+            ImGui::SameLine (fit.play_x);
 
-            if (ui::big_button (editing ? "Play###play" : "Stop###play", editing ? Icon::play : Icon::stop, editing ? Tint::green : Tint::red, { play, side }))
+            // The colour goes from one to the other little by little.
+            const float running = ui::animate (ImGui::GetID ("running"), editing ? 0.f : 1.f, 8.f);
+
+            const char * const text = !fit.play_text ? "###play" : editing ? "Play###play" : "Stop###play";
+
+            if (ui::big_button (text, editing ? Icon::play : Icon::stop, editing ? Tint::green : Tint::red, { fit.play_width, side }, running > 0.f && running < 1.f ? &running : nullptr))
             {
                 actions.run ("game.play");
             }
@@ -1023,34 +1092,82 @@ namespace engine
 
             button ("full", "game.play_full", Icon::expand, Tint::green, full.c_str (), false);
 
-            // The rest, at the right. With a very large size they do not fit: they are cut at the
-            // edge, not drawn over the others.
+            // The rest, at the right.
 
-            next ();
+            ImGui::SameLine (fit.right_x);
 
-            ImGui::SameLine (std::max (ImGui::GetWindowWidth () - (side + gap) * 6.f - em * 2.5f, ImGui::GetCursorPosX () + em));
+            bool placed = false;
 
-            ImGui::BeginDisabled (!editor.can_undo ());
-            button ("undo", "edit.undo", Icon::undo, Tint::orange, "Undo", false);
-            ImGui::EndDisabled ();
-            next ();
-            ImGui::BeginDisabled (!editor.can_redo ());
-            button ("redo", "edit.redo", Icon::redo, Tint::orange, "Redo", false);
-            ImGui::EndDisabled ();
-            next ();
-            ImGui::BeginDisabled (!editing);
-            button ("save", "file.save", Icon::save, Tint::blue, "Save", editor.has_unsaved_changes ());
-            ImGui::EndDisabled ();
+            const auto group = [&] { if (std::exchange (placed, true)) separate (); };
 
-            separate ();
+            if (fit.history)
+            {
+                group ();
+                ImGui::BeginDisabled (!editor.can_undo ());
+                button ("undo", "edit.undo", Icon::undo, Tint::orange, "Undo", false);
+                ImGui::EndDisabled ();
+                next ();
+                ImGui::BeginDisabled (!editor.can_redo ());
+                button ("redo", "edit.redo", Icon::redo, Tint::orange, "Redo", false);
+                ImGui::EndDisabled ();
+                next ();
+                ImGui::BeginDisabled (!editing);
+                button ("save", "file.save", Icon::save, Tint::blue, "Save", editor.has_unsaved_changes ());
+                ImGui::EndDisabled ();
+            }
 
-            button ("search", "view.palette", Icon::search, Tint::teal, "Search everything", false);
-            next ();
-            if (ui::icon_button ("layout", Icon::layout,  Tint::violet, "Places of the windows", false, side)) ImGui::OpenPopup ("layout");
-            next ();
-            if (ui::icon_button ("theme",  Icon::palette, Tint::pink,   "Colours and size",      false, side)) ImGui::OpenPopup ("theme");
+            const char * list_popup = nullptr;
+
+            if (fit.windows)
+            {
+                group ();
+                button ("search", "view.palette", Icon::search, Tint::teal, "Search everything", false);
+                next ();
+                if (ui::icon_button ("layout", Icon::layout,  Tint::violet, "Places of the windows", false, side)) list_popup = "layout";
+                next ();
+                if (ui::icon_button ("theme",  Icon::palette, Tint::pink,   "Colours and size",      false, side)) list_popup = "theme";
+            }
+
+            if (fit.has_more ())
+            {
+                if (std::exchange (placed, true)) next ();
+                if (ui::icon_button ("rest", Icon::more, Tint::violet, "More", false, side)) list_popup = "rest";
+            }
 
             ImGui::PopStyleVar ();                                          // the lists have the normal spacing
+
+            if (list_popup) ImGui::OpenPopup (list_popup);
+
+            if (ImGui::BeginPopup ("rest"))
+            {
+                if (!fit.windows)
+                {
+                    item ("view.palette");
+                    if (ui::begin_menu (Icon::layout,  Tint::violet, "Layout")) { draw_layout_menu (); ImGui::EndMenu (); }
+                    if (ui::begin_menu (Icon::palette, Tint::pink,   "Theme"))  { draw_theme_menu  (); ImGui::EndMenu (); }
+                }
+
+                if (!fit.history)
+                {
+                    ImGui::Separator ();
+                    item ("edit.undo");
+                    item ("edit.redo");
+                    item ("file.save");
+                }
+
+                if (!fit.options)
+                {
+                    ImGui::Separator ();
+                    item ("tool.local");
+                    item ("tool.snap");
+                    if (ui::menu_item (Icon::down, Tint::pink, "Size of the steps...")) steps_popup = "steps";
+                }
+
+                ImGui::EndPopup ();
+            }
+
+            // Here and not inside the menu, or their names would be others.
+            if (steps_popup) ImGui::OpenPopup (steps_popup);
 
             if (ImGui::BeginPopup ("layout")) { draw_layout_menu (); ImGui::EndPopup (); }
             if (ImGui::BeginPopup ("theme"))  { draw_theme_menu  (); ImGui::EndPopup (); }
@@ -1098,7 +1215,6 @@ namespace engine
             const Editor::Mode mode = services.editor.get_mode ();
 
             const char * const state = mode == Editor::Mode::editing ? "EDITING" : mode == Editor::Mode::playing ? "PLAYING" : "PAUSED";
-            const Tint         tint  = mode == Editor::Mode::editing ? Tint::violet : mode == Editor::Mode::playing ? Tint::green : Tint::yellow;
 
             const float text_y = corner.y + (size.y - ImGui::GetTextLineHeight ()) * 0.5f;
 
@@ -1107,8 +1223,15 @@ namespace engine
             const ImVec2 word  = ImGui::CalcTextSize (state);
             const float  right = corner.x + size.x - em * 0.5f, left = right - word.x - em * 1.2f;
 
-            list.AddRectFilled ({ left, corner.y + em * 0.25f }, { right, corner.y + size.y - em * 0.25f }, ui::color (tint), em * ui::roundness ());
-            list.AddText       ({ left + em * 0.6f, corner.y + (size.y - word.y) * 0.5f }, ui::color (choose_text_color (ui::theme ().get (tint))), state);
+            // The colour changes little by little, and the word with the click.
+            const float playing = ui::animate (ImGui::GetID ("playing"), mode == Editor::Mode::playing ? 1.f : 0.f, 8.f);
+            const float paused  = ui::animate (ImGui::GetID ("paused"),  mode == Editor::Mode::paused  ? 1.f : 0.f, 8.f);
+
+            const Theme &   theme = ui::theme ();
+            const glm::vec3 shade = glm::mix (glm::mix (theme.get (Tint::violet), theme.get (Tint::green), playing), theme.get (Tint::yellow), paused);
+
+            list.AddRectFilled ({ left, corner.y + em * 0.25f }, { right, corner.y + size.y - em * 0.25f }, ui::color (shade), em * ui::roundness ());
+            list.AddText       ({ left + em * 0.6f, corner.y + (size.y - word.y) * 0.5f }, ui::color (choose_text_color (shade)), state);
 
             ImGui::PopFont ();
 

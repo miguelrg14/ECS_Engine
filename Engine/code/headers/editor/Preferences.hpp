@@ -23,6 +23,9 @@ namespace engine
         float       spacing = 1.f;                          // from 0.7 to 1.4
         bool        less_motion = false;
 
+        bool                       saw_first_steps = false; // the window opened by itself once
+        std::vector< std::string > first_steps;             // the ones done
+
         std::vector< std::string > recent_projects;         // absolute, UTF-8, the last one first
         std::vector< std::string > recent_choices;          // of the palette: "action:edit.undo", "asset:models/Fox.glb"
 

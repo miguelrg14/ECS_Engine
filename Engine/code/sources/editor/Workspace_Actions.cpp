@@ -8,6 +8,7 @@
 #include "Asset_Browser.hpp"
 #include "Curve_Editor.hpp"
 #include "Hierarchy_View.hpp"
+#include "First_Steps_View.hpp"
 #include "Material_View.hpp"
 #include "Notices.hpp"
 #include "Palette_View.hpp"
@@ -190,9 +191,10 @@ namespace engine
 
         // View.
 
-        add ("view.palette", "View", "Command palette", Icon::search, Tint::violet, "Ctrl+P", [this] { palette->open (); });
+        add ("view.palette", "View", "Command palette", Icon::search, Tint::violet, "Ctrl+P", [this] { palette->open (); complete_step (First_Step::palette); });
         add ("view.preferences", "View", "Preferences", Icon::palette, Tint::pink, "Ctrl+Comma", [this] { open_preferences (); });
         add ("view.keys",  "View", "Keys and mouse", Icon::info, Tint::teal, "", [this] { shows_keys  = true; });
+        add ("view.first_steps", "View", "First steps", Icon::star, Tint::yellow, "", [this] { first_steps_view->open (); });
         add ("view.about", "View", "About",          Icon::cube, Tint::pink, "", [this] { shows_about = true; });
 
         const auto show = [&] (const char * id, const char * name, Icon icon, Tint tint, bool & value)
