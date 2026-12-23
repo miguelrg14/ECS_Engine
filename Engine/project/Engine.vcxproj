@@ -91,6 +91,7 @@
     <ClInclude Include="..\code\headers\core\Platform.hpp" />
     <ClInclude Include="..\code\headers\core\Project.hpp" />
     <ClInclude Include="..\code\headers\core\Collision_Layers.hpp" />
+    <ClInclude Include="..\code\headers\core\User_Files.hpp" />
     <ClInclude Include="..\code\headers\ecs\Component_Pool.hpp" />
     <ClInclude Include="..\code\headers\ecs\Entity.hpp" />
     <ClInclude Include="..\code\headers\ecs\Registry.hpp" />
@@ -149,6 +150,8 @@
     <ClInclude Include="..\code\headers\editor\View_Area.hpp" />
     <ClInclude Include="..\code\headers\editor\Workspace.hpp" />
     <ClInclude Include="..\code\headers\editor\Ui_Handles.hpp" />
+    <ClInclude Include="..\code\headers\editor\Actions.hpp" />
+    <ClInclude Include="..\code\headers\editor\Preferences.hpp" />
     <ClInclude Include="..\code\headers\animation\Model.hpp" />
     <ClInclude Include="..\code\headers\animation\Skeleton.hpp" />
     <ClInclude Include="..\code\headers\audio\Audio.hpp" />
@@ -167,6 +170,8 @@
     <ClInclude Include="..\code\sources\editor\Widgets.hpp" />
     <ClInclude Include="..\code\sources\editor\World_View.hpp" />
     <ClInclude Include="..\code\sources\editor\Project_View.hpp" />
+    <ClInclude Include="..\code\sources\editor\Fuzzy_Search.hpp" />
+    <ClInclude Include="..\code\sources\editor\Palette_View.hpp" />
     <ClInclude Include="..\code\headers\ui\Font.hpp" />
     <ClInclude Include="..\code\headers\ui\Ui_Layout.hpp" />
     <ClInclude Include="..\code\headers\ui\Ui_Renderer.hpp" />
@@ -187,6 +192,7 @@
     <ClCompile Include="..\code\sources\core\Input_Map.cpp" />
     <ClCompile Include="..\code\sources\core\Platform.cpp" />
     <ClCompile Include="..\code\sources\core\Project.cpp" />
+    <ClCompile Include="..\code\sources\core\User_Files.cpp" />
     <ClCompile Include="..\code\sources\ecs\Registry.cpp" />
     <ClCompile Include="..\code\sources\renderer\Camera.cpp" />
     <ClCompile Include="..\code\sources\renderer\Mesh.cpp" />
@@ -262,6 +268,11 @@
     <ClCompile Include="..\code\sources\editor\World_View.cpp" />
     <ClCompile Include="..\code\sources\editor\Project_View.cpp" />
     <ClCompile Include="..\code\sources\editor\Ui_Handles.cpp" />
+    <ClCompile Include="..\code\sources\editor\Actions.cpp" />
+    <ClCompile Include="..\code\sources\editor\Fuzzy_Search.cpp" />
+    <ClCompile Include="..\code\sources\editor\Workspace_Actions.cpp" />
+    <ClCompile Include="..\code\sources\editor\Preferences.cpp" />
+    <ClCompile Include="..\code\sources\editor\Palette_View.cpp" />
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp" />
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp" />
     <ClCompile Include="..\code\sources\audio\Audio.cpp" />

@@ -68,5 +68,11 @@
     <ClCompile Include="..\code\Test_Characters.cpp">
       <Filter>code</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\Test_Actions.cpp">
+      <Filter>code</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\Test_Preferences.cpp">
+      <Filter>code</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

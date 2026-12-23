@@ -224,6 +224,18 @@ namespace engine
         };
     }
 
+    void Editor::toggle_play ()
+    {
+        if (mode == Mode::editing) play ();
+        else                       stop ();
+    }
+
+    void Editor::toggle_pause ()
+    {
+        if      (mode == Mode::playing) pause ();
+        else if (mode == Mode::paused)  play  ();
+    }
+
     void Editor::open (const std::string & path)
     {
         next_frame = [this, path]
@@ -381,8 +393,6 @@ namespace engine
             reload_timer = 0.f;
             resources.reload_changed ();
         }
-
-        handle_shortcuts ();
     }
 
     void Editor::draw_in_view (const View_Area & given_area, float delta_time)
@@ -634,36 +644,6 @@ namespace engine
         if (mode == Mode::editing && was_busy && !busy && !next_frame) record_changes ();
 
         was_busy = busy;
-    }
-
-    void Editor::handle_shortcuts ()
-    {
-        const ImGuiIO & io = ImGui::GetIO ();
-
-        if (ImGui::IsKeyPressed (ImGuiKey_F2, false)) { if (mode == Mode::editing) play (); else stop (); }
-        if (ImGui::IsKeyPressed (ImGuiKey_F3, false)) { if (mode == Mode::playing) pause (); else if (mode == Mode::paused) play (); }
-
-        if (mode == Mode::playing || io.WantTextInput) return;
-
-        if (io.KeyCtrl)
-        {
-            if (ImGui::IsKeyPressed (ImGuiKey_Z)) undo ();
-            if (ImGui::IsKeyPressed (ImGuiKey_Y)) redo ();
-            if (ImGui::IsKeyPressed (ImGuiKey_S, false) && !scene.get_path ().empty ()) save ();        // without a name, the menu asks for one
-            if (ImGui::IsKeyPressed (ImGuiKey_D, false)) duplicate ();
-            if (ImGui::IsKeyPressed (ImGuiKey_G, false)) group ();
-            if (ImGui::IsKeyPressed (ImGuiKey_A, false)) select_all ();
-            return;
-        }
-
-        if (flying) return;                                                 // the same keys fly the camera
-
-        if (ImGui::IsKeyPressed (ImGuiKey_W, false)) gizmo.mode = Gizmo::Mode::move;
-        if (ImGui::IsKeyPressed (ImGuiKey_E, false)) gizmo.mode = Gizmo::Mode::rotate;
-        if (ImGui::IsKeyPressed (ImGuiKey_R, false)) gizmo.mode = Gizmo::Mode::scale;
-        if (ImGui::IsKeyPressed (ImGuiKey_F, false)) focus ();
-
-        if (ImGui::IsKeyPressed (ImGuiKey_Delete, false)) remove_selected ();
     }
 
     void Editor::remove_selected ()

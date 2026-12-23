@@ -4,6 +4,9 @@
 #pragma once
 
 #include "editor/Asset_List.hpp"
+#include "editor/Icons.hpp"
+#include "editor/Preferences.hpp"
+#include "editor/Theme.hpp"
 
 #include <array>
 #include <cstdint>
@@ -14,6 +17,8 @@
 namespace engine
 {
 
+    struct Action;
+    class Actions;
     class Asset_Browser;
     class Audio;
     class Collision_System;
@@ -26,6 +31,7 @@ namespace engine
     class Inspector_View;
     class Kernel;
     class Log_History;
+    class Palette_View;
     class Physics_System;
     class Profiler_View;
     struct Project;
@@ -40,8 +46,10 @@ namespace engine
     class Thumbnails;
     class Type_Registry;
     class Ui_System;
+    class User_Files;
     class Window;
     class World_View;
+    struct Key_Moment;
 
     /// What the windows of the editor work with.
     struct Editor_Services
@@ -64,6 +72,7 @@ namespace engine
         Log_History         & log;
         Project             & project;
         const Input         & input;
+        Actions             & actions;
     };
 
     /// The main window of the editor: menus, toolbar, status bar, and the windows that are docked
@@ -102,8 +111,16 @@ namespace engine
         std::unique_ptr< Console_View   > console_view;
         std::unique_ptr< Profiler_View  > profiler_view;
         std::unique_ptr< Project_View   > project_view;
+        std::unique_ptr< Palette_View   > palette;
 
         std::array< bool, std::size_t(Panel::count) > open;
+
+        std::unique_ptr< User_Files > files;                    // null in an exported game
+        Preferences preferences;
+        float       save_timer          = 0.f;                  // until what changed is written
+        bool        preferences_changed = false;
+        bool        keys_changed        = false;
+        bool        records_recent      = true;
 
         std::size_t theme_index   = 0;
         float       scale         = 1.f;
@@ -152,6 +169,9 @@ namespace engine
         /// Before the frame of ImGui: a change of theme cannot happen in the middle of it.
         void begin_frame  ();
 
+        /// Inside the frame of ImGui, before anything is drawn: what was chosen in the last frame and the keys.
+        void run_actions  (float delta_time);
+
         /// Every window, inside the frame of ImGui.
         void draw         (float delta_time);
 
@@ -180,6 +200,14 @@ namespace engine
         void set_theme  (std::size_t index);
         void set_scale  (float value);
 
+        Preferences & get_preferences () { return preferences; }
+
+        /// After changing them: they are written a second later.
+        void change_preferences ();
+
+        /// Before initialize. A measurement does not count as a project that was opened.
+        void set_records_recent (bool value) { records_recent = value; }
+
         /// Opens a scene or closes the program, after asking if there are changes to save.
         void open_scene (const std::string & path);
         void new_scene  ();
@@ -195,8 +223,13 @@ namespace engine
         /// Shows an asset in the inspector.
         void show_asset (const Asset & asset);
 
+        /// What a double click on it does; if it does nothing, it is shown.
+        void use_asset  (const Asset & asset);
+
         static const char * to_text (Panel panel);
         static const char * to_text (Layout layout);
+        static Icon         icon_of (Panel panel);
+        static Tint         tint_of (Panel panel);
 
     private:
 
@@ -210,6 +243,15 @@ namespace engine
         void draw_project_dialogs ();
         void draw_keys       ();
         void draw_about      ();
+        void add_actions     ();
+        void load_user_files ();
+        void flush_preferences ();
+        void toggle_panel    (Panel panel);
+
+        /// An item of a menu with everything from the action. `system_keys` is shown if it has none.
+        void item (const char * id, const char * label = nullptr, const char * system_keys = nullptr);
+
+        Key_Moment read_moment () const;
         void build_layout    (unsigned dock, Layout layout);
 
         /// Now, or after the user has decided what to do with the changes.

@@ -5,6 +5,7 @@
 
 #include "ecs/Registry.hpp"
 #include "editor/Workspace.hpp"
+#include "scene/Type_Registry.hpp"
 
 #include <string>
 #include <vector>
@@ -52,6 +53,10 @@ namespace engine
         bool draw_ui_editor  (Entity entity, const std::string & type);
         bool draw_own_editor   (Entity entity, const std::string & type);
     };
+
+    /// To everything that is selected. What the menu of the inspector and the command palette do.
+    void add_component (Editor_Services & services, const Type_Registry::Component_Type & type);
+    void add_script    (Editor_Services & services, const Type_Registry::Script_Type    & type);
 
     /// The values of a material. It is shared by everything that uses it.
     void draw_material (Editor_Services & services, Thumbnails & thumbnails, Material & material);

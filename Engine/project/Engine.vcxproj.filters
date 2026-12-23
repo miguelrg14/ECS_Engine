@@ -201,6 +201,9 @@
     <ClInclude Include="..\code\headers\core\Collision_Layers.hpp">
       <Filter>code\headers\core</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\core\User_Files.hpp">
+      <Filter>code\headers\core</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\ecs\Component_Pool.hpp">
       <Filter>code\headers\ecs</Filter>
     </ClInclude>
@@ -375,6 +378,12 @@
     <ClInclude Include="..\code\headers\editor\Ui_Handles.hpp">
       <Filter>code\headers\editor</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Actions.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Preferences.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\animation\Model.hpp">
       <Filter>code\headers\animation</Filter>
     </ClInclude>
@@ -427,6 +436,12 @@
       <Filter>code\sources\editor</Filter>
     </ClInclude>
     <ClInclude Include="..\code\sources\editor\Project_View.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Fuzzy_Search.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Palette_View.hpp">
       <Filter>code\sources\editor</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\ui\Font.hpp">
@@ -483,6 +498,9 @@
       <Filter>code\sources\core</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\core\Project.cpp">
+      <Filter>code\sources\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\core\User_Files.cpp">
       <Filter>code\sources\core</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\ecs\Registry.cpp">
@@ -657,6 +675,21 @@
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\editor\Ui_Handles.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Actions.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Fuzzy_Search.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Workspace_Actions.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Preferences.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Palette_View.cpp">
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp">

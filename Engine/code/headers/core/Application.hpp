@@ -12,6 +12,7 @@
 #include "Window.hpp"
 #include "audio/Audio.hpp"
 #include "ecs/Registry.hpp"
+#include "editor/Actions.hpp"
 #include "editor/Editor.hpp"
 #include "events/Event_Bus.hpp"
 #include "renderer/Renderer.hpp"
@@ -82,6 +83,7 @@ namespace engine
         Debug_UI_System  debug_ui_system;
         Editor           editor;
         Console          console;
+        Actions          actions;        // before the workspace, which fills it
         Workspace        workspace;
         Present_System   present_system;
 

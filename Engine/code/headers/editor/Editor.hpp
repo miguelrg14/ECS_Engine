@@ -150,6 +150,9 @@ namespace engine
         void play  ();
         void pause ();
         void stop  ();
+        void toggle_play  ();                               // from editing to playing, or back
+        void toggle_pause ();
+        bool is_flying () const { return flying; }          // the mouse is turning the camera, and keys move it
         void undo  ();
         void redo  ();
         void save  ();
@@ -227,7 +230,6 @@ namespace engine
 
     private:
 
-        void handle_shortcuts ();
         void move_camera      (float delta_time);
         void take_game_camera ();
         void pick             ();

@@ -4,8 +4,12 @@
 #pragma once
 
 #include "ecs/Registry.hpp"
+#include "editor/Editor.hpp"
+#include "editor/Icons.hpp"
+#include "editor/Theme.hpp"
 #include "editor/Workspace.hpp"
 
+#include <span>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -62,6 +66,19 @@ namespace engine
 
     /// "prefabs/red_car.json" for "Red car", or with a number after it if there is one.
     std::string find_free_prefab_path (const std::string & assets_folder, const std::string & name, const std::string & folder = "prefabs");
+
+    /// Something that can be created: what the menus and the actions list.
+    struct Create_Item
+    {
+        Editor::Object object;
+        const char   * id;                                  // "cube"
+        const char   * name;
+        Icon           icon;
+        Tint           tint;
+    };
+
+    /// In the order of the menu. The ones from the canvas on are of the interface.
+    std::span< const Create_Item > get_create_items ();
 
     /// The items of the menus that create objects, inside `parent` if there is one.
     void draw_create_menu (Editor_Services & services, Entity parent = null_entity);

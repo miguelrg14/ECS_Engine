@@ -256,9 +256,8 @@ namespace engine
         ImGui_ImplSDL2_NewFrame    ();
         ImGui::NewFrame            ();
 
-        if (!locked && ImGui::IsKeyPressed (ImGuiKey_F1, false)) visible = !visible || (editor && editor->get_mode () == Editor::Mode::editing);
-
-        if (editor && !locked) editor->begin_frame (delta_time);
+        if (editor    && !locked) editor->begin_frame    (delta_time);
+        if (workspace && !locked) workspace->run_actions (delta_time);         // F1 changes `visible` here
 
         if (visible && workspace && in_window) workspace->draw (delta_time);
         else

@@ -6,6 +6,7 @@
 #include "Widgets.hpp"
 #include "core/Input.hpp"
 #include "core/Log.hpp"
+#include "editor/Actions.hpp"
 #include "core/Project.hpp"
 #include "editor/Asset_List.hpp"
 #include "resources/Resource_Manager.hpp"
@@ -298,6 +299,8 @@ namespace engine
         }
 
         if (!ImGui::BeginPopupModal (title, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoNav)) return;
+
+        services.actions.pause ();                                  // the key is for the game, not for the editor
 
         const bool is_stick = listening_list == &Input_Action::sticks;
 

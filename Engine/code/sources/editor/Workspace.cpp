@@ -7,6 +7,7 @@
 #include "Console_View.hpp"
 #include "Hierarchy_View.hpp"
 #include "Inspector_View.hpp"
+#include "Palette_View.hpp"
 #include "Profiler_View.hpp"
 #include "Project_View.hpp"
 #include "Scene_View.hpp"
@@ -21,7 +22,9 @@
 #include "core/Platform.hpp"
 #include "core/Profiler.hpp"
 #include "core/Project.hpp"
+#include "core/User_Files.hpp"
 #include "ecs/Registry.hpp"
+#include "editor/Actions.hpp"
 #include "editor/Editor.hpp"
 #include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
@@ -107,13 +110,15 @@ namespace engine
 
     const char * Workspace::to_text (Panel  panel)  { return panels [std::size_t(panel) ].name; }
     const char * Workspace::to_text (Layout layout) { return layouts[std::size_t(layout)].name; }
+    Icon         Workspace::icon_of (Panel  panel)  { return panels [std::size_t(panel) ].icon; }
+    Tint         Workspace::tint_of (Panel  panel)  { return panels [std::size_t(panel) ].tint; }
 
     Workspace::Workspace (const Editor_Services & given_services) : services (given_services)
     {
         open.fill (true);
     }
 
-    Workspace::~Workspace () = default;
+    Workspace::~Workspace () { flush_preferences (); }
 
     // ------------------------------------------------------------------------
     // Called by Debug_UI_System
@@ -130,8 +135,16 @@ namespace engine
         console_view   = std::make_unique< Console_View   >(services.console, services.log);
         profiler_view  = std::make_unique< Profiler_View  >();
         project_view   = std::make_unique< Project_View   >(services, *this);
+        palette        = std::make_unique< Palette_View   >(services, *this);
 
         add_settings ();
+
+        // An exported game has no editor to ask anything to.
+        if (!services.debug_ui.is_locked ())
+        {
+            add_actions     ();
+            load_user_files ();
+        }
 
         // Now, and not in the first frame, which would have the colours of another theme.
         if (const char * file = ImGui::GetIO ().IniFilename) ImGui::LoadIniSettingsFromDisk (file);
@@ -158,11 +171,6 @@ namespace engine
 
         if (is_playing && !was_playing) focus (Panel::scene);               // the keys are for the game
         was_playing = is_playing;
-
-        const bool ctrl = ImGui::GetIO ().KeyCtrl && !ImGui::GetIO ().WantTextInput && !is_playing;
-
-        if (ctrl && ImGui::IsKeyPressed (ImGuiKey_S, false) && services.scene.get_path ().empty ()) save ();
-        if (ctrl && ImGui::IsKeyPressed (ImGuiKey_N, false)) new_scene ();
 
         // From the edges to the middle: what is left is for the windows.
 
@@ -229,6 +237,7 @@ namespace engine
         draw_project_dialogs ();
         draw_keys    ();
         draw_about   ();
+        palette->draw ();
     }
 
     void Workspace::draw_last_image () { scene_view->draw_over_screen (); }
@@ -283,6 +292,12 @@ namespace engine
         ImGui::MarkIniSettingsDirty ();
     }
 
+    void Workspace::toggle_panel (Panel panel)
+    {
+        if (is_open (panel)) set_open (panel, false);
+        else                 focus    (panel);
+    }
+
     void Workspace::focus (Panel panel)
     {
         if (!is_open (panel)) set_open (panel, true);
@@ -293,6 +308,7 @@ namespace engine
     {
         theme_index   = std::min (index, get_themes ().size () - 1);
         style_changed = true;
+        change_preferences ();
         ImGui::MarkIniSettingsDirty ();
     }
 
@@ -300,13 +316,88 @@ namespace engine
     {
         scale         = std::clamp (value, 0.7f, 2.f);
         style_changed = true;
+        change_preferences ();
         ImGui::MarkIniSettingsDirty ();
+    }
+
+    // ------------------------------------------------------------------------
+    // Files of the user
+
+    void Workspace::load_user_files ()
+    {
+        files = std::make_unique< User_Files >(platform::get_user_folder ());
+
+        if (const auto text = files->read ("keys.json"))
+        {
+            try                                     { services.actions.from_text (*text); }
+            catch (const std::exception & exception) { log_warning ("Keys: %s", exception.what ()); }
+        }
+
+        if (const auto text = files->read ("preferences.json"))
+        {
+            try                                     { preferences = Preferences::from_text (*text); }
+            catch (const std::exception & exception) { log_warning ("Preferences: %s", exception.what ()); }
+        }
+
+        std::error_code error;
+
+        if (!records_recent || !std::filesystem::exists (Project::file_name, error)) return;
+
+        const std::string here = platform::to_utf8 (std::filesystem::current_path (error));
+
+        if (error || (!preferences.recent_projects.empty () && preferences.recent_projects.front () == here)) return;
+
+        put_first (preferences.recent_projects, here, Preferences::most_projects);
+        change_preferences ();
+    }
+
+    void Workspace::change_preferences ()
+    {
+        preferences_changed = true;
+        save_timer          = 1.f;
+    }
+
+    void Workspace::flush_preferences ()
+    {
+        if (!files) return;
+
+        save_timer = 0.f;
+
+        if (services.actions.take_changed () || keys_changed)
+        {
+            keys_changed = false;
+            files->write ("keys.json", services.actions.to_text ());
+        }
+
+        if (preferences_changed)
+        {
+            preferences_changed = false;
+
+            // Until the theme and the size are read from here, they are the ones in use.
+            preferences.theme = get_themes ()[theme_index].name;
+            preferences.scale = scale;
+
+            files->write ("preferences.json", preferences.to_text ());
+        }
     }
 
     void Workspace::show_asset (const Asset & asset)
     {
         asset_browser->select (asset);
         focus (Panel::inspector);
+    }
+
+    void Workspace::use_asset (const Asset & asset)
+    {
+        switch (asset.type)
+        {
+            case Asset_Type::scene:
+            case Asset_Type::sound:
+            case Asset_Type::prefab:
+            case Asset_Type::model:
+            case Asset_Type::texture: asset_browser->activate (asset); break;
+            default:                  show_asset (asset);             break;
+        }
     }
 
     void Workspace::open_scene (const std::string & path) { protect_changes ("open another scene", [this, path] { services.editor.open (path); }); }
@@ -334,6 +425,8 @@ namespace engine
 
         protect_changes ("open another project", [this, folder]
         {
+            flush_preferences ();           // the new one reads them while this one is still alive
+
             if (platform::launch (platform::get_executable (), { "--project", folder }, platform::from_utf8 (folder))) services.kernel.stop ();
             else problem = "The project could not be opened";
         });
@@ -434,11 +527,9 @@ namespace engine
 
         Editor & editor = services.editor;
 
-        const bool editing = editor.get_mode () == Editor::Mode::editing;
-
         if (menu ("File"))
         {
-            if (ui::menu_item (Icon::plus, Tint::green, "New scene", "Ctrl+N")) new_scene ();
+            item ("file.new_scene");
 
             if (ui::begin_menu (Icon::scene, Tint::orange, "Open scene"))
             {
@@ -451,34 +542,28 @@ namespace engine
             }
 
             ImGui::Separator ();
-            if (ui::menu_item (Icon::save, Tint::blue, "Save", "Ctrl+S", false, editing)) save ();
-            if (ui::menu_item (Icon::save, Tint::teal, "Save as...", nullptr, false, editing))
-            {
-                asks_name = true;
-                std::snprintf (new_name, sizeof(new_name), "%s", services.scene.get_path ().empty () ? "" : scene_name (services.scene).c_str ());
-            }
+            item ("file.save");
+            item ("file.save_as", "Save as...");
             ImGui::Separator ();
-            if (ui::menu_item (Icon::plus,    Tint::pink,   "New project..."))  new_project  ();
-            if (ui::menu_item (Icon::assets,  Tint::violet, "Open project...")) open_project ();
+            item ("file.new_project");
+            item ("file.open_project");
             if (ui::menu_item (Icon::project, Tint::orange, "Project settings")) focus (Panel::project);
-            if (ui::menu_item (Icon::play,    Tint::green,  "Build game..."))   build_game   ();
+            item ("file.build");
             ImGui::Separator ();
-            if (ui::menu_item (Icon::close, Tint::red, "Close the editor", "Alt+F4")) quit ();
+            item ("file.quit", nullptr, "Alt+F4");              // of Windows: it cannot be changed
             ImGui::EndMenu ();
         }
 
         if (menu ("Edit"))
         {
-            const bool some = services.registry.valid (services.debug_ui.get_selected ());
-
-            if (ui::menu_item (Icon::undo,   Tint::orange, "Undo",       "Ctrl+Z", false, editor.can_undo ())) editor.undo ();
-            if (ui::menu_item (Icon::redo,   Tint::orange, "Redo",       "Ctrl+Y", false, editor.can_redo ())) editor.redo ();
+            item ("edit.undo");
+            item ("edit.redo");
             ImGui::Separator ();
-            if (ui::menu_item (Icon::copy,   Tint::blue,   "Duplicate",  "Ctrl+D", false, some)) editor.duplicate ();
-            if (ui::menu_item (Icon::folder, Tint::yellow, "Group",      "Ctrl+G", false, some)) editor.group ();
-            if (ui::menu_item (Icon::target, Tint::yellow, "Look at it", "F",      false, some)) editor.focus ();
-            if (ui::menu_item (Icon::expand, Tint::teal,   "Select all", "Ctrl+A")) editor.select_all ();
-            if (ui::menu_item (Icon::trash,  Tint::red,    "Delete",     "Del",    false, some)) editor.remove_selected ();
+            item ("edit.duplicate");
+            item ("edit.group");
+            item ("edit.focus", "Look at it");
+            item ("edit.select_all");
+            item ("edit.delete");
             ImGui::EndMenu ();
         }
 
@@ -490,14 +575,18 @@ namespace engine
             {
                 const Panel panel = Panel(i);
 
-                if (!ui::menu_item (panels[i].icon, panels[i].tint, panels[i].name, panel == Panel::console ? "Key left of 1" : nullptr, open[i])) continue;
+                // The key of the console is taken by the window of the program, before the editor sees it.
+                const char * const system_keys = panel == Panel::console ? "Key left of 1" : nullptr;
 
-                if (open[i]) set_open (panel, false);
-                else         focus    (panel);
+                if (ui::menu_item (panels[i].icon, panels[i].tint, panels[i].name, system_keys, open[i])) toggle_panel (panel);
             }
 
             ImGui::Separator ();
-            if (ui::menu_item (Icon::play, Tint::green, "Play in the whole window", "F1")) play_full ();
+
+            // It hides the tools and plays; the key of the other action brings them back.
+            const std::string back = services.actions.get_keys ("view.full");
+
+            item ("game.play_full", nullptr, back.empty () ? nullptr : back.c_str ());
             ImGui::EndMenu ();
         }
 
@@ -506,8 +595,9 @@ namespace engine
 
         if (menu ("Help"))
         {
-            if (ui::menu_item (Icon::info,  Tint::teal, "Keys and mouse")) shows_keys  = true;
-            if (ui::menu_item (Icon::cube,  Tint::pink, "About"))          shows_about = true;
+            item ("view.palette");
+            item ("view.keys");
+            item ("view.about");
             ImGui::EndMenu ();
         }
 
@@ -612,25 +702,32 @@ namespace engine
 
         if (visible)
         {
-            Editor & editor = services.editor;
-            Gizmo  & gizmo  = editor.get_gizmo ();
+            Editor  & editor  = services.editor;
+            Gizmo   & gizmo   = editor.get_gizmo ();
+            Actions & actions = services.actions;
 
             const auto separate = [&] { ImGui::SameLine (0.f, em); };
             const auto next     = [&] { ImGui::SameLine (); };
 
+            /// A button that does an action, with its name and its keys under the mouse.
+            const auto button = [&] (const char * id, const char * action, Icon icon, Tint tint, const char * help, bool active)
+            {
+                if (ui::icon_button (id, icon, tint, actions.get_help (action, help).c_str (), active, side)) actions.run (action);
+            };
+
             // What the handles do.
 
-            if (ui::icon_button ("move",   Icon::move,   Tint::orange, "Move (W)",   gizmo.mode == Gizmo::Mode::move,   side)) gizmo.mode = Gizmo::Mode::move;
+            button ("move",   "tool.move",   Icon::move,   Tint::orange, "Move",   gizmo.mode == Gizmo::Mode::move);
             next ();
-            if (ui::icon_button ("rotate", Icon::rotate, Tint::green,  "Rotate (E)", gizmo.mode == Gizmo::Mode::rotate, side)) gizmo.mode = Gizmo::Mode::rotate;
+            button ("rotate", "tool.rotate", Icon::rotate, Tint::green,  "Rotate", gizmo.mode == Gizmo::Mode::rotate);
             next ();
-            if (ui::icon_button ("scale",  Icon::scale,  Tint::blue,   "Scale (R)",  gizmo.mode == Gizmo::Mode::scale,  side)) gizmo.mode = Gizmo::Mode::scale;
+            button ("scale",  "tool.scale",  Icon::scale,  Tint::blue,   "Scale",  gizmo.mode == Gizmo::Mode::scale);
 
             separate ();
 
-            if (ui::icon_button ("local", gizmo.local ? Icon::axes : Icon::globe, Tint::teal, gizmo.local ? "Axes of the object. Click for the ones of the world" : "Axes of the world. Click for the ones of the object", gizmo.local, side)) gizmo.local = !gizmo.local;
+            button ("local", "tool.local", gizmo.local ? Icon::axes : Icon::globe, Tint::teal, gizmo.local ? "Axes of the object. Click for the ones of the world" : "Axes of the world. Click for the ones of the object", gizmo.local);
             next ();
-            if (ui::icon_button ("snap", Icon::magnet, Tint::pink, "Move in steps. Ctrl does the opposite while it is held", gizmo.snaps, side)) gizmo.snaps = !gizmo.snaps;
+            button ("snap", "tool.snap", Icon::magnet, Tint::pink, "Move in steps. Ctrl does the opposite while it is held", gizmo.snaps);
             next ();
             if (ui::icon_button ("steps", Icon::down, Tint::pink, "Size of the steps", false, side)) ImGui::OpenPopup ("steps");
 
@@ -643,42 +740,47 @@ namespace engine
 
             if (ui::big_button (editing ? "Play###play" : "Stop###play", editing ? Icon::play : Icon::stop, editing ? Tint::green : Tint::red, { play, side }))
             {
-                if (editing) editor.play ();
-                else         editor.stop ();
+                actions.run ("game.play");
             }
-            if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("%s", editing ? "Play (F2)" : "Stop and bring the scene back (F2)");
+            if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("%s", actions.get_help ("game.play", editing ? "Play" : "Stop and bring the scene back").c_str ());
 
             const bool paused = editor.get_mode () == Editor::Mode::paused;
 
             next ();
             ImGui::BeginDisabled (editing);
-            if (ui::icon_button ("pause", Icon::pause, Tint::yellow, "Pause (F3)", paused, side)) { if (paused) editor.play (); else editor.pause (); }
+            button ("pause", "game.pause", Icon::pause, Tint::yellow, "Pause", paused);
             ImGui::EndDisabled ();
             next ();
             ImGui::BeginDisabled (!paused);
-            if (ui::icon_button ("step", Icon::step, Tint::yellow, "One frame", false, side)) services.kernel.step_simulation ();
+            button ("step", "game.step", Icon::step, Tint::yellow, "One frame", false);
             ImGui::EndDisabled ();
             next ();
-            if (ui::icon_button ("full", Icon::expand, Tint::green, "Play in the whole window. F1 comes back", false, side)) play_full ();
+
+            const std::string back = actions.get_keys ("view.full");
+            const std::string full = back.empty () ? "Play in the whole window" : "Play in the whole window. " + back + " comes back";
+
+            button ("full", "game.play_full", Icon::expand, Tint::green, full.c_str (), false);
 
             // The rest, at the right.
 
-            ImGui::SameLine (ImGui::GetWindowWidth () - (side + gap) * 5.f - em * 1.5f);
+            ImGui::SameLine (ImGui::GetWindowWidth () - (side + gap) * 6.f - em * 2.5f);
 
             ImGui::BeginDisabled (!editor.can_undo ());
-            if (ui::icon_button ("undo", Icon::undo, Tint::orange, "Undo (Ctrl+Z)", false, side)) editor.undo ();
+            button ("undo", "edit.undo", Icon::undo, Tint::orange, "Undo", false);
             ImGui::EndDisabled ();
             next ();
             ImGui::BeginDisabled (!editor.can_redo ());
-            if (ui::icon_button ("redo", Icon::redo, Tint::orange, "Redo (Ctrl+Y)", false, side)) editor.redo ();
+            button ("redo", "edit.redo", Icon::redo, Tint::orange, "Redo", false);
             ImGui::EndDisabled ();
             next ();
             ImGui::BeginDisabled (!editing);
-            if (ui::icon_button ("save", Icon::save, Tint::blue, "Save (Ctrl+S)", editor.has_unsaved_changes (), side)) save ();
+            button ("save", "file.save", Icon::save, Tint::blue, "Save", editor.has_unsaved_changes ());
             ImGui::EndDisabled ();
 
             separate ();
 
+            button ("search", "view.palette", Icon::search, Tint::teal, "Search everything", false);
+            next ();
             if (ui::icon_button ("layout", Icon::layout,  Tint::violet, "Places of the windows", false, side)) ImGui::OpenPopup ("layout");
             next ();
             if (ui::icon_button ("theme",  Icon::palette, Tint::pink,   "Colours and size",      false, side)) ImGui::OpenPopup ("theme");
@@ -1055,45 +1157,6 @@ namespace engine
 
             ImGui::EndPopup ();
         }
-    }
-
-    void Workspace::draw_keys ()
-    {
-        if (!shows_keys) return;
-
-        ImGui::SetNextWindowSize ({ ui::em () * 32.f, ui::em () * 34.f }, ImGuiCond_Appearing);
-        ImGui::SetNextWindowPos  (ImGui::GetMainViewport ()->GetCenter (), ImGuiCond_Appearing, { 0.5f, 0.5f });
-
-        if (ui::begin_panel ("Keys and mouse", Icon::info, Tint::teal, &shows_keys, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings))
-        {
-            const auto group = [] (const char * title, std::initializer_list< std::pair< const char *, const char * > > lines)
-            {
-                ImGui::SeparatorText (title);
-
-                if (!ImGui::BeginTable (title, 2)) return;
-
-                ImGui::TableSetupColumn ("key",  ImGuiTableColumnFlags_WidthFixed, ui::em () * 11.f);
-                ImGui::TableSetupColumn ("what", ImGuiTableColumnFlags_WidthStretch);
-
-                for (const auto & [key, what] : lines)
-                {
-                    ImGui::TableNextColumn ();
-                    ImGui::TextColored     (ui::color4 (Tint::yellow), "%s", key);
-                    ImGui::TableNextColumn ();
-                    ImGui::TextUnformatted (what);
-                }
-
-                ImGui::EndTable ();
-            };
-
-            group ("Game", { { "F2", "Play and stop" }, { "F3", "Pause and continue" }, { "F1", "The game in the whole window, and back" } });
-            group ("Camera", { { "Right button", "Look around" }, { "+ W A S D", "Fly" }, { "+ E, Q", "Up, down" }, { "+ Shift", "Faster" }, { "Wheel", "Closer, further" }, { "F", "Look at what is selected" }, { "Compass", "Look from one side" } });
-            group ("Objects", { { "Click", "Select" }, { "Drag, or Ctrl+click", "Select several" }, { "Ctrl+A", "Select all" }, { "Ctrl+G", "Group" }, { "W, E, R", "Move, rotate, scale" }, { "Ctrl while dragging", "In steps, or without them" }, { "Ctrl+D", "Duplicate" }, { "Del", "Delete" }, { "Ctrl+Z, Ctrl+Y", "Undo, redo" } });
-            group ("Hierarchy", { { "Arrows", "Move, fold and unfold" }, { "Enter", "Rename" }, { "Double click", "Look at it" }, { "Shift+click", "Select from one to another" }, { "Drag", "Put inside another one" } });
-            group ("Windows", { { "Drag a tab", "Move it, dock it or take it out" }, { "Key left of 1", "Console" }, { "Ctrl+N, Ctrl+S", "New scene, save" }, { "Double click a value", "Write it" } });
-        }
-
-        ui::end_panel ();
     }
 
     void Workspace::draw_about ()

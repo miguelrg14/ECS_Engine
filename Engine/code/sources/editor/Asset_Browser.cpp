@@ -278,7 +278,8 @@ namespace engine
             ImGui::EndPopup ();
         }
 
-        ImGui::SetNextWindowPos (ImGui::GetMainViewport ()->GetCenter (), ImGuiCond_Appearing, { 0.5f, 0.5f });
+        // Only when there is something: a position that no window takes goes to the next one, and undocks it.
+        if (to_delete) ImGui::SetNextWindowPos (ImGui::GetMainViewport ()->GetCenter (), ImGuiCond_Appearing, { 0.5f, 0.5f });
 
         if (to_delete && ImGui::BeginPopupModal ("Delete", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         {

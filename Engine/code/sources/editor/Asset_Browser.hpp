@@ -65,6 +65,9 @@ namespace engine
         /// The selected one, for the inspector.
         void draw_details ();
 
+        /// What a double click does: open, play or place.
+        void activate (const Asset & asset);
+
     private:
 
         std::vector< Asset > gather_assets ();
@@ -81,7 +84,6 @@ namespace engine
         void draw_cell    (const Asset & asset, float size);
         void draw_picture (const Asset & asset, const ImVec2 & corner, float size);
         void draw_context (const Asset & asset);
-        void activate     (const Asset & asset);
     };
 
 }

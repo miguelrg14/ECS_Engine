@@ -55,6 +55,26 @@ namespace engine::platform
             T ** address     ()       { return &object; }
         };
 
+        std::wstring read_variable (const wchar_t * name)
+        {
+            const DWORD room = GetEnvironmentVariableW (name, nullptr, 0);
+
+            if (!room) return {};
+
+            std::wstring value (room, L'\0');
+
+            value.resize (GetEnvironmentVariableW (name, value.data (), room));
+            return value;
+        }
+
+    }
+
+    std::filesystem::path get_user_folder ()
+    {
+        // Not with getenv: it does not keep the accents of the name of the user.
+        if (const std::wstring folder = read_variable (L"GENESIS_USER"); !folder.empty ()) return folder;
+
+        return std::filesystem::path(read_variable (L"APPDATA")) / "Genesis Engine";
     }
 
     bool recycle (const std::filesystem::path & path)

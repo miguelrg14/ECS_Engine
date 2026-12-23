@@ -45,7 +45,7 @@ namespace engine
         debug_ui_system (registry, window, input_system, renderer, render_system),
         editor          (registry, kernel, window, scene, resources, renderer, render_system, ui_system, debug_ui_system),
         workspace       ({ registry, kernel, window, scene, types, resources, audio, renderer, render_system,
-                           physics_system, collision_system, ui_system, debug_ui_system, editor, console, log, project, input }),
+                           physics_system, collision_system, ui_system, debug_ui_system, editor, console, log, project, input, actions }),
         present_system  (window)
     {
         resources.set_jobs (jobs);

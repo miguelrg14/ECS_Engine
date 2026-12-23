@@ -8,6 +8,7 @@
 #include "Widgets.hpp"
 #include "components.hpp"
 #include "core/Log.hpp"
+#include "editor/Actions.hpp"
 #include "editor/Editor.hpp"
 #include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
@@ -54,48 +55,74 @@ namespace engine
         return path;
     }
 
+    std::span< const Create_Item > get_create_items ()
+    {
+        using Object = Editor::Object;
+
+        static const std::vector< Create_Item > items = []
+        {
+            const auto of = [] (Object object, const char * id, const char * name, const char * component)
+            {
+                const Look look = look_of_component (component);
+
+                return Create_Item{ object, id, name, look.icon, look.tint };
+            };
+
+            return std::vector< Create_Item >
+            {
+                { Object::empty, "empty", "Empty", Icon::empty, Tint::violet },
+                of (Object::cube, "cube", "Cube", "Mesh_Renderer"),
+                { Object::sphere,   "sphere",   "Sphere",   Icon::material, Tint::blue },
+                { Object::capsule,  "capsule",  "Capsule",  Icon::body,     Tint::blue },
+                { Object::cylinder, "cylinder", "Cylinder", Icon::bar,      Tint::blue },
+                { Object::plane,    "plane",    "Plane",    Icon::layout,   Tint::blue },
+                of (Object::character,   "character",   "Character",   "Character"),
+                of (Object::light,       "light",       "Light",       "Light"),
+                of (Object::sun,         "sun",         "Sun",         "Directional_Light"),
+                of (Object::camera,      "camera",      "Camera",      "Camera"),
+                of (Object::sound,       "sound",       "Sound",       "Audio_Source"),
+                of (Object::particles,   "particles",   "Particles",   "Particle_Emitter"),
+                of (Object::environment, "environment", "Environment", "Environment"),
+                of (Object::canvas,      "canvas",      "Canvas",      "Ui_Canvas"),
+                { Object::panel, "panel", "Panel", Icon::material, Tint::violet },
+                of (Object::image,  "image",  "Image",  "Ui_Image"),
+                of (Object::text,   "text",   "Text",   "Ui_Text"),
+                of (Object::button, "button", "Button", "Ui_Button"),
+                of (Object::bar,    "bar",    "Bar",    "Ui_Bar"),
+                of (Object::list,   "list",   "List",   "Ui_List"),
+            };
+        } ();
+
+        return items;
+    }
+
     void draw_create_menu (Editor_Services & services, Entity parent)
     {
         using Object = Editor::Object;
 
-        struct Item { Object object; const char * name; const char * type; };
-
-        const auto show = [&] (const Item & item)
+        const auto show = [&] (const Create_Item & item)
         {
-            const Look look = item.type ? look_of_component (item.type) : Look{ Icon::empty, Tint::violet };
-
-            if (ui::menu_item (look.icon, look.tint, item.name)) services.editor.create (item.object, parent);
+            if (ui::menu_item (item.icon, item.tint, item.name)) services.editor.create (item.object, parent);
         };
 
-        show ({ Object::empty, "Empty", nullptr });
-        ImGui::Separator ();
-        show ({ Object::cube,   "Cube",   "Mesh_Renderer" });
-        if (ui::menu_item (Icon::material, Tint::blue, "Sphere")) services.editor.create (Object::sphere, parent);
-        if (ui::menu_item (Icon::body,     Tint::blue, "Capsule"))  services.editor.create (Object::capsule,  parent);
-        if (ui::menu_item (Icon::bar,      Tint::blue, "Cylinder")) services.editor.create (Object::cylinder, parent);
-        if (ui::menu_item (Icon::layout,   Tint::blue, "Plane"))    services.editor.create (Object::plane,    parent);
-        ImGui::Separator ();
-        show ({ Object::character,   "Character",   "Character"         });
-        show ({ Object::light,       "Light",       "Light"             });
-        show ({ Object::sun,         "Sun",         "Directional_Light" });
-        show ({ Object::camera,      "Camera",      "Camera"            });
-        show ({ Object::sound,       "Sound",       "Audio_Source"      });
-        show ({ Object::particles,   "Particles",   "Particle_Emitter"  });
-        show ({ Object::environment, "Environment", "Environment"       });
-        ImGui::Separator ();
+        bool in_interface = false;
 
-        if (ui::begin_menu (Icon::layout, Tint::violet, "Interface"))
+        for (const Create_Item & item : get_create_items ())
         {
-            show ({ Object::canvas, "Canvas", "Ui_Canvas" });
-            ImGui::Separator ();
-            if (ui::menu_item (Icon::material, Tint::violet, "Panel")) services.editor.create (Object::panel, parent);
-            show ({ Object::image,  "Image",  "Ui_Image"  });
-            show ({ Object::text,   "Text",   "Ui_Text"   });
-            show ({ Object::button, "Button", "Ui_Button" });
-            show ({ Object::bar,    "Bar",    "Ui_Bar"    });
-            show ({ Object::list,   "List",   "Ui_List"   });
-            ImGui::EndMenu ();
+            if (item.object == Object::cube || item.object == Object::character) ImGui::Separator ();
+
+            if (item.object == Object::canvas)
+            {
+                ImGui::Separator ();
+                if (!(in_interface = ui::begin_menu (Icon::layout, Tint::violet, "Interface"))) break;
+            }
+
+            show (item);
+
+            if (item.object == Object::canvas) ImGui::Separator ();
         }
+
+        if (in_interface) ImGui::EndMenu ();
 
         if (ui::begin_menu (Icon::prefab, Tint::teal, "Prefab"))
         {
@@ -384,10 +411,12 @@ namespace engine
 
         ImGui::Separator ();
 
-        if (ui::menu_item (Icon::target, Tint::yellow, "Look at it", "F"))     editor.focus ();
-        if (ui::menu_item (Icon::pencil, Tint::orange, "Rename"))              start_rename (entity);
-        if (ui::menu_item (Icon::copy,   Tint::blue,   "Duplicate", "Ctrl+D")) editor.duplicate ();
-        if (ui::menu_item (Icon::folder, Tint::yellow, "Group",     "Ctrl+G")) editor.group ();
+        const auto keys = [this] (const char * id) { return services.actions.get_keys (id); };
+
+        if (ui::menu_item (Icon::target, Tint::yellow, "Look at it", keys ("edit.focus").c_str ()))    editor.focus ();
+        if (ui::menu_item (Icon::pencil, Tint::orange, "Rename"))                                       start_rename (entity);
+        if (ui::menu_item (Icon::copy,   Tint::blue,   "Duplicate",  keys ("edit.duplicate").c_str ())) editor.duplicate ();
+        if (ui::menu_item (Icon::folder, Tint::yellow, "Group",      keys ("edit.group").c_str ()))     editor.group ();
 
         const Transform * transform = services.registry.try_get< Transform >(entity);
 
@@ -397,7 +426,7 @@ namespace engine
 
         ImGui::Separator ();
 
-        if (ui::menu_item (Icon::trash, Tint::red, "Delete", "Del")) editor.remove_selected ();
+        if (ui::menu_item (Icon::trash, Tint::red, "Delete", services.actions.get_keys ("edit.delete").c_str ())) editor.remove_selected ();
     }
 
     void Hierarchy_View::draw_prefab_menu (Entity entity)

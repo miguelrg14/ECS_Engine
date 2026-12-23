@@ -14,6 +14,9 @@ namespace engine::platform
     /// Where this program is.
     std::filesystem::path get_executable ();
 
+    /// The folder of what belongs to the user: GENESIS_USER, or %APPDATA%/Genesis Engine.
+    std::filesystem::path get_user_folder ();
+
     /// Starts another program and does not wait for it. False if it could not start.
     bool launch (const std::filesystem::path & executable, const std::vector< std::string > & arguments, const std::filesystem::path & working_folder);
 

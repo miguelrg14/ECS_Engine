@@ -63,6 +63,8 @@ int main (int argument_count, char * arguments[])
 
         Demo_Scene scene (application);
 
+        if (measures) application.get_workspace ().set_records_recent (false);
+
         application.get_kernel ().add (scene);
 
         std::optional< Benchmark > benchmark;

@@ -7,6 +7,7 @@
 #include "Look.hpp"
 #include "Widgets.hpp"
 #include "components.hpp"
+#include "editor/Actions.hpp"
 #include "editor/Editor.hpp"
 #include "editor/Ui_Archive.hpp"
 #include "renderer/Material.hpp"
@@ -174,11 +175,11 @@ namespace engine
 
         const float small = ui::em () * 1.35f;
 
-        if (ui::icon_button ("focus", Icon::target, Tint::yellow, "Look at it (F)", false, small)) services.editor.focus ();
+        if (ui::icon_button ("focus", Icon::target, Tint::yellow, services.actions.get_help ("edit.focus", "Look at it").c_str (), false, small)) services.editor.focus ();
         ImGui::SameLine (0.f, 2.f);
-        if (ui::icon_button ("duplicate", Icon::copy, Tint::blue, "Duplicate (Ctrl+D)", false, small)) services.editor.duplicate ();
+        if (ui::icon_button ("duplicate", Icon::copy, Tint::blue, services.actions.get_help ("edit.duplicate").c_str (), false, small)) services.editor.duplicate ();
         ImGui::SameLine (0.f, 2.f);
-        if (ui::icon_button ("delete", Icon::trash, Tint::red, "Delete (Del)", false, small)) services.editor.remove_selected ();
+        if (ui::icon_button ("delete", Icon::trash, Tint::red, services.actions.get_help ("edit.delete").c_str (), false, small)) services.editor.remove_selected ();
         ImGui::SameLine ();
 
         if (others.empty ()) ImGui::TextDisabled ("#%u", entity::index_of (entity));
@@ -832,6 +833,30 @@ namespace engine
         }
     }
 
+    void add_component (Editor_Services & services, const Type_Registry::Component_Type & type)
+    {
+        Registry & registry = services.registry;
+
+        for (const Entity each : services.debug_ui.get_selection ()) if (registry.valid (each)) type.add (registry, each);     // nothing if it is there
+
+        services.editor.mark_changed ();
+    }
+
+    void add_script (Editor_Services & services, const Type_Registry::Script_Type & type)
+    {
+        Registry & registry = services.registry;
+
+        for (const Entity each : services.debug_ui.get_selection ())
+        {
+            if (!registry.valid (each)) continue;
+            if (!registry.has< Script_Component >(each)) registry.add< Script_Component >(each);
+
+            registry.get< Script_Component >(each).scripts.push_back (type.make ());
+        }
+
+        services.editor.mark_changed ();
+    }
+
     void Inspector_View::draw_add_menu (Entity entity)
     {
         Registry & registry = services.registry;
@@ -862,8 +887,7 @@ namespace engine
 
             if (ui::menu_item (look.icon, look.tint, label.c_str ()))
             {
-                for (const Entity each : services.debug_ui.get_selection ()) if (registry.valid (each)) type.add (registry, each);       // nothing if it is there
-                services.editor.mark_changed ();
+                add_component (services, type);
                 ImGui::CloseCurrentPopup ();
             }
         }
@@ -876,15 +900,7 @@ namespace engine
 
             if (!has_text (label, filter) || !ui::menu_item (Icon::script, look_of_script (type.name).tint, label.c_str ())) continue;
 
-            for (const Entity each : services.debug_ui.get_selection ())
-            {
-                if (!registry.valid (each)) continue;
-                if (!registry.has< Script_Component >(each)) registry.add< Script_Component >(each);
-
-                registry.get< Script_Component >(each).scripts.push_back (type.make ());
-            }
-
-            services.editor.mark_changed ();
+            add_script (services, type);
             ImGui::CloseCurrentPopup ();
         }
 

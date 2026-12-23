@@ -41,7 +41,7 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Profiler** | What each thread and the graphics card did in each of the last 300 frames, with a pause at the first slow one. Traces open in Perfetto. |
 | **Console** | Log and commands with completion: open scenes, spawn prefabs, read and change any field of an entity. The game adds its own. |
 | **Asset browser** | Thumbnails of models, materials and textures, dragged to the scene or to a field. Folders; what is moved or renamed is changed in everything that uses it. |
-| **Tests and CI** | 207 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Tests and CI** | 235 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
   <img src="docs/images/editor.png" alt="The editor: a bar with a gradient from violet to orange, the hierarchy at the left, the arena in the middle with the handles of the selected object, the inspector at the right with a coloured card for each component, and the materials as spheres at the bottom" width="900">
@@ -93,7 +93,7 @@ Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you ba
 
 With a gamepad: left stick to move, `X` to run, right stick to orbit, `A` to jump and `Start` for a new round.
 
-The program starts in the editor; `--play` starts the game directly. In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (in steps with `Ctrl` or the magnet), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl` or `Shift` + click or a drag over the scene to select several, `Ctrl+A` for all, `Ctrl+G` to group, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save, `Ctrl+N` for a new scene. Models, prefabs, materials, sounds and textures are dragged from the assets to the scene or to the hierarchy; windows are dragged by their tab. *Help > Keys and mouse* has the whole list.
+The program starts in the editor; `--play` starts the game directly. In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (in steps with `Ctrl` or the magnet), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl` or `Shift` + click or a drag over the scene to select several, `Ctrl+A` for all, `Ctrl+G` to group, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save, `Ctrl+N` for a new scene, `Ctrl+P` for the command palette, which finds any command, object or asset. Models, prefabs, materials, sounds and textures are dragged from the assets to the scene or to the hierarchy; windows are dragged by their tab. *Help > Keys and mouse* has the whole list.
 
 In the console, `help` lists the commands. For example, `set Player Transform.position 0 5 0`, `spawn prefabs/drone.json`, or `sun 5` for a sunset.
 

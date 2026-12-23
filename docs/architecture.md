@@ -581,6 +581,21 @@ A query from a script can arrive before the first frame has placed anything. The
 
 Limits: a `Character` has no parent and is always upright; two characters do not push each other; a trigger with the triangles of a mesh counts as its box; `is_fast` is needed for a small body that crosses thin walls.
 
+## Interface of the editor (phase 23)
+
+### Actions
+Everything that the editor can be asked to do is an `Action`: an id, a name, an icon, its keys and what it runs. Menus, tooltips, the list of keys and the command palette read them from the same place, so a key is written only once. `Actions::find_pressed` decides which ones run from a `Key_Moment` (modifiers, playing, typing, flying, popups), without Dear ImGui, and that is what the tests use.
+
+- The modifiers have to be exactly the ones of the action.
+- While a text is being written only function keys and combinations with `Ctrl` that the field does not use work. `Ctrl+Alt` never does: it is `AltGr`.
+- An open popup stops everything except `F1`, `F2` and `F3`; a dialog that waits for an answer stops those too.
+
+### Command palette
+`Ctrl+P` finds commands, objects, assets, and components to add to the selection. The letters do not need to be together: `fuzzy_match` gives more points to whole words and to their starts, and says which letters to highlight. What is chosen runs at the start of the next frame, outside of the popup.
+
+### Files of the user
+Keys and preferences belong to the person, not to the project: they are in `%APPDATA%/Genesis Engine`, or in the folder of the variable `GENESIS_USER`. A file is written whole with another name and then takes the place of the old one, so an error in the middle does not break it. A finished game never touches this folder.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
