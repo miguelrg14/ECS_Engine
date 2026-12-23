@@ -45,9 +45,9 @@ void Player_Controller::on_update (float delta_time)
 
     if (glm::length (direction) > 0.f)
     {
-        // With a stick, how far it is pushed is how fast it goes.
-        const float push_amount = glm::length (input ().get_stick (Stick::left));
-        const float speed       = push_amount > 0.f ? run_speed * push_amount : input ().is_key_down (SDL_SCANCODE_LSHIFT) ? run_speed : walk_speed;
+        // With a stick, how far it is pushed is how fast it goes; the keys always push all the way.
+        const float push_amount = glm::length (input ().get_direction ("move"));
+        const float speed       = (input ().is_down ("run") ? run_speed : walk_speed) * push_amount;
 
         transform.position += direction * speed * delta_time;
 
@@ -62,7 +62,7 @@ void Player_Controller::on_update (float delta_time)
     // Jumping and falling. Gravity always pulls: on a platform the collision
     // pushes back up every frame, and that push is what tells us we stand on it.
 
-    if (has_control && grounded && (input ().was_key_pressed (SDL_SCANCODE_SPACE) || input ().was_pad_pressed (SDL_CONTROLLER_BUTTON_A)))
+    if (has_control && grounded && input ().was_pressed ("jump"))
     {
         vertical_velocity = jump_speed;
         grounded          = false;
@@ -89,16 +89,8 @@ glm::vec3 Player_Controller::read_direction () const
 
     const glm::vec3 right = glm::cross (forward, glm::vec3(0.f, 1.f, 0.f));
 
-    glm::vec3 direction { 0.f };
-
-    if (input ().is_key_down (SDL_SCANCODE_W)) direction += forward;
-    if (input ().is_key_down (SDL_SCANCODE_S)) direction -= forward;
-    if (input ().is_key_down (SDL_SCANCODE_D)) direction += right;
-    if (input ().is_key_down (SDL_SCANCODE_A)) direction -= right;
-
-    const glm::vec2 stick = input ().get_stick (Stick::left);
-
-    direction += right * stick.x + forward * stick.y;
+    const glm::vec2 move      = input ().get_direction ("move");
+    const glm::vec3 direction = right * move.x + forward * move.y;
 
     return glm::length (direction) > 0.f ? glm::normalize (direction) : direction;
 }

@@ -10,7 +10,7 @@ namespace engine
 
     enum class Icon
     {
-        scene, hierarchy, inspector, world, assets, console, profiler, stats,
+        scene, hierarchy, inspector, world, assets, console, profiler, stats, project,
         play, pause, stop, step, expand, undo, redo, save,
         move, rotate, scale, globe, axes, magnet, target,
         plus, search, eye, eye_off, trash, copy, more, down, right, close, palette, layout, record, pencil,

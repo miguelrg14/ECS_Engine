@@ -3,8 +3,14 @@
 
 #pragma once
 
+#include "Input_Map.hpp"
+
 #include <SDL.h>
 #include <array>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 #include <glm/vec2.hpp>
 
 namespace engine
@@ -52,11 +58,33 @@ namespace engine
         std::array< bool,  SDL_CONTROLLER_BUTTON_MAX > pad_current  {};
         std::array< bool,  SDL_CONTROLLER_BUTTON_MAX > pad_previous {};
         std::array< float, SDL_CONTROLLER_AXIS_MAX   > pad_axes     {};
+        std::array< float, SDL_CONTROLLER_AXIS_MAX   > pad_axes_previous {};
         bool                                           pad_connected = false;
 
         bool quit_requested = false;
 
+        const Input_Map                   * map = nullptr;
+        mutable std::vector< std::string >  unknown;            // actions that were asked for and do not exist
+
     public:
+
+        // What the player wants to do, with the keys, buttons and sticks that the project gives to
+        // each action. This is what a game should use.
+
+        bool      is_down       (std::string_view action) const;
+        bool      was_pressed   (std::string_view action) const;
+        bool      was_released  (std::string_view action) const;
+
+        /// Of a direction: x to the right and y upwards, with a length of 1 at most.
+        glm::vec2 get_direction (std::string_view action) const;
+
+        void              set_map (const Input_Map * new_map) { map = new_map; }
+        const Input_Map * get_map () const                    { return map; }
+
+        /// The first thing that has been pressed in this frame, to assign it to an action.
+        std::optional< Binding > find_pressed () const;
+
+        // The devices.
 
         bool is_key_down      (Key key) const { return  keys_current[key]; }
         bool was_key_pressed  (Key key) const { return  keys_current[key] && !keys_previous[key]; }
@@ -94,6 +122,13 @@ namespace engine
 
     private:
 
+        const Input_Action * find_action (std::string_view name) const;
+
+        bool      is_active     (const Binding & binding, bool before) const;
+        bool      is_active     (const Input_Action & action, bool before) const;
+        glm::vec2 read_stick    (Stick stick, bool before) const;
+        glm::vec2 get_direction (const Input_Action & action, bool before) const;
+
         static bool down (Uint32 mask, Mouse_Button button)
         {
             return (mask & Uint32(SDL_BUTTON(static_cast< Uint32 >(button)))) != 0;
@@ -105,6 +140,7 @@ namespace engine
             keys_previous  = keys_current;
             mouse_previous = mouse_current;
             pad_previous   = pad_current;
+            pad_axes_previous = pad_axes;
             mouse_delta    = { 0, 0 };
             mouse_wheel    = 0.f;
         }

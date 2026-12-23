@@ -19,10 +19,10 @@ void Fly_Camera::on_update (float delta_time)
     const Input & keys      = input ();
     Transform   & transform = get< Transform >();
 
-    if (keys.was_mouse_pressed  (Mouse_Button::right) && window ()) window ()->set_mouse_captured (true );
-    if (keys.was_mouse_released (Mouse_Button::right) && window ()) window ()->set_mouse_captured (false);
+    if (keys.was_pressed  ("orbit") && window ()) window ()->set_mouse_captured (true );
+    if (keys.was_released ("orbit") && window ()) window ()->set_mouse_captured (false);
 
-    if (keys.is_mouse_down (Mouse_Button::right))
+    if (keys.is_down ("orbit"))
     {
         const glm::ivec2 delta = keys.get_mouse_delta ();
 
@@ -33,18 +33,15 @@ void Fly_Camera::on_update (float delta_time)
         apply_rotation ();
     }
 
-    glm::vec3 direction { 0.f };
+    const glm::vec2 move      = keys.get_direction ("move");
+    glm::vec3       direction = transform.get_right () * move.x + transform.get_forward () * move.y;
 
-    if (keys.is_key_down (SDL_SCANCODE_W)) direction += transform.get_forward ();
-    if (keys.is_key_down (SDL_SCANCODE_S)) direction -= transform.get_forward ();
-    if (keys.is_key_down (SDL_SCANCODE_D)) direction += transform.get_right   ();
-    if (keys.is_key_down (SDL_SCANCODE_A)) direction -= transform.get_right   ();
-    if (keys.is_key_down (SDL_SCANCODE_E)) direction += glm::vec3(0.f, 1.f, 0.f);
-    if (keys.is_key_down (SDL_SCANCODE_Q)) direction -= glm::vec3(0.f, 1.f, 0.f);
+    if (keys.is_down ("rise")) direction.y += 1.f;
+    if (keys.is_down ("sink")) direction.y -= 1.f;
 
     if (glm::length (direction) > 0.f)
     {
-        const float boost = keys.is_key_down (SDL_SCANCODE_LSHIFT) ? 3.f : 1.f;
+        const float boost = keys.is_down ("run") ? 3.f : 1.f;
 
         transform.position += glm::normalize (direction) * speed * boost * delta_time;
     }

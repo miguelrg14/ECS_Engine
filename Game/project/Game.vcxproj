@@ -61,6 +61,9 @@
       <Message>Copying SDL2.dll and assets to the output folder</Message>
       <Command>xcopy /y /d /q "$(EngineRoot)libraries\sdl\lib\windows\x64\SDL2.dll" "$(OutDir)" &gt; nul
 xcopy /y /d /q /e /i "$(ProjectDir)..\assets" "$(OutDir)assets" &gt; nul
+xcopy /y /d /q "$(ProjectDir)..\project.json" "$(OutDir)" &gt; nul
+if not exist "$(OutDir)licenses" mkdir "$(OutDir)licenses"
+for /d %%d in ("$(EngineRoot)libraries\*") do if exist "%%d\license.txt" copy /y "%%d\license.txt" "$(OutDir)licenses\%%~nxd.txt" &gt; nul
 exit 0</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -82,6 +85,9 @@ exit 0</Command>
       <Message>Copying SDL2.dll and assets to the output folder</Message>
       <Command>xcopy /y /d /q "$(EngineRoot)libraries\sdl\lib\windows\x64\SDL2.dll" "$(OutDir)" &gt; nul
 xcopy /y /d /q /e /i "$(ProjectDir)..\assets" "$(OutDir)assets" &gt; nul
+xcopy /y /d /q "$(ProjectDir)..\project.json" "$(OutDir)" &gt; nul
+if not exist "$(OutDir)licenses" mkdir "$(OutDir)licenses"
+for /d %%d in ("$(EngineRoot)libraries\*") do if exist "%%d\license.txt" copy /y "%%d\license.txt" "$(OutDir)licenses\%%~nxd.txt" &gt; nul
 exit 0</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -118,6 +124,7 @@ exit 0</Command>
   <ItemGroup>
     <None Include="..\assets\shaders\lit.frag" />
     <None Include="..\assets\shaders\lit.vert" />
+    <None Include="..\project.json" />
     <None Include="..\assets\materials.json" />
     <None Include="..\assets\prefabs\drone.json" />
     <None Include="..\assets\prefabs\orb.json" />

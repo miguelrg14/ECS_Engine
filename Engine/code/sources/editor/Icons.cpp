@@ -18,6 +18,7 @@ namespace engine
             case Icon::assets:    return "B 1.5 5 14.5 13.5 P 1.5 13.5 1.5 3 6 3 7.5 5 14.5 5 14.5 13.5 p 1.5 7.4 14.5 7.4";
             case Icon::console:   return "B 1.5 2.5 14.5 13.5 r 1.5 2.5 14.5 13.5 p 4 6 6.5 8 4 10 p 8 10.5 12 10.5";
             case Icon::profiler:  return "p 1.5 9 4.5 9 6.2 3.5 9 13 10.8 7 11.8 9 14.5 9";
+            case Icon::project:   return "P 3 2 10 2 13 5 13 14 3 14 p 10 2 10 5 13 5 p 5.5 8 10.5 8 p 5.5 11 10.5 11";
             case Icon::stats:     return "B 2 8 5 14 r 2 8 5 14 B 6.5 5 9.5 14 r 6.5 5 9.5 14 B 11 2 14 14 r 11 2 14 14";
 
             // Time and history

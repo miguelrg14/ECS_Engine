@@ -8,6 +8,7 @@
 #include "Hierarchy_View.hpp"
 #include "Inspector_View.hpp"
 #include "Profiler_View.hpp"
+#include "Project_View.hpp"
 #include "Scene_View.hpp"
 #include "Stats_View.hpp"
 #include "Thumbnails.hpp"
@@ -15,7 +16,10 @@
 #include "World_View.hpp"
 #include "core/Console.hpp"
 #include "core/Kernel.hpp"
+#include "core/Log.hpp"
 #include "core/Log_History.hpp"
+#include "core/Platform.hpp"
+#include "core/Project.hpp"
 #include "ecs/Registry.hpp"
 #include "editor/Editor.hpp"
 #include "resources/Resource_Manager.hpp"
@@ -58,6 +62,7 @@ namespace engine
             { "Console",   Icon::console,   Tint::green  },
             { "Profiler",  Icon::profiler,  Tint::violet },
             { "Stats",     Icon::stats,     Tint::red    },
+            { "Project",   Icon::project,   Tint::orange },
         };
 
         constexpr Layout_Info layouts[layout_count]
@@ -123,6 +128,7 @@ namespace engine
         inspector_view = std::make_unique< Inspector_View >(services, *asset_browser, *thumbnails);
         console_view   = std::make_unique< Console_View   >(services.console, services.log);
         profiler_view  = std::make_unique< Profiler_View  >();
+        project_view   = std::make_unique< Project_View   >(services, *this);
 
         add_settings ();
 
@@ -197,6 +203,7 @@ namespace engine
                 case Panel::world:     world_view    ->draw (shown (panel)); break;
                 case Panel::assets:    asset_browser ->draw (shown (panel)); break;
                 case Panel::stats:     stats_view    ->draw (shown (panel)); break;
+                case Panel::project:   project_view  ->draw (shown (panel)); break;
 
                 case Panel::console:
                     if (ui::begin_panel (panels[i].name, panels[i].icon, panels[i].tint, &open[i])) console_view->draw (std::exchange (just_opened, false));
@@ -216,6 +223,7 @@ namespace engine
         if (!is_open (Panel::scene)) services.debug_ui.set_area ({});
 
         draw_dialogs ();
+        draw_project_dialogs ();
         draw_keys    ();
         draw_about   ();
     }
@@ -301,6 +309,56 @@ namespace engine
     void Workspace::open_scene (const std::string & path) { protect_changes ("open another scene", [this, path] { services.editor.open (path); }); }
     void Workspace::new_scene  ()                         { protect_changes ("start a new scene",  [this]       { services.editor.create_scene (); }); }
     void Workspace::quit       ()                         { protect_changes ("close the editor",   [this]       { services.kernel.stop (); }); }
+
+    void Workspace::open_project ()
+    {
+        if (const auto folder = platform::pick_folder ("Open a project")) change_project (platform::to_utf8 (*folder));
+    }
+
+    void Workspace::new_project ()
+    {
+        asks_project = true;
+        new_name[0]  = 0;
+    }
+
+    void Workspace::change_project (const std::string & folder)
+    {
+        if (!std::filesystem::exists (platform::from_utf8 (folder) / Project::file_name))
+        {
+            problem = "There is no project in " + folder;
+            return;
+        }
+
+        protect_changes ("open another project", [this, folder]
+        {
+            if (platform::launch (platform::get_executable (), { "--project", folder }, platform::from_utf8 (folder))) services.kernel.stop ();
+            else problem = "The project could not be opened";
+        });
+    }
+
+    void Workspace::build_game ()
+    {
+        protect_changes ("build the game", [this]
+        {
+            const auto parent = platform::pick_folder ("Folder for the game");
+            if (!parent) return;
+
+            const std::filesystem::path folder = *parent / platform::from_utf8 (to_file_name (services.project.name));
+
+            try
+            {
+                export_project (services.project, std::filesystem::current_path (), platform::get_executable (), folder);
+
+                written_game = platform::to_utf8 (folder);
+                log_info ("Project: the game is in %s", written_game.c_str ());
+            }
+            catch (const std::exception & exception)
+            {
+                problem = exception.what ();
+                log_error ("%s", exception.what ());
+            }
+        });
+    }
 
     void Workspace::protect_changes (const std::string & action, std::function< void () > then)
     {
@@ -396,6 +454,11 @@ namespace engine
                 asks_name = true;
                 std::snprintf (new_name, sizeof(new_name), "%s", services.scene.get_path ().empty () ? "" : scene_name (services.scene).c_str ());
             }
+            ImGui::Separator ();
+            if (ui::menu_item (Icon::plus,    Tint::pink,   "New project..."))  new_project  ();
+            if (ui::menu_item (Icon::assets,  Tint::violet, "Open project...")) open_project ();
+            if (ui::menu_item (Icon::project, Tint::orange, "Project settings")) focus (Panel::project);
+            if (ui::menu_item (Icon::play,    Tint::green,  "Build game..."))   build_game   ();
             ImGui::Separator ();
             if (ui::menu_item (Icon::close, Tint::red, "Close the editor", "Alt+F4")) quit ();
             ImGui::EndMenu ();
@@ -753,7 +816,7 @@ namespace engine
 
                 put (Panel::hierarchy, top);   put (Panel::assets,  top);
                 put (Panel::inspector, right); put (Panel::world,   right);
-                put (Panel::console,   right); put (Panel::profiler, right); put (Panel::stats, right);
+                put (Panel::console,   right); put (Panel::profiler, right); put (Panel::stats, right); put (Panel::project, right);
 
                 show_only ({ Panel::scene, Panel::hierarchy, Panel::assets, Panel::inspector, Panel::world });
                 break;
@@ -768,7 +831,7 @@ namespace engine
                 put (Panel::assets,    left);
                 put (Panel::world,     right); put (Panel::inspector, right);
                 put (Panel::hierarchy, below);
-                put (Panel::console,   left);  put (Panel::profiler, left); put (Panel::stats, left);
+                put (Panel::console,   left);  put (Panel::profiler, left); put (Panel::stats, left); put (Panel::project, left);
 
                 show_only ({ Panel::scene, Panel::assets, Panel::world, Panel::inspector, Panel::hierarchy });
                 break;
@@ -783,7 +846,7 @@ namespace engine
 
                 put (Panel::profiler,  below);  put (Panel::assets, below);
                 put (Panel::console,   corner);
-                put (Panel::stats,     right);  put (Panel::inspector, right); put (Panel::world, right);
+                put (Panel::stats,     right);  put (Panel::inspector, right); put (Panel::world, right); put (Panel::project, right);
                 put (Panel::hierarchy, left);
                 break;
             }
@@ -795,7 +858,7 @@ namespace engine
                 const ImGuiID left  = split (middle, ImGuiDir_Left,  0.23f);
 
                 put (Panel::hierarchy, left);
-                put (Panel::inspector, right); put (Panel::world,    right);
+                put (Panel::inspector, right); put (Panel::world,    right); put (Panel::project, right);
                 put (Panel::assets,    below); put (Panel::console,  below); put (Panel::profiler, below); put (Panel::stats, below);
 
                 if (layout == Layout::stage) show_only ({ Panel::scene });
@@ -808,7 +871,7 @@ namespace engine
 
         // Of the windows that share a place, the last one of these is the one that is seen.
 
-        for (const Panel panel : { Panel::stats, Panel::profiler, Panel::console, Panel::world, Panel::assets, Panel::inspector, Panel::hierarchy, Panel::scene })
+        for (const Panel panel : { Panel::project, Panel::stats, Panel::profiler, Panel::console, Panel::world, Panel::assets, Panel::inspector, Panel::hierarchy, Panel::scene })
         {
             if (layout == Layout::engineer && (panel == Panel::assets || panel == Panel::inspector)) continue;
             if (layout == Layout::artist   &&  panel == Panel::inspector) continue;
@@ -902,6 +965,88 @@ namespace engine
                 after_saving = nullptr;
                 ImGui::CloseCurrentPopup ();
             }
+
+            ImGui::EndPopup ();
+        }
+    }
+
+    void Workspace::draw_project_dialogs ()
+    {
+        const float  em = ui::em ();
+        const ImVec2 button (em * 8.f, em * 2.f);
+
+        constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove;
+
+        // ---- A new project.
+
+        if (asks_project && !ImGui::IsPopupOpen ("New project")) open_dialog ("New project");
+
+        if (ImGui::BeginPopupModal ("New project", nullptr, flags))
+        {
+            if (ImGui::IsWindowAppearing ()) ImGui::SetKeyboardFocusHere ();
+
+            ImGui::SetNextItemWidth (em * 24.f);
+            ImGui::InputTextWithHint ("##name", "Name of the game", new_name, sizeof(new_name));
+            ui::hint     ("A folder with that name is created inside the one that you choose, with a scene to start from.");
+            ImGui::Dummy ({ 0.f, em * 0.4f });
+
+            const auto close = [this] { asks_project = false; ImGui::CloseCurrentPopup (); };
+
+            ImGui::BeginDisabled (!new_name[0]);
+
+            if (ui::big_button ("Choose the folder", Icon::assets, Tint::green, { em * 13.f, button.y }))
+            {
+                if (const auto parent = platform::pick_folder ("Folder for the project"))
+                {
+                    const std::filesystem::path folder = *parent / platform::from_utf8 (to_file_name (new_name));
+
+                    try
+                    {
+                        create_project (folder, new_name, services.resources.get_root ());
+                        change_project (platform::to_utf8 (folder));
+                    }
+                    catch (const std::exception & exception) { problem = exception.what (); }
+
+                    close ();
+                }
+            }
+
+            ImGui::EndDisabled ();
+            ImGui::SameLine    ();
+            if (ImGui::Button ("Cancel", button) || ImGui::IsKeyPressed (ImGuiKey_Escape, false)) close ();
+
+            ImGui::EndPopup ();
+        }
+
+        // ---- The game has been built.
+
+        if (!written_game.empty () && !ImGui::IsPopupOpen ("The game is ready")) open_dialog ("The game is ready");
+
+        if (ImGui::BeginPopupModal ("The game is ready", nullptr, flags))
+        {
+            ui::icon_text (Icon::play, Tint::green, written_game.c_str ());
+            ui::hint      ("That folder is all that a player needs.");
+            ImGui::Dummy  ({ 0.f, em * 0.4f });
+
+            const auto close = [this] { written_game.clear (); ImGui::CloseCurrentPopup (); };
+
+            if (ui::big_button ("Show it", Icon::assets, Tint::green, button)) { platform::show_folder (platform::from_utf8 (written_game)); close (); }
+            ImGui::SameLine ();
+            if (ImGui::Button ("Close", button) || ImGui::IsKeyPressed (ImGuiKey_Escape, false)) close ();
+
+            ImGui::EndPopup ();
+        }
+
+        // ---- Something went wrong.
+
+        if (!problem.empty () && !asks_project && !ImGui::IsPopupOpen ("Something went wrong")) open_dialog ("Something went wrong");
+
+        if (ImGui::BeginPopupModal ("Something went wrong", nullptr, flags))
+        {
+            ui::icon_text (Icon::error, Tint::red, problem.c_str ());
+            ImGui::Dummy  ({ 0.f, em * 0.4f });
+
+            if (ImGui::Button ("Close", button) || ImGui::IsKeyPressed (ImGuiKey_Escape, false)) { problem.clear (); ImGui::CloseCurrentPopup (); }
 
             ImGui::EndPopup ();
         }

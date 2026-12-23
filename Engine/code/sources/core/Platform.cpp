@@ -1,0 +1,140 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#include "core/Platform.hpp"
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <objbase.h>
+#include <shellapi.h>
+#include <shobjidl.h>
+
+#pragma comment (lib, "ole32.lib")
+#pragma comment (lib, "shell32.lib")
+
+namespace engine::platform
+{
+
+    namespace
+    {
+
+        /// An argument between quotes, with the rules that Windows uses to take them apart.
+        std::wstring quote (const std::wstring & text)
+        {
+            std::wstring quoted = L"\"";
+            std::size_t  slashes = 0;
+
+            for (const wchar_t letter : text)
+            {
+                if (letter == L'\\') { ++slashes; continue; }
+
+                // Before a quote, each backslash counts double.
+                quoted.append (letter == L'"' ? slashes * 2 + 1 : slashes, L'\\');
+                quoted += letter;
+                slashes = 0;
+            }
+
+            quoted.append (slashes * 2, L'\\');
+            return quoted + L'"';
+        }
+
+        /// Releases a COM object when it goes out of scope.
+        template< typename T >
+        struct Com
+        {
+            T * object = nullptr;
+
+            Com () = default;
+           ~Com () { if (object) object->Release (); }
+
+            Com (const Com & ) = delete;
+            Com & operator = (const Com & ) = delete;
+
+            T *  operator -> () const { return object; }
+            T ** address     ()       { return &object; }
+        };
+
+    }
+
+    std::string to_utf8 (const std::filesystem::path & path)
+    {
+        const std::u8string text = path.generic_u8string ();
+        return { reinterpret_cast< const char * >(text.data ()), text.size () };
+    }
+
+    std::filesystem::path from_utf8 (const std::string & text)
+    {
+        return std::u8string(reinterpret_cast< const char8_t * >(text.data ()), text.size ());
+    }
+
+    std::filesystem::path get_executable ()
+    {
+        std::wstring buffer (MAX_PATH, L'\0');
+
+        for (;;)
+        {
+            const DWORD length = GetModuleFileNameW (nullptr, buffer.data (), DWORD(buffer.size ()));
+
+            if (length < buffer.size ()) { buffer.resize (length); return buffer; }
+
+            buffer.resize (buffer.size () * 2);             // the path did not fit
+        }
+    }
+
+    bool launch (const std::filesystem::path & executable, const std::vector< std::string > & arguments, const std::filesystem::path & working_folder)
+    {
+        std::wstring line = quote (executable.wstring ());
+
+        for (const std::string & argument : arguments) line += L' ' + quote (from_utf8 (argument).wstring ());
+
+        STARTUPINFOW        start {};
+        PROCESS_INFORMATION process {};
+
+        start.cb = sizeof(start);
+
+        if (!CreateProcessW (executable.c_str (), line.data (), nullptr, nullptr, FALSE, 0, nullptr, working_folder.c_str (), &start, &process)) return false;
+
+        CloseHandle (process.hThread);
+        CloseHandle (process.hProcess);
+        return true;
+    }
+
+    std::optional< std::filesystem::path > pick_folder (const std::string & title)
+    {
+        // Another part of the program may have started COM already, even in the other mode.
+        const HRESULT started = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+
+        std::optional< std::filesystem::path > folder;
+
+        {
+            Com< IFileOpenDialog > dialog;
+            Com< IShellItem      > item;
+
+            FILEOPENDIALOGOPTIONS options = 0;
+            PWSTR                 path    = nullptr;
+
+            if (SUCCEEDED (CoCreateInstance (CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS (dialog.address ())))
+             && SUCCEEDED (dialog->GetOptions (&options))
+             && SUCCEEDED (dialog->SetOptions (options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR))
+             && SUCCEEDED (dialog->SetTitle   (from_utf8 (title).c_str ()))
+             && SUCCEEDED (dialog->Show       (GetActiveWindow ()))
+             && SUCCEEDED (dialog->GetResult  (item.address ()))
+             && SUCCEEDED (item->GetDisplayName (SIGDN_FILESYSPATH, &path)))
+            {
+                folder = path;
+                CoTaskMemFree (path);
+            }
+        }
+
+        if (SUCCEEDED (started)) CoUninitialize ();
+
+        return folder;
+    }
+
+    void show_folder (const std::filesystem::path & folder)
+    {
+        ShellExecuteW (nullptr, L"open", folder.c_str (), nullptr, nullptr, SW_SHOWNORMAL);
+    }
+
+}

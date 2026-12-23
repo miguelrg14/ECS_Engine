@@ -1,0 +1,90 @@
+{
+  "name": "Orb Arena",
+  "first_scene": "scenes/arena.json",
+  "window": {
+    "width": 1280,
+    "height": 720,
+    "maximized": false,
+    "vsync": true
+  },
+  "actions": {
+    "move": {
+      "up": [
+        "key:W",
+        "key:Up"
+      ],
+      "down": [
+        "key:S",
+        "key:Down"
+      ],
+      "left": [
+        "key:A",
+        "key:Left"
+      ],
+      "right": [
+        "key:D",
+        "key:Right"
+      ],
+      "sticks": [
+        "stick:left"
+      ]
+    },
+    "run": [
+      "key:Left Shift",
+      "pad:x"
+    ],
+    "jump": [
+      "key:Space",
+      "pad:a"
+    ],
+    "restart": [
+      "key:R",
+      "pad:start"
+    ],
+    "look": {
+      "up": [],
+      "down": [],
+      "left": [],
+      "right": [],
+      "sticks": [
+        "stick:right"
+      ]
+    },
+    "orbit": [
+      "mouse:right"
+    ],
+    "rise": [
+      "key:E"
+    ],
+    "sink": [
+      "key:Q"
+    ],
+    "change camera": [
+      "key:Tab"
+    ],
+    "leave": [
+      "key:Escape"
+    ],
+    "mute": [
+      "key:M"
+    ],
+    "vsync": [
+      "key:V"
+    ],
+    "fog": [
+      "key:F"
+    ],
+    "pass time": [
+      "key:T"
+    ],
+    "pause light": [
+      "key:L"
+    ],
+    "wireframe": [
+      "key:X"
+    ],
+    "crowd": [
+      "key:C"
+    ]
+  }
+}

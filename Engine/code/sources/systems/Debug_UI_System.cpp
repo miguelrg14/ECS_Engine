@@ -84,7 +84,7 @@ namespace engine
         ImGui::CreateContext ();
 
         ImGuiIO & io = ImGui::GetIO ();
-        io.IniFilename                       = "editor.ini";
+        io.IniFilename                       = locked ? nullptr : "editor.ini";
         io.ConfigFlags                      |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_ViewportsEnable;
         io.ConfigWindowsMoveFromTitleBarOnly = true;                    // dragging in the scene does not move it
         io.ConfigDragClickToInputText        = false;
@@ -100,10 +100,13 @@ namespace engine
         {
             using Capture = Input_System::Capture;
 
+            if (event.type == SDL_KEYDOWN && event.key.repeat == 0)        last_pressed = Binding{ Binding::Device::key,   int(event.key.keysym.scancode) };
+            if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button <= 3) last_pressed = Binding{ Binding::Device::mouse, int(event.button.button) };
+
             const bool is_main_closed = event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE
                                      && event.window.windowID == SDL_GetWindowID (window.get_handle ());
 
-            if (workspace && (event.type == SDL_QUIT || is_main_closed))
+            if (workspace && !locked && (event.type == SDL_QUIT || is_main_closed))
             {
                 // It asks first if there are changes to save.
                 workspace->quit ();
@@ -115,7 +118,7 @@ namespace engine
 
             const bool is_console_key = (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP) && event.key.keysym.scancode == SDL_SCANCODE_GRAVE;
 
-            if (is_console_key && workspace)
+            if (is_console_key && workspace && !locked)
             {
                 if (event.type == SDL_KEYDOWN && event.key.repeat == 0) workspace->toggle_console ();
 
@@ -188,9 +191,9 @@ namespace engine
         ImGui_ImplSDL2_NewFrame    ();
         ImGui::NewFrame            ();
 
-        if (ImGui::IsKeyPressed (ImGuiKey_F1, false)) visible = !visible || (editor && editor->get_mode () == Editor::Mode::editing);
+        if (!locked && ImGui::IsKeyPressed (ImGuiKey_F1, false)) visible = !visible || (editor && editor->get_mode () == Editor::Mode::editing);
 
-        if (editor) editor->begin_frame (delta_time);
+        if (editor && !locked) editor->begin_frame (delta_time);
 
         if (visible && workspace && in_window) workspace->draw (delta_time);
         else
@@ -201,7 +204,7 @@ namespace engine
             if (visible && workspace) workspace->prepare_scene ();
         }
 
-        if (editor) editor->end_frame ();
+        if (editor && !locked) editor->end_frame ();
 
         ImGui::Render ();
         ImGui_ImplOpenGL3_RenderDrawData (ImGui::GetDrawData ());
@@ -215,6 +218,8 @@ namespace engine
         }
 
         if (workspace) workspace->end_frame ();
+
+        last_pressed.reset ();
     }
 
     void Debug_UI_System::draw_game ()

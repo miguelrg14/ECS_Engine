@@ -83,6 +83,9 @@
     <ClInclude Include="..\code\headers\core\Engine_Commands.hpp" />
     <ClInclude Include="..\code\headers\core\Log_History.hpp" />
     <ClInclude Include="..\code\headers\core\Profiler.hpp" />
+    <ClInclude Include="..\code\headers\core\Input_Map.hpp" />
+    <ClInclude Include="..\code\headers\core\Platform.hpp" />
+    <ClInclude Include="..\code\headers\core\Project.hpp" />
     <ClInclude Include="..\code\headers\ecs\Component_Pool.hpp" />
     <ClInclude Include="..\code\headers\ecs\Entity.hpp" />
     <ClInclude Include="..\code\headers\ecs\Registry.hpp" />
@@ -153,6 +156,7 @@
     <ClInclude Include="..\code\sources\editor\Stats_View.hpp" />
     <ClInclude Include="..\code\sources\editor\Widgets.hpp" />
     <ClInclude Include="..\code\sources\editor\World_View.hpp" />
+    <ClInclude Include="..\code\sources\editor\Project_View.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp" />
@@ -165,6 +169,9 @@
     <ClCompile Include="..\code\sources\core\Engine_Commands.cpp" />
     <ClCompile Include="..\code\sources\core\Log_History.cpp" />
     <ClCompile Include="..\code\sources\core\Profiler.cpp" />
+    <ClCompile Include="..\code\sources\core\Input_Map.cpp" />
+    <ClCompile Include="..\code\sources\core\Platform.cpp" />
+    <ClCompile Include="..\code\sources\core\Project.cpp" />
     <ClCompile Include="..\code\sources\ecs\Registry.cpp" />
     <ClCompile Include="..\code\sources\renderer\Camera.cpp" />
     <ClCompile Include="..\code\sources\renderer\Mesh.cpp" />
@@ -225,6 +232,7 @@
     <ClCompile Include="..\code\sources\editor\Widgets.cpp" />
     <ClCompile Include="..\code\sources\editor\Workspace.cpp" />
     <ClCompile Include="..\code\sources\editor\World_View.cpp" />
+    <ClCompile Include="..\code\sources\editor\Project_View.cpp" />
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp" />
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp" />
     <ClCompile Include="..\code\sources\audio\Audio.cpp" />

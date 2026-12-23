@@ -480,6 +480,18 @@ Until here the tools were windows floating over the game. Now the game is one mo
 
 Limits: one object can be selected at a time, and there is one view of the scene.
 
+## Projects and finished games (phase 19)
+
+Until here the engine opened one game, its demo. Now a game is a folder with `assets/` and `project.json`: name, first scene, window, and input actions. The program takes the folder from `--project`, or the working folder if it has a project, or its own folder. Everything else already used paths relative to the working folder, so that is all that changes.
+
+**Actions.** A script asks for `input ().was_pressed ("jump")` or `input ().get_direction ("move")`. `Input_Map` says which keys, buttons and sticks are behind each name. Pressing a second key of an action that is already active does not press it again, and two directions at once are not faster than one. An action that does not exist is reported once in the log.
+
+**Another project is another process.** Opening one starts the program again with that folder and closes this one, after asking about the changes. Emptying every cache, panel and system of the running one would be more code, and each thing forgotten would be an error that is hard to find.
+
+**Build game.** `export_project` copies the program with the name of the game, its libraries and their licenses, and the assets, and marks the copy as `exported`. The program then starts with the first scene and `Debug_UI_System` locked: no editor, no console, no `editor.ini`. It only writes in an empty folder or over a game that it exported before, never over anything else.
+
+Limits: the code of the editor is still inside the program, although it cannot be opened. All the assets are copied, also the ones that no scene uses. A new project has the C++ scripts that were compiled into the program, which are those of the demo, until there is a scripting language (phase 24). The folder dialogs are the ones of Windows.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
@@ -509,6 +521,8 @@ Limits: one object can be selected at a time, and there is one view of the scene
 | `systems/Debug_UI_System` | `Debug_UI_System.hpp/.cpp` | Frame of Dear ImGui: who gets each event, overlays, inspectors of the game. |
 | `core/Job_System` | `Job_System.hpp/.cpp` | Worker threads, parallel loops and background tasks. |
 | `core/Task` | `Task.hpp` | Base class of every per-frame task: name, priority, access, `initialize` / `execute(dt)` / `complete` / `finalize`. Priority constants. |
+| `core/Project`, `Input_Map` | | Description of a game, new projects, finished games, and the actions of the player. |
+| `core/Platform` | `Platform.hpp/.cpp` | What depends on Windows: other programs, folder dialogs. |
 | `core/Kernel` | `Kernel.hpp/.cpp` | Main loop, priority-sorted task list, deferred add/remove, delta time, FPS. |
 | `core/Timer` | `Timer.hpp` | Elapsed seconds over `std::chrono::steady_clock`. |
 | `core/Input` | `Input.hpp` | Keyboard, mouse and gamepad state for the current frame. |

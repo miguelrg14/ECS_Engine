@@ -24,8 +24,9 @@ namespace engine
         SDL_Quit ();
     }
 
-    Application::Application (const Window::Settings & settings)
+    Application::Application (const Window::Settings & settings, Project given_project)
     :
+        project         (std::move(given_project)),
         window          (settings),
         scene           (registry, events, types, &resources),
         loading_system  (resources),
@@ -43,11 +44,15 @@ namespace engine
         debug_ui_system (registry, window, input_system, renderer, render_system),
         editor          (registry, kernel, window, scene, resources, renderer, render_system, debug_ui_system),
         workspace       ({ registry, kernel, window, scene, types, resources, audio, renderer, render_system,
-                           physics_system, collision_system, debug_ui_system, editor, console, log }),
+                           physics_system, collision_system, debug_ui_system, editor, console, log, project, input }),
         present_system  (window)
     {
         resources.set_jobs (jobs);
         kernel   .set_jobs (jobs);
+
+        input.set_map (&project.input);
+
+        if (project.is_exported) debug_ui_system.lock ();
 
         register_engine_types (types);
         script_system.set_scene (scene);

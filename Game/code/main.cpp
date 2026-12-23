@@ -6,19 +6,60 @@
 
 #include <Engine.hpp>
 #include <exception>
+#include <filesystem>
 #include <optional>
+#include <string>
 #include <string_view>
+
+namespace
+{
+
+    /// The folder of the project: the one that is asked for, the working folder, or the one of the program.
+    std::filesystem::path find_project (const std::string & asked)
+    {
+        if (!asked.empty ()) return engine::platform::from_utf8 (asked);
+
+        const std::filesystem::path here = std::filesystem::current_path ();
+
+        return std::filesystem::exists (here / engine::Project::file_name) ? here : engine::platform::get_executable ().parent_path ();
+    }
+
+}
 
 int main (int argument_count, char * arguments[])
 {
     try
     {
-        const std::string_view option = argument_count > 1 ? arguments[1] : "";
+        bool        measures = false;           // --benchmark: always with the same size
+        bool        plays    = false;           // --play: the game in the whole window, without the editor
+        std::string folder;                     // --project <folder>
 
-        const bool measures = option == "--benchmark";          // always with the same size
-        const bool plays    = option == "--play";               // the game in the whole window, without the editor
+        for (int i = 1; i < argument_count; ++i)
+        {
+            const std::string_view option = arguments[i];
 
-        engine::Application application ({ .title = "Genesis Engine", .width = measures ? 1280u : 1600u, .height = measures ? 720u : 900u, .maximized = !measures });
+            if      (option == "--benchmark") measures = true;
+            else if (option == "--play")      plays    = true;
+            else if (option == "--project" && i + 1 < argument_count) folder = arguments[++i];
+        }
+
+        std::filesystem::current_path (find_project (folder));
+
+        const engine::Project project = engine::Project::load (".");
+
+        engine::Window::Settings settings { .title = project.name, .width = 1600, .height = 900, .maximized = true };
+
+        if (project.is_exported || plays)
+        {
+            settings.width     = project.width;
+            settings.height    = project.height;
+            settings.maximized = project.maximized;
+            settings.vsync     = project.vsync;
+        }
+
+        if (measures) { settings.width = 1280; settings.height = 720; settings.maximized = false; }
+
+        engine::Application application (settings, project);
 
         Demo_Scene scene (application);
 
@@ -26,9 +67,9 @@ int main (int argument_count, char * arguments[])
 
         std::optional< Benchmark > benchmark;
 
-        if      (measures) application.get_kernel    ().add           (benchmark.emplace (application));
-        else if (plays)    application.get_debug_ui  ().set_visible   (false);
-        else               application.get_editor    ().start_stopped ();
+        if      (measures) application.get_kernel ().add (benchmark.emplace (application));
+        else if (plays || project.is_exported) application.get_debug_ui ().set_visible (false);
+        else             application.get_editor ().start_stopped ();
 
         application.run ();
     }

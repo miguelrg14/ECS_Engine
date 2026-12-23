@@ -6,11 +6,14 @@
 #include "components.hpp"
 #include "core/Application.hpp"
 #include "core/Log.hpp"
+#include "core/Platform.hpp"
 #include "core/Profiler.hpp"
+#include "core/Project.hpp"
 #include "editor/Asset_List.hpp"
 
 #include <algorithm>
 #include <charconv>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -154,6 +157,12 @@ namespace engine
             const auto on_off = [] { return std::vector< std::string >{ "on", "off" }; };
 
             console.add ({ "clear", "",       "Empties the console",                 [&application] (const Arguments & ) { application.get_log ().clear ();       }, {} });
+            console.add ({ "build", "<folder>", "Writes the finished game in a folder", [&application] (const Arguments & arguments)
+            {
+                export_project (application.get_project (), std::filesystem::current_path (), platform::get_executable (), platform::from_utf8 (arguments.at (0)));
+                log_info       ("The game is in %s", arguments[0].c_str ());
+            }, {} });
+
             console.add ({ "quit",  "",       "Ends the program, or asks to save",   [&application] (const Arguments & ) { application.get_workspace ().quit ();   }, {} });
             console.add ({ "play",  "",       "Starts the game, or goes on",         [&application] (const Arguments & ) { application.get_editor ().play  ();     }, {} });
             console.add ({ "pause", "",       "Stops the time",                      [&application] (const Arguments & ) { application.get_editor ().pause ();     }, {} });

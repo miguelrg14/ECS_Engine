@@ -43,7 +43,7 @@ void Demo_Scene::initialize ()
 
     loaded_subscription = application.get_events ().subscribe< Scene_Loaded >([this] (const Scene_Loaded & ) { find_entities (); });
 
-    application.get_scene ().load ("scenes/arena.json");
+    if (const std::string & first = application.get_project ().first_scene; !first.empty ()) application.get_scene ().load (first);
 
     // A listener outside the player: logs hard landings, without touching the player's code.
 
@@ -167,7 +167,7 @@ void Demo_Scene::handle_input (float delta_time)
 
     if (!application.get_editor ().is_playing ()) return;          // the same keys belong to the editor
 
-    if (input.was_key_pressed (SDL_SCANCODE_ESCAPE))
+    if (input.was_pressed ("leave"))
     {
         // Inside the editor, back to editing. In the whole window, the program ends.
         if (application.get_debug_ui ().is_visible ()) { application.get_editor ().stop (); return; }
@@ -175,32 +175,35 @@ void Demo_Scene::handle_input (float delta_time)
         application.get_workspace ().quit ();
     }
 
-    if (input.was_key_pressed (SDL_SCANCODE_TAB))    switch_camera ();
-    if (input.was_key_pressed (SDL_SCANCODE_C))      toggle_crowd ();
-    if (input.was_key_pressed (SDL_SCANCODE_M))      application.get_audio ().set_muted (!application.get_audio ().is_muted ());
-    if (input.was_key_pressed (SDL_SCANCODE_V))      window.set_vsync (!window.is_vsync ());
+    // The rest belongs to the demo: other projects do not have these actions.
+    if (!application.get_project ().input.find ("crowd")) return;
 
-    if (input.was_key_pressed (SDL_SCANCODE_F))
+    if (input.was_pressed ("change camera"))    switch_camera ();
+    if (input.was_pressed ("crowd"))      toggle_crowd ();
+    if (input.was_pressed ("mute"))      application.get_audio ().set_muted (!application.get_audio ().is_muted ());
+    if (input.was_pressed ("vsync"))      window.set_vsync (!window.is_vsync ());
+
+    if (input.was_pressed ("fog"))
     {
         Fog & fog = application.get_render_system ().get_environment ().fog;
         fog.enabled = !fog.enabled;
     }
 
-    if (input.is_key_down (SDL_SCANCODE_T) && registry.valid (sun))
+    if (input.is_down ("pass time") && registry.valid (sun))
     {
         // A whole day in 20 seconds. The sky, its light and the shadows follow the sun by themselves.
         Transform & transform = registry.get< Transform >(sun);
         transform.rotation = glm::normalize (glm::angleAxis (glm::radians (18.f) * delta_time, glm::normalize (glm::vec3(-0.8f, 0.f, 0.6f))) * transform.rotation);
     }
 
-    if (input.was_key_pressed (SDL_SCANCODE_L) && registry.valid (light_pivot))
+    if (input.was_pressed ("pause light") && registry.valid (light_pivot))
     {
         // Pausing the light is just removing its pivot's Velocity (and adding it back).
         if (registry.has< Velocity >(light_pivot)) registry.remove< Velocity >(light_pivot);
         else                                       registry.add< Velocity >(light_pivot, glm::vec3(0.f), glm::vec3(0.f, 0.4f, 0.f));
     }
 
-    if (input.was_key_pressed (SDL_SCANCODE_X))
+    if (input.was_pressed ("wireframe"))
     {
         Render_System & render = application.get_render_system ();
         render.set_wireframe (!render.is_wireframe ());
@@ -209,10 +212,13 @@ void Demo_Scene::handle_input (float delta_time)
 
 void Demo_Scene::update_title ()
 {
+    // A finished game has only its name, from the start.
+    if (application.get_project ().is_exported) return;
+
     const float fps = application.get_kernel ().get_fps ();
 
-    char title[96];
-    std::snprintf (title, sizeof(title), "Genesis Engine  |  %.0f FPS  |  %zu entities", double(fps), application.get_registry ().alive_count ());
+    char title[160];
+    std::snprintf (title, sizeof(title), "%s  |  %.0f FPS  |  %zu entities", application.get_project ().name.c_str (), double(fps), application.get_registry ().alive_count ());
 
     application.get_window ().set_title (title);
 }
@@ -297,7 +303,7 @@ void Demo_Scene::draw_hud ()
         ImGui::PopFont ();
 
         if (application.get_input ().has_gamepad ()) ImGui::TextColored ({ 0.75f, 0.75f, 0.85f, 1.f }, "Left stick move  A jump  Right stick orbit  Start restart");
-        else                                         ImGui::TextColored ({ 0.75f, 0.75f, 0.85f, 1.f }, "WASD move  Space jump  Right mouse orbit  R restart  F1 editor");
+        else                                         ImGui::TextColored ({ 0.75f, 0.75f, 0.85f, 1.f }, "WASD move  Space jump  Right mouse orbit  R restart%s", application.get_debug_ui ().is_locked () ? "" : "  F1 editor");
     }
 
     hud_width = ImGui::GetWindowWidth ();

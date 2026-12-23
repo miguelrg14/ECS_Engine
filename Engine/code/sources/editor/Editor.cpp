@@ -7,6 +7,7 @@
 #include "Widgets.hpp"
 
 #include "components.hpp"
+#include "core/Project.hpp"
 #include "core/Kernel.hpp"
 #include "core/Log.hpp"
 #include "core/Window.hpp"
@@ -301,16 +302,10 @@ namespace engine
 
         next_frame = [this]
         {
-            scene.from_text (R"({ "entities": [
-                { "id": 0, "components": { "Name": { "value": "Environment" }, "Environment": { "physical_sky": true, "sky_brightness": 1.6 } } },
-                { "id": 1, "components": { "Name": { "value": "Sun" },    "Transform": { "position": [0, 8, 0], "rotation": [-0.40, 0.29, 0.13, 0.86] }, "Directional_Light": { "color": [1, 0.95, 0.86], "intensity": 3 } } },
-                { "id": 2, "components": { "Name": { "value": "Camera" }, "Transform": { "position": [0, 3, 9], "rotation": [-0.13, 0, 0, 0.991] }, "Camera": { "active": true } } },
-                { "id": 3, "components": { "Name": { "value": "Floor" },  "Transform": { "scale": [30, 1, 30] }, "Mesh_Renderer": { "mesh": "plane", "visible": true },
-                                           "Box_Collider": { "half_extents": [0.5, 0.5, 0.5], "offset": [0, -0.5, 0], "is_static": true } } } ] })");
+            plain_material (resources);                  // the floor has it
 
-            scene.set_path ("");
-
-            registry.get< Mesh_Renderer >(scene.find ("Floor")).material = plain_material (resources);
+            scene.from_text (get_default_scene ());
+            scene.set_path  ("");
 
             undo_steps.clear ();
             redo_steps.clear ();

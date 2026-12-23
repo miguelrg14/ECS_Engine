@@ -29,7 +29,8 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Scenes** | Levels, prefabs and materials are JSON files. One `reflect` function per type is enough to save it, load it and edit it. |
 | **Editor** | Windows that dock, resize, stack as tabs or leave the main window; five layouts, six colour themes and any text size. Create, select, move, group and undo; play inside the editor and stop to get the scene back; inspector for any component or script; hot reload of shaders and textures. |
 | **Sound and particles** | Own mixer with volume, pitch and position over SDL audio; instanced particles with emitters in the scene. |
-| **Input** | Keyboard, mouse and gamepad. |
+| **Projects** | A game is a folder with its assets and a `project.json`. *Build game* writes a folder with the finished game, which starts without the editor. |
+| **Input** | Keyboard, mouse and gamepad, as actions with a name (`jump`, `move`) whose keys are changed in the editor. |
 | **Scripts** | Gameplay logic as C++ classes attached to entities (`on_create`, `on_update`, `on_destroy`), several per entity, deferred destruction. |
 | **Events** | Typed publish/subscribe: any struct is an event, delivered once per frame; subscribing and unsubscribing from inside a handler is safe. |
 | **Collisions** | Axis-aligned box colliders (static, dynamic, trigger), sweep-and-prune broad phase, separation along the least-penetration axis, enter/exit events. |
@@ -38,7 +39,7 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Profiler** | What each thread and the graphics card did in each of the last 300 frames, with a pause at the first slow one. Traces open in Perfetto. |
 | **Console** | Log and commands with completion: open scenes, spawn prefabs, read and change any field of an entity. The game adds its own. |
 | **Asset browser** | Thumbnails of models, materials and textures, dragged to the scene or to a field. |
-| **Tests and CI** | 138 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Tests and CI** | 146 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
   <img src="docs/images/editor.png" alt="The editor: a bar with a gradient from violet to orange, the hierarchy at the left, the arena in the middle with the handles of the selected object, the inspector at the right with a coloured card for each component, and the materials as spheres at the bottom" width="900">
@@ -83,7 +84,7 @@ Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you ba
 | `L` / `F` / `X` / `V` / `M` | Pause light / fog / wireframe / vsync / mute |
 | `Esc` | Stop, or quit if the game has the whole window |
 
-With a gamepad: left stick to move, right stick to orbit, `A` to jump and `Start` for a new round.
+With a gamepad: left stick to move, `X` to run, right stick to orbit, `A` to jump and `Start` for a new round.
 
 The program starts in the editor; `--play` starts the game directly. In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (in steps with `Ctrl` or the magnet), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save, `Ctrl+N` for a new scene. Models, prefabs, materials and sounds are dragged from the assets to the scene or to the hierarchy; windows are dragged by their tab. *Help > Keys and mouse* has the whole list.
 
@@ -248,9 +249,10 @@ Genesis_Engine/
 | 16 · Image | Normal maps, physical sky with image-based lighting, cascaded shadows, ambient occlusion, bloom | ✅ |
 | 17 · Tools | Profiler of threads and graphics card, console, asset browser | ✅ |
 | 18 · Editor interface | Docked windows, layouts, themes, scene inside a window, menus to create anything | ✅ |
-| 19 · Projects and export | A folder per game, *Build game*, input as actions | Next |
+| 19 · Projects and export | A folder per game, *Build game*, input as actions | ✅ |
+| 20 · Game interface | Text, images and buttons as components, edited in the scene | Next |
 
-Later come the game interface, a scripting language, and a graphics layer with Vulkan, DirectX 12, ray tracing and path tracing. The whole plan is in **[docs/roadmap.md](docs/roadmap.md)**.
+Later come a scripting language, and a graphics layer with Vulkan, DirectX 12, ray tracing and path tracing. The whole plan is in **[docs/roadmap.md](docs/roadmap.md)**.
 
 ---
 

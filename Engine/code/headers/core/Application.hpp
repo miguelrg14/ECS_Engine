@@ -8,6 +8,7 @@
 #include "Job_System.hpp"
 #include "Kernel.hpp"
 #include "Log_History.hpp"
+#include "Project.hpp"
 #include "Window.hpp"
 #include "audio/Audio.hpp"
 #include "ecs/Registry.hpp"
@@ -50,6 +51,7 @@ namespace engine
         };
 
         SDL_Library      sdl;
+        Project          project;        // first: others keep pointers to it
         Log_History      log;            // from here on, to keep every message
         Job_System       jobs;           // before what uses it: its threads end after everything else
         Window           window;
@@ -83,7 +85,8 @@ namespace engine
 
     public:
 
-        explicit Application (const Window::Settings & settings);
+        /// The working folder is the one of the project.
+        explicit Application (const Window::Settings & settings, Project project = {});
 
         Application (const Application & ) = delete;
         Application & operator = (const Application & ) = delete;
@@ -91,6 +94,7 @@ namespace engine
         void run  () { kernel.run  (); }
         void quit () { kernel.stop (); }
 
+        Project          & get_project   ()       { return project;   }
         Window           & get_window    ()       { return window;    }
         Resource_Manager & get_resources ()       { return resources; }
         Renderer         & get_renderer  ()       { return renderer;  }

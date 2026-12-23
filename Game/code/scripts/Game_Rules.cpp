@@ -21,7 +21,7 @@ void Game_Rules::on_update (float delta_time)
 {
     Game_State & state = get< Game_State >();
 
-    if (input ().was_key_pressed (SDL_SCANCODE_R) || input ().was_pad_pressed (SDL_CONTROLLER_BUTTON_START)) start_round ();
+    if (input ().was_pressed ("restart")) start_round ();
 
     state.invulnerable = std::max (state.invulnerable - delta_time, 0.f);
 

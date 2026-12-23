@@ -40,14 +40,10 @@ jobs:
         shell: pwsh
         run: |
           $name = "Genesis_Engine-windows-x64"
-          New-Item -ItemType Directory -Path $name, "$name/licenses" | Out-Null
-          Copy-Item binaries/Release/Genesis_Engine.exe, binaries/Release/SDL2.dll -Destination $name
-          Copy-Item binaries/Release/assets -Destination $name -Recurse
+          New-Item -ItemType Directory -Path $name | Out-Null
+          Copy-Item binaries/Release/Genesis_Engine.exe, binaries/Release/SDL2.dll, binaries/Release/project.json -Destination $name
+          Copy-Item binaries/Release/assets, binaries/Release/licenses -Destination $name -Recurse
           Copy-Item README.md, LICENSE -Destination $name
-          foreach ($library in Get-ChildItem libraries -Directory) {
-            $license = Join-Path $library.FullName "license.txt"
-            if (Test-Path $license) { Copy-Item $license "$name/licenses/$($library.Name).txt" }
-          }
           Compress-Archive -Path $name -DestinationPath "$name.zip"
 
       - name: Upload build

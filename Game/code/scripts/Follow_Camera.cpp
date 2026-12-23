@@ -17,10 +17,10 @@ void Follow_Camera::on_update (float delta_time)
 
     const Input & keys = input ();
 
-    if (keys.was_mouse_pressed  (Mouse_Button::right) && window ()) window ()->set_mouse_captured (true );
-    if (keys.was_mouse_released (Mouse_Button::right) && window ()) window ()->set_mouse_captured (false);
+    if (keys.was_pressed  ("orbit") && window ()) window ()->set_mouse_captured (true );
+    if (keys.was_released ("orbit") && window ()) window ()->set_mouse_captured (false);
 
-    if (keys.is_mouse_down (Mouse_Button::right))
+    if (keys.is_down ("orbit"))
     {
         const glm::ivec2 delta = keys.get_mouse_delta ();
 
@@ -28,7 +28,7 @@ void Follow_Camera::on_update (float delta_time)
         pitch  = std::clamp (pitch - float(delta.y) * sensitivity, -70.f, 10.f);
     }
 
-    const glm::vec2 stick = keys.get_stick (Stick::right);
+    const glm::vec2 stick = keys.get_direction ("look");
 
     yaw   -= stick.x * 160.f * delta_time;
     pitch  = std::clamp (pitch + stick.y * 90.f * delta_time, -70.f, 10.f);

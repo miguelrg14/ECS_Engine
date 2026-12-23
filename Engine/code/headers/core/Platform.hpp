@@ -1,0 +1,29 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#pragma once
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace engine::platform
+{
+
+    /// Where this program is.
+    std::filesystem::path get_executable ();
+
+    /// Starts another program and does not wait for it. False if it could not start.
+    bool launch (const std::filesystem::path & executable, const std::vector< std::string > & arguments, const std::filesystem::path & working_folder);
+
+    /// The window of the system to choose a folder. Empty if the user cancels.
+    std::optional< std::filesystem::path > pick_folder (const std::string & title);
+
+    /// Opens a folder in the file explorer.
+    void show_folder (const std::filesystem::path & folder);
+
+    std::string           to_utf8   (const std::filesystem::path & path);
+    std::filesystem::path from_utf8 (const std::string & text);
+
+}

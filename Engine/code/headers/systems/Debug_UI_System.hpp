@@ -3,10 +3,12 @@
 
 #pragma once
 
+#include "core/Input_Map.hpp"
 #include "System.hpp"
 #include "editor/View_Area.hpp"
 
 #include <functional>
+#include <optional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -60,6 +62,9 @@ namespace engine
         Entity    selected       = null_entity;
         unsigned  selections     = 0;
         View_Area area;
+        bool      locked         = false;
+
+        std::optional< Binding > last_pressed;
 
         std::vector< Inspector >                inspectors;
         std::vector< std::function< void () > > overlays;
@@ -109,13 +114,20 @@ namespace engine
         }
 
         bool   is_visible   () const { return visible; }
-        void   set_visible  (bool value) { visible = value; }
+        void   set_visible  (bool value) { visible = value && !locked; }
+
+        /// For a finished game: the player cannot open the editor or the console.
+        void   lock         ()       { locked = true; visible = false; }
+        bool   is_locked    () const { return locked; }
 
         Entity get_selected () const { return selected; }
         void   set_selected (Entity entity) { selected = entity; ++selections; }
 
         /// Changes every time something is selected, also when it is what was selected before.
         unsigned get_selection_count () const { return selections; }
+
+        /// The key or button of the keyboard or the mouse that went down in this frame, whoever it was for.
+        const std::optional< Binding > & get_last_pressed () const { return last_pressed; }
 
         bool & get_show_colliders () { return show_colliders; }
 

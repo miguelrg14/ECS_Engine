@@ -22,11 +22,14 @@ namespace engine
     class Debug_UI_System;
     class Editor;
     class Hierarchy_View;
+    class Input;
     class Inspector_View;
     class Kernel;
     class Log_History;
     class Physics_System;
     class Profiler_View;
+    struct Project;
+    class Project_View;
     class Registry;
     class Render_System;
     class Renderer;
@@ -57,6 +60,8 @@ namespace engine
         Editor              & editor;
         Console             & console;
         Log_History         & log;
+        Project             & project;
+        const Input         & input;
     };
 
     /// The main window of the editor: menus, toolbar, status bar, and the windows that are docked
@@ -68,7 +73,7 @@ namespace engine
     {
     public:
 
-        enum class Panel { scene, hierarchy, inspector, world, assets, console, profiler, stats, count };
+        enum class Panel { scene, hierarchy, inspector, world, assets, console, profiler, stats, project, count };
 
         /// Ready-made places for the windows.
         enum class Layout
@@ -94,6 +99,7 @@ namespace engine
         std::unique_ptr< Asset_Browser  > asset_browser;
         std::unique_ptr< Console_View   > console_view;
         std::unique_ptr< Profiler_View  > profiler_view;
+        std::unique_ptr< Project_View   > project_view;
 
         std::array< bool, std::size_t(Panel::count) > open;
 
@@ -116,6 +122,9 @@ namespace engine
         std::string              waiting_for;
         std::function< void () > after_saving;
         bool                     asks_name = false;
+        bool                     asks_project = false;             // for the name of a new one
+        std::string              problem;                          // that a dialog shows
+        std::string              written_game;                     // folder of the last game that was built
         char                     new_name[96] {};
 
         std::string   last_message;                             // of the log, in the status bar
@@ -174,6 +183,13 @@ namespace engine
         void new_scene  ();
         void quit       ();
 
+        /// Another project is another process: this one ends when it has started.
+        void open_project  ();
+        void new_project   ();
+
+        /// Asks for a folder and writes the finished game in it.
+        void build_game    ();
+
         /// Shows an asset in the inspector.
         void show_asset (const Asset & asset);
 
@@ -189,6 +205,7 @@ namespace engine
         void draw_theme_menu ();
         void play_full       ();
         void draw_dialogs    ();
+        void draw_project_dialogs ();
         void draw_keys       ();
         void draw_about      ();
         void build_layout    (unsigned dock, Layout layout);
@@ -196,6 +213,7 @@ namespace engine
         /// Now, or after the user has decided what to do with the changes.
         void protect_changes (const std::string & action, std::function< void () > then);
         void save            (std::function< void () > then = {});
+        void change_project  (const std::string & folder);
 
         void add_settings    ();
     };
