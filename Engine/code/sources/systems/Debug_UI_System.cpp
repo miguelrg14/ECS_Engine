@@ -166,6 +166,29 @@ namespace engine
         {
             using Capture = Input_System::Capture;
 
+            // Files from Windows. Their names are of SDL, which wants them back.
+            if (event.type == SDL_DROPFILE || event.type == SDL_DROPTEXT || event.type == SDL_DROPCOMPLETE)
+            {
+                const bool wanted = workspace && !locked && editor && editor->get_mode () == Editor::Mode::editing;
+
+                if (event.type != SDL_DROPCOMPLETE)
+                {
+                    if (wanted && event.type == SDL_DROPFILE) dropped.emplace_back (event.drop.file);
+                    SDL_free (event.drop.file);
+                }
+                else if (wanted)
+                {
+                    // Where the mouse is in the desktop, which is where ImGui places its windows.
+                    int x = 0, y = 0;
+                    SDL_GetGlobalMouseState (&x, &y);
+
+                    workspace->drop_files (std::exchange (dropped, {}), { float(x), float(y) });
+                }
+                else dropped.clear ();
+
+                return Capture{ .everything = true };
+            }
+
             if (event.type == SDL_KEYDOWN && event.key.repeat == 0)        last_pressed = Binding{ Binding::Device::key,   int(event.key.keysym.scancode) };
             if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button <= 3) last_pressed = Binding{ Binding::Device::mouse, int(event.button.button) };
 

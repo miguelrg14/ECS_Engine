@@ -52,6 +52,9 @@ namespace engine
             case Icon::more:      return "d 8 3.4 1.35 d 8 8 1.35 d 8 12.6 1.35";
             case Icon::down:      return "p 4 6 8 10.4 12 6";
             case Icon::right:     return "p 6 4 10.4 8 6 12";
+            case Icon::left:      return "p 10 4 5.6 8 10 12";
+            case Icon::up:        return "p 4 10 8 5.6 12 10";
+            case Icon::star:      return "P 8 1.8 9.8 6 14.4 6.4 10.9 9.4 12 13.9 8 11.5 4 13.9 5.1 9.4 1.6 6.4 6.2 6 p 8 1.8 9.8 6";
             case Icon::close:     return "p 4 4 12 12 p 12 4 4 12";
             case Icon::palette:   return "P 8 1.8 12.4 3.4 14.2 7.4 12.8 9.8 9.8 9.8 9 11.4 9.6 13.4 8 14.2 3.8 12.6 1.8 8.4 3.4 3.8 d 5 7 1.1 d 7.4 4.6 1.1 d 10.6 5.6 1.1";
             case Icon::layout:    return "r 1.5 2.5 14.5 13.5 p 5.5 2.5 5.5 13.5 p 5.5 9.5 14.5 9.5 B 5.5 2.5 14.5 9.5";

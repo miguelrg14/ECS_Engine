@@ -12,8 +12,7 @@
 #include "audio/Audio.hpp"
 #include "core/Log.hpp"
 #include "core/Platform.hpp"
-#include "core/Project.hpp"
-#include "editor/Editor.hpp"
+#include "editor/Actions.hpp"
 #include "renderer/Material.hpp"
 #include "renderer/Mesh.hpp"
 #include "resources/Resource_Manager.hpp"
@@ -21,10 +20,12 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <exception>
 #include <filesystem>
+#include <set>
+
+#include <imgui_internal.h>
 
 namespace engine
 {
@@ -66,21 +67,32 @@ namespace engine
             return pressed;
         }
 
-        std::string parent_of (const std::string & path)
+        /// The title of a part of the list at the left.
+        void heading (const char * text)
         {
-            const std::size_t slash = path.find_last_of ('/');
-            return slash == std::string::npos ? "" : path.substr (0, slash);
+            ImGui::Spacing ();
+            ImGui::TextDisabled ("%s", text);
         }
-
-        std::string file_of (const std::string & path) { return path.substr (path.find_last_of ('/') + 1); }
-
-        std::string inside (const std::string & folder, const std::string & name) { return folder.empty () ? name : folder + "/" + name; }
-
-        /// Shaders are found by their name, and what the editor does not know is not touched.
-        bool can_move (const Asset & asset) { return asset.type != Asset_Type::shader && asset.type != Asset_Type::other && asset.type != Asset_Type::material; }
 
         /// "texture" to "Textures".
         std::string plural (Asset_Type type) { return to_label (to_text (type)) + "s"; }
+
+        std::string to_small (std::string text)
+        {
+            for (char & c : text) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+            return text;
+        }
+
+        std::string size_text (std::uintmax_t bytes)
+        {
+            char text[32];
+
+            if      (bytes < 1024)        ImFormatString (text, sizeof(text), "%d B",    int(bytes));
+            else if (bytes < 1024 * 1024) ImFormatString (text, sizeof(text), "%.1f KB", double(bytes) / 1024.0);
+            else                          ImFormatString (text, sizeof(text), "%.1f MB", double(bytes) / (1024.0 * 1024.0));
+
+            return text;
+        }
 
     }
 
@@ -91,44 +103,109 @@ namespace engine
         users_of.clear ();
         selected   = asset;
         selections = services.debug_ui.get_selection_count ();
+        chosen     = { { asset.path, asset.type, false } };
+        anchor     = chosen.front ();
     }
 
-    std::vector< Asset > Asset_Browser::gather_assets ()
+    bool Asset_Browser::is_focused () const { return focused && ImGui::GetFrameCount () - drawn_frame <= 1; }
+
+    bool Asset_Browser::is_chosen (const Item & item) const { return std::ranges::find (chosen, item) != chosen.end (); }
+
+    bool Asset_Browser::can_change () const
+    {
+        if (services.editor.get_mode () == Editor::Mode::editing) return true;
+
+        log_warning ("Assets: stop the game first");
+        return false;
+    }
+
+    std::string Asset_Browser::get_root () const { return services.resources.get_root (); }
+
+    void Asset_Browser::folder_changed ()
+    {
+        chosen.clear ();
+        anchor.reset ();
+    }
+
+    void Asset_Browser::go (const std::string & path)
+    {
+        history.visit (path);
+
+        shown.reset ();
+        everything = false;
+        filter[0]  = 0;
+
+        folder_changed ();
+    }
+
+    void Asset_Browser::go_back    () { if (history.can_go_back ())    { history.go_back ();    folder_changed (); } }
+    void Asset_Browser::go_forward () { if (history.can_go_forward ()) { history.go_forward (); folder_changed (); } }
+    void Asset_Browser::go_up      () { if (!folder ().empty ())       go (parent_of (folder ())); }
+
+    void Asset_Browser::refresh () { scan_soon (); }
+
+    void Asset_Browser::scan ()
     {
         // Files appear and disappear while the program runs.
-        if (ImGui::GetTime () >= next_scan)
-        {
-            files     = list_assets  (services.resources.get_root ());
-            folders   = list_folders (services.resources.get_root ());
-            next_scan = ImGui::GetTime () + 1.0;
+        const bool is_new = ImGui::GetTime () >= next_scan;
 
-            if (std::ranges::find (folders, folder) == folders.end ()) folder.clear ();
+        if (is_new)
+        {
+            entries   = list_entries (get_root ());
+            next_scan = ImGui::GetTime () + 1.0;
         }
 
-        std::vector< Asset > assets = files;
-        for (const std::string & name : services.resources.material_names ()) assets.push_back ({ name, Asset_Type::material });
+        material_list = services.resources.material_names ();
 
-        if (selected && std::ranges::find (assets, *selected) == assets.end ()) selected.reset ();
+        const auto has_folder = [this] (const std::string & path)
+        {
+            return std::ranges::any_of (entries, [&] (const Asset_Entry & entry) { return entry.is_folder && entry.path == path; });
+        };
 
-        return assets;
+        const std::string before = folder ();
+
+        history.keep (has_folder);
+
+        if (folder () != before) folder_changed ();
+
+        const auto is_gone = [&] (const Item & item)
+        {
+            if (item.is_material ()) return std::ranges::find (material_list, item.path) == material_list.end ();
+
+            return std::ranges::none_of (entries, [&] (const Asset_Entry & entry) { return entry.path == item.path && entry.is_folder == item.is_folder; });
+        };
+
+        // Only with a list that is new: a file that has just been made is not in an old one.
+        if (!is_new) return;
+
+        std::erase_if (chosen,    is_gone);
+        std::erase_if (clipboard, is_gone);
+
+        if (selected && is_gone ({ selected->path, selected->type, false })) selected.reset ();
     }
 
     void Asset_Browser::draw (bool & open)
     {
         if (!ui::begin_panel ("Assets", Icon::assets, Tint::blue, &open)) { ui::end_panel (); return; }
 
-        const std::vector< Asset > assets = gather_assets ();
+        // A menu takes the focus, and what it says is for the one that had it.
+        if (!ImGui::IsPopupOpen (nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) focused = ImGui::IsWindowFocused (ImGuiFocusedFlags_RootAndChildWindows);
 
-        ImGui::BeginChild ("types", { ui::em () * 8.8f, 0.f });
-        draw_types   (assets);
-        draw_folders ();
+        drawn_frame = ImGui::GetFrameCount ();
+        places.clear ();
+
+        scan        ();
+        handle_keys ();
+
+        ImGui::BeginChild ("left", { ui::em () * 9.4f, 0.f }, ImGuiChildFlags_NavFlattened);
+        draw_left ();
         ImGui::EndChild ();
 
         ImGui::SameLine ();
 
-        ImGui::BeginChild ("content");
+        ImGui::BeginChild ("content", { 0.f, 0.f }, ImGuiChildFlags_NavFlattened);
         draw_bar  ();
-        draw_grid (assets);
+        draw_grid ();
         ImGui::EndChild ();
 
         draw_popups ();
@@ -136,185 +213,324 @@ namespace engine
         ui::end_panel ();
     }
 
-    void Asset_Browser::draw_types (const std::vector< Asset > & assets)
+    void Asset_Browser::handle_keys ()
+    {
+        const ImGuiIO & io = ImGui::GetIO ();
+
+        if (ImGui::IsPopupOpen (nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel) || io.WantTextInput) return;
+
+        // The two buttons at the side of the mouse.
+        if (ImGui::IsWindowHovered (ImGuiHoveredFlags_ChildWindows))
+        {
+            if (ImGui::IsMouseClicked (3)) go_back ();
+            if (ImGui::IsMouseClicked (4)) go_forward ();
+        }
+
+        if (!focused) return;
+
+        const auto alt = [&io] (ImGuiKey key)
+        {
+            if (!io.KeyAlt || !ImGui::IsKeyPressed (key, false)) return false;
+
+            // Or releasing Alt would go to the menus.
+            ImGui::SetKeyOwner (ImGuiMod_Alt, ImHashStr ("assets"));
+            ImGui::NavMoveRequestCancel ();               // the arrow does not go from one button to another
+            return true;
+        };
+
+        if (alt (ImGuiKey_LeftArrow))  go_back ();
+        if (alt (ImGuiKey_RightArrow)) go_forward ();
+        if (alt (ImGuiKey_UpArrow))    go_up ();
+
+        if (ImGui::IsKeyPressed (ImGuiKey_Backspace, false)) go_up ();
+
+        if (ImGui::IsKeyPressed (ImGuiKey_Escape, false))
+        {
+            if (clipboard_cuts) { clipboard.clear (); clipboard_cuts = false; }
+            else chosen.clear ();
+        }
+
+        if (ImGui::IsKeyPressed (ImGuiKey_Enter, false) && chosen.size () == 1)
+        {
+            const Item item = chosen.front ();
+
+            if (item.is_folder) go (item.path);
+            else                activate ({ item.path, item.type });
+        }
+    }
+
+    void Asset_Browser::remember_place (const std::string & path)
+    {
+        if (ImGui::IsItemVisible ()) places.push_back ({ ImGui::GetItemRectMin (), ImGui::GetItemRectMax (), path });
+    }
+
+    void Asset_Browser::drop_on_folder (const std::string & target)
+    {
+        remember_place (target);
+
+        for (const Asset_Type type : listed_types)
+        {
+            const auto asset = accept_asset (type);
+
+            if (!asset || asset->type == Asset_Type::material) continue;
+
+            // The one that is carried takes with it the others that are chosen.
+            const Item item { asset->path, asset->type, false };
+
+            start_transfer (is_chosen (item) ? chosen : std::vector< Item >{ item }, target, true);
+        }
+
+        if (const auto carried = accept_folder ())
+        {
+            const Item item { *carried, Asset_Type::other, true };
+
+            start_transfer (is_chosen (item) ? chosen : std::vector< Item >{ item }, target, true);
+        }
+    }
+
+    void Asset_Browser::draw_left ()
     {
         ImGui::PushStyleVar (ImGuiStyleVar_ItemSpacing, { 0.f, 2.f });
 
-        const auto usable = std::ranges::count_if (assets, [] (const Asset & asset) { return asset.type != Asset_Type::other; });
+        const auto menu = [this] (const std::string & path)
+        {
+            if (!ImGui::BeginPopupContextItem ("menu")) return;
 
-        if (row (Icon::assets, Tint::orange, "Everything", usable, !shown)) shown.reset ();
+            draw_folder_menu (path);
+            ImGui::EndPopup ();
+        };
+
+        // Favourite folders.
+
+        std::vector< std::string > starred = favourites ();                 // a copy: the menu changes it
+
+        // The ones that are gone are not forgotten: another branch can have them.
+        std::erase_if (starred, [this] (const std::string & path)
+        {
+            return !path.empty () && std::ranges::none_of (entries, [&] (const Asset_Entry & entry) { return entry.is_folder && entry.path == path; });
+        });
+
+        if (!starred.empty ())
+        {
+            heading ("Favourites");
+            ImGui::PushID ("favourites");
+
+            for (const std::string & path : starred)
+            {
+                ImGui::PushID (path.c_str ());
+
+                if (row (Icon::star, Tint::yellow, path.empty () ? "assets" : file_of (path), -1, !is_flat () && folder () == path)) go (path);
+                if (ImGui::IsItemHovered () && !path.empty ()) ImGui::SetTooltip ("%s", path.c_str ());
+
+                menu           (path);
+                drop_on_folder (path);
+                ImGui::PopID   ();
+            }
+
+            ImGui::PopID ();
+        }
+
+        // Types, in a flat list.
+
+        heading ("Types");
+
+        const auto count = [this] (Asset_Type type)
+        {
+            if (type == Asset_Type::material) return std::ptrdiff_t(material_list.size ());
+
+            return std::ranges::count_if (entries, [type] (const Asset_Entry & entry) { return !entry.is_folder && entry.type == type; });
+        };
+
+        std::ptrdiff_t usable = 0;
+        for (const Asset_Type type : listed_types) usable += count (type);
+
+        const auto show_type = [this] (std::optional< Asset_Type > type)
+        {
+            history.visit (std::string{});
+            shown      = type;
+            everything = !type;
+            folder_changed ();
+        };
+
+        if (row (Icon::assets, Tint::orange, "Everything", usable, everything && !shown)) show_type (std::nullopt);
 
         for (const Asset_Type type : listed_types)
         {
             const Look look = look_of (type);
 
-            if (row (look.icon, look.tint, plural (type), std::ranges::count (assets, type, &Asset::type), shown == type)) shown = type;
+            if (row (look.icon, look.tint, plural (type), count (type), shown == type)) show_type (type);
         }
 
-        ImGui::PopStyleVar ();
-    }
+        // Folders.
 
-    void Asset_Browser::draw_folders ()
-    {
-        ImGui::Spacing      ();
-        ImGui::PushStyleVar (ImGuiStyleVar_ItemSpacing, { 0.f, 2.f });
-        ImGui::PushID       ("folders");
+        heading ("Folders");
+        ImGui::PushID ("folders");
 
-        const auto menu = [&] (const std::string & path)
+        // With a type, a folder narrows the list; else it is opened.
+        const auto open_folder = [this] (const std::string & path)
         {
-            if (!ImGui::BeginPopupContextItem ("menu")) return;
-
-            if (ui::menu_item (Icon::plus, Tint::green, "New folder")) { new_folder_in = path; new_name[0] = 0; next_popup = "new folder"; }
-
-            const bool is_fixed = path.empty () || path == "scenes" || path == "prefabs" || path == "shaders";
-
-            if (!is_fixed && ui::menu_item (Icon::pencil, Tint::orange, "Rename"))
-            {
-                renamed_folder = path;
-                renamed.reset ();
-                std::snprintf (new_name, sizeof(new_name), "%s", file_of (path).c_str ());
-                next_popup = "rename";
-            }
-
-            if (ui::menu_item (Icon::folder, Tint::yellow, "Show in the file explorer")) platform::show_folder (platform::from_utf8 (services.resources.get_root () + path));
-
-            ImGui::EndPopup ();
+            if (shown && *shown != Asset_Type::material) { history.visit (path); folder_changed (); }
+            else go (path);
         };
 
-        if (row (Icon::folder, Tint::yellow, "assets", -1, folder.empty ())) folder.clear ();
+        const bool marks = !everything && (!shown || *shown != Asset_Type::material);
+
+        if (row (Icon::folder, Tint::yellow, "assets", -1, marks && folder ().empty ())) open_folder ("");
         menu           ("");
         drop_on_folder ("");
 
-        for (const std::string & path : folders)
+        for (const Asset_Entry & entry : entries)
         {
-            ImGui::PushID (path.c_str ());
+            if (!entry.is_folder) continue;
 
-            const float depth = 1.f + float(std::ranges::count (path, '/'));
+            ImGui::PushID (entry.path.c_str ());
 
-            if (row (Icon::folder, Tint::yellow, file_of (path), -1, folder == path, depth * ui::em () * 0.7f)) folder = path;
+            const float depth = 1.f + float(std::ranges::count (entry.path, '/'));
 
-            menu           (path);
-            drop_on_folder (path);
+            if (row (Icon::folder, Tint::yellow, file_of (entry.path), -1, marks && folder () == entry.path, depth * ui::em () * 0.7f)) open_folder (entry.path);
+
+            offer_folder   (entry.path);
+            menu           (entry.path);
+            drop_on_folder (entry.path);
 
             ImGui::PopID ();
         }
 
         ImGui::PopID       ();
         ImGui::PopStyleVar ();
-    }
 
-    void Asset_Browser::drop_on_folder (const std::string & target)
-    {
-        for (const Asset_Type type : listed_types)
+        if (ImGui::BeginPopupContextWindow ("space", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
         {
-            if (const auto asset = accept_asset (type); asset && can_move (*asset)) move (asset->path, inside (target, file_of (asset->path)));
+            draw_folder_menu (folder (), true);
+            ImGui::EndPopup ();
         }
     }
 
-    void Asset_Browser::move (const std::string & from, const std::string & to)
+    void Asset_Browser::draw_path (float width)
     {
-        services.editor.move_asset (from, to, [this, from, to]
+        // "assets > models > props", and "..." for what does not fit in the middle.
+
+        std::vector< std::pair< std::string, std::string > > parts { { "assets", "" } };
+
+        for (std::size_t start = 0; start < folder ().size ();)
         {
-            services.project.first_scene = follow_move (services.project.first_scene, from, to);
-            folder                       = follow_move (folder, from, to);
+            const std::size_t slash = std::min (folder ().find ('/', start), folder ().size ());
 
-            if (selected) selected->path = follow_move (selected->path, from, to);
+            parts.emplace_back (folder ().substr (start, slash - start), folder ().substr (0, slash));
+            start = slash + 1;
+        }
 
-            scan_soon ();
-        });
-    }
+        const float padding = ui::em () * 0.45f, arrow = ui::em () * 1.1f;
 
-    void Asset_Browser::draw_popups ()
-    {
-        if (next_popup) ImGui::OpenPopup (std::exchange (next_popup, nullptr));
+        const auto wide = [&] (const std::string & text) { return ImGui::CalcTextSize (text.c_str ()).x + padding * 2.f; };
 
-        const auto ask_name = [&] (const char * button)
+        std::size_t hidden = 0;                             // the ones after the first that are not shown
+
+        const auto total = [&]
         {
-            if (ImGui::IsWindowAppearing ()) ImGui::SetKeyboardFocusHere ();
-
-            ImGui::SetNextItemWidth (ui::em () * 14.f);
-            const bool entered = ImGui::InputTextWithHint ("##name", "Name", new_name, sizeof(new_name), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
-
-            ImGui::SameLine      ();
-            ImGui::BeginDisabled (!new_name[0] || std::strpbrk (new_name, "/\\:*?\"<>|"));
-            const bool pressed = ui::big_button (button, Icon::pencil, Tint::green);
-            ImGui::EndDisabled   ();
-
-            const bool done = (entered || pressed) && new_name[0];
-            if (done) ImGui::CloseCurrentPopup ();
-            return done;
+            float all = wide (parts.front ().first) + (hidden ? arrow + wide ("...") : 0.f);
+            for (std::size_t i = 1 + hidden; i < parts.size (); ++i) all += arrow + wide (parts[i].first);
+            return all;
         };
 
-        if (ImGui::BeginPopup ("new folder"))
+        while (total () > width && hidden + 2 < parts.size ()) ++hidden;
+
+        const ImVec2 start  = ImGui::GetCursorScreenPos ();
+        const float  height = ImGui::GetFrameHeight ();
+
+        ImDrawList & list = *ImGui::GetWindowDrawList ();
+
+        ImGui::PushClipRect (start, { start.x + width, start.y + height }, true);
+
+        float x = start.x;
+
+        const auto part = [&] (int id, const std::string & text, const std::string & path, bool is_last)
         {
-            if (ask_name ("Create"))
-            {
-                std::error_code error;
-                std::filesystem::create_directory (platform::from_utf8 (services.resources.get_root () + inside (new_folder_in, new_name)), error);
+            ImGui::SetCursorScreenPos ({ x, start.y });
+            ImGui::PushID (id);
 
-                if (error) log_error ("Assets: cannot make the folder: %s", error.message ().c_str ());
-                scan_soon ();
-            }
+            const float size = wide (text);
 
-            ImGui::EndPopup ();
+            if (ImGui::InvisibleButton ("part", { size, height }) && !is_last) go (path);
+
+            if (ImGui::IsItemHovered () || is_last) list.AddRectFilled ({ x, start.y }, { x + size, start.y + height }, ui::color (Tint::yellow, is_last ? 0.2f : 0.14f), ImGui::GetStyle ().FrameRounding);
+
+            list.AddText ({ x + padding, start.y + (height - ImGui::GetTextLineHeight ()) * 0.5f }, ui::color (is_last ? ui::theme ().text : ui::theme ().dim), text.c_str ());
+
+            drop_on_folder (path);
+            ImGui::PopID ();
+
+            x += size;
+        };
+
+        const auto separate = [&]
+        {
+            ui::draw_icon (list, Icon::right, { x + arrow * 0.1f, start.y + (height - arrow * 0.8f) * 0.5f }, arrow * 0.8f, ui::color (ui::theme ().dim));
+            x += arrow;
+        };
+
+        part (0, parts.front ().first, "", parts.size () == 1);
+
+        if (hidden)
+        {
+            separate ();
+            part (-1, "...", parts[hidden].second, false);
         }
 
-        if (ImGui::BeginPopup ("rename"))
+        for (std::size_t i = 1 + hidden; i < parts.size (); ++i)
         {
-            ImGui::TextDisabled ("Everything that uses it is changed too.");
-
-            if (ask_name ("Rename"))
-            {
-                if (!renamed) move (renamed_folder, inside (parent_of (renamed_folder), new_name));
-                else if (renamed->type == Asset_Type::material)
-                {
-                    const std::string name = new_name;
-
-                    if (name != renamed->path) services.editor.rename_material (renamed->path, name, [this, name] { select ({ name, Asset_Type::material }); });
-                }
-                else move (renamed->path, inside (parent_of (renamed->path), new_name + renamed->path.substr (renamed->path.find_last_of ('.'))));
-            }
-
-            ImGui::EndPopup ();
+            separate ();
+            part (int(i), parts[i].first, parts[i].second, i + 1 == parts.size ());
         }
 
-        // Only when there is something: a position that no window takes goes to the next one, and undocks it.
-        if (to_delete) ImGui::SetNextWindowPos (ImGui::GetMainViewport ()->GetCenter (), ImGuiCond_Appearing, { 0.5f, 0.5f });
+        ImGui::PopClipRect ();
 
-        if (to_delete && ImGui::BeginPopupModal ("Delete", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-        {
-            ImGui::Text ("%s goes to the recycle bin.", to_delete->path.c_str ());
-
-            if (!users.empty ())
-            {
-                ImGui::TextColored (ui::color4 (Tint::orange), "It is used in:");
-                for (const std::string & user : users) ImGui::BulletText ("%s", user.c_str ());
-            }
-
-            ImGui::Spacing ();
-
-            if (ui::big_button ("Delete", Icon::trash, Tint::red))
-            {
-                if (!platform::recycle (platform::from_utf8 (services.resources.get_root () + to_delete->path))) log_error ("Assets: cannot delete %s", to_delete->path.c_str ());
-
-                scan_soon ();
-                ImGui::CloseCurrentPopup ();
-            }
-
-            ImGui::SameLine ();
-            if (ui::big_button ("Cancel", Icon::close, Tint::blue)) ImGui::CloseCurrentPopup ();
-
-            ImGui::EndPopup ();
-        }
+        ImGui::SetCursorScreenPos (start);
+        ImGui::Dummy ({ width, height });
     }
 
     void Asset_Browser::draw_bar ()
     {
-        const bool  narrow = ImGui::GetContentRegionAvail ().x < ui::em () * 22.f;
-        const float button = narrow ? ImGui::GetFrameHeight () : ui::em () * 9.f, slider = ui::em () * (narrow ? 3.f : 6.f), gap = ImGui::GetStyle ().ItemSpacing.x;
+        const float height = ImGui::GetFrameHeight (), gap = ImGui::GetStyle ().ItemSpacing.x;
+        const float width  = ImGui::GetContentRegionAvail ().x;
+        const bool  narrow = width < ui::em () * 30.f;       // two lines
+        const bool  tiny   = width < ui::em () * 22.f;
 
-        ImGui::SetNextItemWidth (std::max (ImGui::GetContentRegionAvail ().x - button - slider - gap * 2.f, ui::em () * 5.f));
+        const auto arrow = [this] (const char * id, const char * action, Icon icon, bool enabled, const char * keys, void (Asset_Browser::* what) ())
+        {
+            const std::string own  = services.actions.get_keys (action);
+            const std::string help = services.actions.find (action)->name + " (" + (own.empty () ? keys : own.c_str ()) + ")";
+
+            ImGui::BeginDisabled (!enabled);
+            if (ui::icon_button (id, icon, Tint::blue, help.c_str ())) (this->*what) ();
+            ImGui::EndDisabled ();
+            ImGui::SameLine (0.f, ui::px (2.f));
+        };
+
+        arrow ("back",    "assets.back",    Icon::left,  history.can_go_back (),    "Alt+Left",  &Asset_Browser::go_back);
+        arrow ("forward", "assets.forward", Icon::right, history.can_go_forward (), "Alt+Right", &Asset_Browser::go_forward);
+        arrow ("up",      "assets.up",      Icon::up,    !folder ().empty (),       "Alt+Up",    &Asset_Browser::go_up);
+
+        ImGui::SameLine (0.f, gap);
+
+        const float search = ui::em () * 9.f, slider = ui::em () * (tiny ? 3.f : 5.f), add = tiny ? height : ui::em () * 5.f;
+        const float tools  = search + height + slider + add + gap * 3.f;
+
+        draw_path (narrow ? ImGui::GetContentRegionAvail ().x : std::max (ImGui::GetContentRegionAvail ().x - tools - gap, ui::em () * 6.f));
+
+        if (!narrow) ImGui::SameLine ();
+
+        ImGui::SetNextItemWidth (narrow ? std::max (width - height - slider - add - gap * 3.f, ui::em () * 4.f) : search);
         ui::search ("filter", filter, sizeof(filter), "Search");
+
+        ImGui::SameLine ();
+        if (ui::icon_button ("sort", Icon::list, Tint::teal, "Sort by")) ImGui::OpenPopup ("sort");
+
+        if (ImGui::BeginPopup ("sort"))
+        {
+            draw_sort_menu ();
+            ImGui::EndPopup ();
+        }
 
         ImGui::SameLine ();
         ImGui::SetNextItemWidth (slider);
@@ -323,53 +539,63 @@ namespace engine
 
         ImGui::SameLine ();
 
-        if (narrow ? ui::icon_button ("new", Icon::plus, Tint::pink, "New material") : ui::big_button ("New material", Icon::plus, Tint::pink, { button, 0.f }))
+        if (tiny ? ui::icon_button ("add", Icon::plus, Tint::green, "Add") : ui::big_button ("Add", Icon::plus, Tint::green, { add, 0.f })) ImGui::OpenPopup ("add");
+
+        if (ImGui::BeginPopup ("add"))
         {
-            new_name[0] = 0;
-            ImGui::OpenPopup ("new material");
+            draw_add_menu ();
+            ImGui::EndPopup ();
         }
-
-        if (!ImGui::BeginPopup ("new material")) return;
-
-        Resource_Manager & resources = services.resources;
-
-        const bool copies = selected && selected->type == Asset_Type::material;
-
-        ImGui::TextDisabled ("%s", copies ? ("A copy of " + selected->path).c_str () : "White, without textures");
-
-        if (ImGui::IsWindowAppearing ()) ImGui::SetKeyboardFocusHere ();
-
-        ImGui::SetNextItemWidth (ui::em () * 14.f);
-        const bool entered = ImGui::InputTextWithHint ("##name", "Name", new_name, sizeof(new_name), ImGuiInputTextFlags_EnterReturnsTrue);
-
-        ImGui::SameLine ();
-
-        const auto names = resources.material_names ();
-        const bool valid = new_name[0] && std::ranges::find (names, std::string(new_name)) == names.end ();
-
-        ImGui::BeginDisabled (!valid);
-
-        if ((ui::big_button ("Create", Icon::plus, Tint::green) || entered) && valid)
-        {
-            auto material = copies ? std::make_shared< Material >(*resources.material (selected->path)) : std::make_shared< Material >();
-            if (!material->shader) material->shader = resources.shader ("lit");
-
-            resources.add_material (new_name, material);
-
-            select ({ new_name, Asset_Type::material });
-            shown = Asset_Type::material;
-
-            services.editor.mark_changed ();
-            ImGui::CloseCurrentPopup ();
-        }
-
-        ImGui::EndDisabled ();
-        ImGui::EndPopup ();
     }
 
-    void Asset_Browser::draw_grid (const std::vector< Asset > & assets)
+    std::vector< Asset_Entry > Asset_Browser::gather_cells () const
     {
-        ImGui::BeginChild ("cells");
+        std::vector< Asset_Entry > cells;
+
+        const bool        flat   = is_flat ();
+        const std::string wanted = to_small (filter);
+
+        const auto matches = [&] (const std::string & path) { return wanted.empty () || to_small (path).find (wanted) != std::string::npos; };
+
+        for (const Asset_Entry & entry : entries)
+        {
+            if (entry.is_folder)
+            {
+                if (!flat && parent_of (entry.path) == folder ()) cells.push_back (entry);
+                continue;
+            }
+
+            if (entry.type == Asset_Type::other || (shown && entry.type != *shown)) continue;
+
+            if (!flat && parent_of (entry.path) != folder ()) continue;
+            if ( flat && !folder ().empty () && !entry.path.starts_with (folder () + "/")) continue;
+
+            if (matches (entry.path)) cells.push_back (entry);
+        }
+
+        // Materials are not files: they are seen at the root, and in the flat lists of all.
+        if (folder ().empty () && (!shown || *shown == Asset_Type::material))
+        {
+            for (const std::string & name : material_list) if (matches (name)) cells.push_back ({ name, false, Asset_Type::material, {}, 0 });
+        }
+
+        const std::string & sort = workspace.get_preferences ().asset_sort;
+
+        sort_entries (cells, sort == "type" ? Asset_Sort::type : sort == "date" ? Asset_Sort::date : sort == "size" ? Asset_Sort::size : Asset_Sort::name,
+                      workspace.get_preferences ().asset_sort_backwards);
+
+        return cells;
+    }
+
+    void Asset_Browser::draw_grid ()
+    {
+        ImGui::BeginChild ("cells", { 0.f, 0.f }, ImGuiChildFlags_NavFlattened);      // no frame around it with the keys
+
+        const std::vector< Asset_Entry > cells = gather_cells ();
+
+        // Before drawing them: a click with Shift needs the whole order.
+        visible.clear ();
+        for (const Asset_Entry & entry : cells) visible.push_back ({ entry.path, entry.type, entry.is_folder });
 
         const float size    = std::floor (cell * ui::em ());
         const float gap     = ImGui::GetStyle ().ItemSpacing.x;
@@ -377,21 +603,29 @@ namespace engine
 
         int column = 0;
 
-        for (const Asset & asset : assets)
+        for (const Asset_Entry & entry : cells)
         {
-            if (asset.type == Asset_Type::other || (shown && asset.type != *shown)) continue;
-
-            // Materials are not files: they are not in any folder.
-            if (!folder.empty () && (asset.type == Asset_Type::material || !asset.path.starts_with (folder + "/"))) continue;
-
-            if (filter[0] && asset.path.find (filter) == std::string::npos) continue;
-
             if (column++ % columns != 0) ImGui::SameLine ();
 
-            draw_cell (asset, size);
+            draw_cell (entry, size);
         }
 
-        if (column == 0) ui::hint ("Nothing here. Files that are copied to the assets folder appear by themselves.");
+        if (column == 0) ui::hint (is_flat () ? "Nothing matches." : "This folder is empty. Right click to add something, or drop files from Windows here.");
+
+        // The empty space: a click chooses nothing, the right button shows what can be done here.
+
+        if (ImGui::IsWindowHovered () && !ImGui::IsAnyItemHovered ())
+        {
+            const bool right = ImGui::IsMouseClicked (ImGuiMouseButton_Right);
+
+            if ((ImGui::IsMouseClicked (ImGuiMouseButton_Left) && !ImGui::GetIO ().KeyCtrl) || right) chosen.clear ();
+        }
+
+        if (ImGui::BeginPopupContextWindow ("space", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
+        {
+            draw_folder_menu (folder (), true);
+            ImGui::EndPopup ();
+        }
 
         ImGui::EndChild ();
 
@@ -404,8 +638,8 @@ namespace engine
             Entity entity;
             std::memcpy (&entity, payload->Data, sizeof(entity));
 
-            const bool        is_for_prefabs = folder == "prefabs" || folder.starts_with ("prefabs/");
-            const std::string path = find_free_prefab_path (services.resources.get_root (), name_of (services.registry, entity), is_for_prefabs ? folder : "prefabs");
+            const bool        is_for_prefabs = folder () == "prefabs" || folder ().starts_with ("prefabs/");
+            const std::string path           = find_free_prefab_path (get_root (), name_of (services.registry, entity), is_for_prefabs ? folder () : "prefabs");
 
             services.editor.make_prefab (entity, path);
             select ({ path, Asset_Type::prefab });
@@ -415,44 +649,120 @@ namespace engine
         ImGui::EndDragDropTarget ();
     }
 
-    void Asset_Browser::draw_cell (const Asset & asset, float size)
+    void Asset_Browser::click (const Item & item)
     {
-        ImGui::PushID (int(asset.type));
-        ImGui::PushID (asset.path.c_str ());
+        const ImGuiIO & io = ImGui::GetIO ();
 
-        const Look   look   = look_of (asset.type);
+        const auto place = [this] (const Item & wanted) { return std::ranges::find (visible, wanted); };
+
+        if (io.KeyShift && anchor && place (*anchor) != visible.end ())
+        {
+            auto first = place (*anchor), last = place (item);
+
+            if (last < first) std::swap (first, last);
+
+            if (!io.KeyCtrl) chosen.clear ();
+            for (auto it = first; it <= last; ++it) if (!is_chosen (*it)) chosen.push_back (*it);
+        }
+        else if (io.KeyCtrl)
+        {
+            if (!std::erase (chosen, item)) chosen.push_back (item);
+            anchor = item;
+        }
+        else
+        {
+            chosen = { item };
+            anchor = item;
+
+            // Its details, in the inspector.
+            if (!item.is_folder)
+            {
+                users_of.clear ();
+                selected   = Asset{ item.path, item.type };
+                selections = services.debug_ui.get_selection_count ();
+            }
+        }
+    }
+
+    void Asset_Browser::choose_all () { chosen = visible; }
+
+    void Asset_Browser::draw_cell (const Asset_Entry & entry, float size)
+    {
+        ImGui::PushID (entry.is_folder ? -1 : int(entry.type));
+        ImGui::PushID (entry.path.c_str ());
+
+        const Item   item   { entry.path, entry.type, entry.is_folder };
+        const Asset  asset  { entry.path, entry.type };
+        const Look   look   = entry.is_folder ? Look{ Icon::folder, Tint::yellow } : look_of (entry.type);
         const float  name   = ui::em () * 1.6f, round = ui::em () * 0.5f;
         const ImVec2 corner = ImGui::GetCursorScreenPos ();
         const ImVec2 end    (corner.x + size, corner.y + size + name);
 
-        if (ImGui::InvisibleButton ("cell", { size, size + name })) select (asset);
-
+        const bool pressed = ImGui::InvisibleButton ("cell", { size, size + name });
         const bool hovered = ImGui::IsItemHovered ();
 
-        if (ImGui::BeginPopupContextItem ("menu")) { draw_context (asset); ImGui::EndPopup (); }
+        if (pressed) click (item);
 
-        offer_asset (asset);
+        // The menu of one that is not chosen is only for it.
+        if (hovered && ImGui::IsMouseReleased (ImGuiMouseButton_Right) && !is_chosen (item)) { chosen = { item }; anchor = item; }
+
+        if (ImGui::BeginPopupContextItem ("menu"))
+        {
+            if      (chosen.size () > 1 && is_chosen (item)) draw_chosen_menu ();
+            else if (item.is_folder)                         draw_folder_menu (item.path);
+            else                                             draw_item_menu   (item);
+
+            ImGui::EndPopup ();
+        }
+
+        if (item.is_folder)
+        {
+            offer_folder   (item.path);
+            drop_on_folder (item.path);
+        }
+        else offer_asset (asset);
 
         if (hovered)
         {
-            ImGui::SetTooltip ("%s", asset.path.c_str ());
-            if (ImGui::IsMouseDoubleClicked (ImGuiMouseButton_Left)) activate (asset);
+            if      (item.is_folder)     ImGui::SetTooltip ("%s", item.path.c_str ());
+            else if (item.is_material ()) ImGui::SetTooltip ("%s\nMaterial of the library", item.path.c_str ());
+            else                         ImGui::SetTooltip ("%s\n%s", item.path.c_str (), size_text (entry.size).c_str ());
+
+            if (ImGui::IsMouseDoubleClicked (ImGuiMouseButton_Left) && !ImGui::GetIO ().KeyCtrl && !ImGui::GetIO ().KeyShift)
+            {
+                if (item.is_folder) go (item.path);                 // the cells are of the next frame
+                else                activate (asset);
+            }
         }
 
         if (ImGui::IsItemVisible ())
         {
             ImDrawList & list = *ImGui::GetWindowDrawList ();
 
-            const bool is_on = has_selected () && selected == asset;
+            const bool is_on = is_chosen (item);
 
             list.AddRectFilled (corner, end, ui::color (is_on ? ui::theme ().get (look.tint) : ui::theme ().raised, is_on ? 0.45f : 0.75f), round);
 
-            draw_picture (asset, corner, size);
+            if (entry.is_folder)
+            {
+                ui::draw_icon (list, Icon::folder, { corner.x + size * 0.14f, corner.y + size * 0.12f }, size * 0.72f, ui::color (Tint::yellow));
+
+                const auto inside = std::ranges::count_if (entries, [&] (const Asset_Entry & other)
+                {
+                    return parent_of (other.path) == entry.path && (other.is_folder || other.type != Asset_Type::other);
+                });
+
+                const std::string number = std::to_string (inside);
+                list.AddText ({ end.x - ImGui::CalcTextSize (number.c_str ()).x - ui::em () * 0.35f, corner.y + ui::em () * 0.2f }, ui::color (ui::theme ().dim), number.c_str ());
+
+                if (is_favourite (entry.path)) ui::draw_icon (list, Icon::star, { corner.x + ui::em () * 0.25f, corner.y + ui::em () * 0.25f }, ui::em () * 0.9f, ui::color (Tint::orange));
+            }
+            else draw_picture (asset, corner, size);
 
             // The colour of its type, between the image and the name.
             list.AddRectFilled ({ corner.x, corner.y + size - ui::em () * 0.12f }, { end.x, corner.y + size + ui::em () * 0.08f }, ui::color (look.tint));
 
-            const std::string text  = asset.get_name ();
+            const std::string text  = entry.is_folder ? file_of (entry.path) : asset.get_name ();
             const float       width = ImGui::CalcTextSize (text.c_str ()).x, room = size - ui::em () * 0.6f;
 
             list.PushClipRect ({ corner.x + ui::em () * 0.3f, corner.y + size }, { end.x - ui::em () * 0.3f, end.y }, true);
@@ -460,6 +770,9 @@ namespace engine
             list.PopClipRect  ();
 
             if (is_on || hovered) list.AddRect (corner, end, ui::color (look.tint, is_on ? 1.f : 0.6f), round, ui::px (2.f));
+
+            // What was cut is half there until it is pasted.
+            if (clipboard_cuts && std::ranges::find (clipboard, item) != clipboard.end ()) list.AddRectFilled (corner, end, ImGui::GetColorU32 (ImGuiCol_WindowBg, 0.6f), round);
         }
 
         ImGui::PopID ();
@@ -520,36 +833,6 @@ namespace engine
         {
             list.AddRectFilled (corner, end, ui::color (look.tint, 0.16f), round, ImDrawFlags_RoundCornersTop);
             ui::draw_icon      (list, look.icon, { corner.x + size * 0.25f, corner.y + size * 0.25f }, size * 0.5f, ui::color (look.tint));
-        }
-    }
-
-    void Asset_Browser::draw_context (const Asset & asset)
-    {
-        const char * const action = asset.type == Asset_Type::scene ? "Open" : asset.type == Asset_Type::sound ? "Play" : asset.type == Asset_Type::model || asset.type == Asset_Type::prefab ? "Place in the scene" : asset.type == Asset_Type::texture ? "Place in the interface" : nullptr;
-
-        if (action && ui::menu_item (Icon::play, Tint::green, action)) activate (asset);
-        if (ui::menu_item (Icon::inspector, Tint::pink, "Show in the inspector")) { select (asset); workspace.focus (Workspace::Panel::inspector); }
-        if (ui::menu_item (Icon::copy,      Tint::blue, "Copy its path"))         ImGui::SetClipboardText (asset.path.c_str ());
-
-        const bool is_material = asset.type == Asset_Type::material;
-
-        if (!is_material && !can_move (asset)) return;
-
-        ImGui::Separator ();
-
-        if (ui::menu_item (Icon::pencil, Tint::orange, "Rename"))
-        {
-            renamed = asset;
-            std::snprintf (new_name, sizeof(new_name), "%s", asset.get_name ().c_str ());
-            next_popup = "rename";
-        }
-
-        if (!is_material && ui::menu_item (Icon::trash, Tint::red, "Delete"))
-        {
-            to_delete  = asset;
-            users      = services.resources.get_paths ().find_users (asset.path);
-            users_of   = asset.path;
-            next_popup = "Delete";
         }
     }
 
@@ -663,7 +946,7 @@ namespace engine
             ImGui::TextWrapped ("%s", exception.what ());
         }
 
-        if (can_move (asset))
+        if (asset.type != Asset_Type::shader && asset.type != Asset_Type::other && asset.type != Asset_Type::material)
         {
             // Looked for once: all the scenes are read.
             if (users_of != asset.path) { users = services.resources.get_paths ().find_users (asset.path); users_of = asset.path; }

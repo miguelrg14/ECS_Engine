@@ -13,7 +13,7 @@ namespace engine
         scene, hierarchy, inspector, world, assets, console, profiler, stats, project,
         play, pause, stop, step, expand, undo, redo, save,
         move, rotate, scale, globe, axes, magnet, target,
-        plus, search, eye, eye_off, lock, unlock, trash, copy, more, down, right, close, palette, layout, record, pencil, folder,
+        plus, search, eye, eye_off, lock, unlock, trash, copy, more, down, right, left, up, star, close, palette, layout, record, pencil, folder,
         empty, cube, camera, light, sun, sound, particles, animation, script, body, collider, person, link, velocity, tag, texture, material, prefab, shader, text, button, bar, list,
         info, warning, error,
         count

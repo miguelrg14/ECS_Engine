@@ -243,6 +243,13 @@ namespace engine
         /// Moves or renames a file or a folder of the assets. The scene that is open, and the steps to
         /// undo, receive the new path.
         void move_asset      (const std::string & from, const std::string & to, std::function< void () > then = {});
+
+        /// Several at once: one step, one load of the scene. `then` receives the ones that could be moved.
+        using Moves = std::vector< std::pair< std::string, std::string > >;
+        void move_assets     (Moves moves, std::function< void (const Moves & done) > then = {});
+
+        /// Writes a new scene in the assets, without opening it. False if it is there or cannot be written.
+        bool create_scene_file (const std::string & path);
         void rename_material (const std::string & from, const std::string & to, std::function< void () > then = {});
 
         Gizmo & get_gizmo        ()       { return gizmo; }

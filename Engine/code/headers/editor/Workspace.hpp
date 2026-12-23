@@ -13,6 +13,9 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
+
+#include <glm/vec2.hpp>
 
 namespace engine
 {
@@ -217,6 +220,9 @@ namespace engine
         /// Another project is another process: this one ends when it has started.
         void open_project  ();
         void new_project   ();
+
+        /// Files dragged from Windows and dropped on a point of the desktop.
+        void drop_files    (std::vector< std::string > files, const glm::vec2 & point);
 
         /// Asks for a folder and writes the finished game in it.
         void build_game    ();

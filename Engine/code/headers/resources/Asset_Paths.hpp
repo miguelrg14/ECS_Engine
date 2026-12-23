@@ -6,6 +6,7 @@
 #include <map>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace engine
@@ -39,6 +40,9 @@ namespace engine
         /// Empty if that name was not changed.
         std::string find_material (const std::string & name) const;
 
+        /// Why move would refuse it, or empty. Nothing is touched.
+        std::string find_problem (const std::string & from, const std::string & to) const;
+
         /// Moves or renames a file or a folder and changes every JSON file of the project that names it.
         /// Throws std::runtime_error, without having touched anything, if it cannot be done.
         void move (const std::string & from, const std::string & to);
@@ -52,6 +56,9 @@ namespace engine
     private:
 
         std::vector< std::string > list_json_files () const;
+
+        /// What a move takes, as pairs of old and new path. Returns why it cannot be done, or empty.
+        std::string plan_move (const std::string & from, const std::string & to, std::vector< std::pair< std::string, std::string > > & moves) const;
 
         void save () const;
     };

@@ -38,6 +38,9 @@ namespace engine
             { "less_motion",     less_motion     },
             { "recent_projects", recent_projects },
             { "recent_choices",  recent_choices  },
+            { "favourite_folders",    favourite_folders    },
+            { "asset_sort",           asset_sort           },
+            { "asset_sort_backwards", asset_sort_backwards },
         };
 
         return file.dump (4, ' ', false, nlohmann::json::error_handler_t::replace);
@@ -58,6 +61,9 @@ namespace engine
         read (file, "less_motion",     preferences.less_motion);
         read (file, "recent_projects", preferences.recent_projects);
         read (file, "recent_choices",  preferences.recent_choices);
+        read (file, "favourite_folders",    preferences.favourite_folders);
+        read (file, "asset_sort",           preferences.asset_sort);
+        read (file, "asset_sort_backwards", preferences.asset_sort_backwards);
 
         preferences.scale   = std::clamp (preferences.scale,   0.7f, 2.f);
         preferences.corners = std::clamp (preferences.corners, 0.f,  1.6f);

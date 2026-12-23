@@ -146,6 +146,9 @@ namespace engine
         /// loaded, with its new name. Throws std::runtime_error if it cannot be done.
         void move_file       (const std::string & from, const std::string & to);
 
+        /// Sends a file or a folder of the assets to the recycle bin. False if it could not.
+        bool remove_file     (const std::string & path);
+
         /// Gives another name to a material of the library, also in the files. The library is saved.
         void rename_material (const std::string & from, const std::string & to);
 

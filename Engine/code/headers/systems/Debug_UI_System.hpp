@@ -61,6 +61,7 @@ namespace engine
         bool      visible        = true;
         bool      show_colliders = false;
         bool      skip_text      = false;               // while the key of the console is down
+        std::vector< std::string >   dropped;           // files that are being dropped from Windows
         std::vector< Entity >        selection;         // the last one is the active one
         std::unordered_set< Entity > is_in_selection;
         unsigned  selections     = 0;

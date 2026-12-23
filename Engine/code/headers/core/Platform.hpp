@@ -23,6 +23,12 @@ namespace engine::platform
     /// The window of the system to choose a folder. Empty if the user cancels.
     std::optional< std::filesystem::path > pick_folder (const std::string & title);
 
+    /// The window of the system to choose files with those extensions (".png"). Empty if the user cancels.
+    std::vector< std::filesystem::path > pick_files (const std::string & title, const std::string & kind, const std::vector< std::string > & extensions);
+
+    /// Opens the file explorer in the folder of a file, with it selected.
+    void show_file (const std::filesystem::path & file);
+
     /// Opens a folder in the file explorer.
     void show_folder (const std::filesystem::path & folder);
 

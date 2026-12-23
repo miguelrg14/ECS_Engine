@@ -5,6 +5,7 @@
 
 #include "editor/Workspace.hpp"
 
+#include "Asset_Browser.hpp"
 #include "Hierarchy_View.hpp"
 #include "Palette_View.hpp"
 #include "Widgets.hpp"
@@ -84,6 +85,11 @@ namespace engine
         const auto paused  = [&editor]       { return editor.get_mode () == Editor::Mode::paused; };
         const auto some    = [this]          { return services.registry.valid (services.debug_ui.get_selected ()); };
 
+        // With the file explorer focused, the keys that copy and delete are for the files.
+        const auto in_assets    = [this] { return asset_browser->is_focused (); };
+        const auto in_files     = [this] { return asset_browser->is_focused () && asset_browser->has_chosen (); };
+        const auto can_remove   = [this, some] { return asset_browser->is_focused () ? asset_browser->has_chosen () : some (); };
+
         // Game.
 
         add ("view.full", "Game", "Show or hide the tools", Icon::expand, Tint::green, "F1", [this, editing]
@@ -99,14 +105,35 @@ namespace engine
 
         add ("edit.undo",       "Edit", "Undo",                 Icon::undo,   Tint::orange, "Ctrl+Z", [&editor] { editor.undo (); },            [&editor] { return editor.can_undo (); });
         add ("edit.redo",       "Edit", "Redo",                 Icon::redo,   Tint::orange, "Ctrl+Y", [&editor] { editor.redo (); },            [&editor] { return editor.can_redo (); });
-        add ("edit.duplicate",  "Edit", "Duplicate",            Icon::copy,   Tint::blue,   "Ctrl+D", [&editor] { editor.duplicate (); },       some);
+        add ("edit.cut",        "Edit", "Cut files",            Icon::pencil, Tint::orange, "Ctrl+X", [this]    { asset_browser->cut   (); },     in_files);
+        add ("edit.copy",       "Edit", "Copy files",           Icon::copy,   Tint::teal,   "Ctrl+C", [this]    { asset_browser->copy  (); },     in_files);
+        add ("edit.paste",      "Edit", "Paste files",          Icon::plus,   Tint::green,  "Ctrl+V", [this]    { asset_browser->paste (); },     [this] { return asset_browser->is_focused () && asset_browser->can_paste (); });
+        add ("edit.duplicate",  "Edit", "Duplicate",            Icon::copy,   Tint::blue,   "Ctrl+D", [this, &editor, in_assets] { if (in_assets ()) asset_browser->duplicate (); else editor.duplicate (); }, can_remove);
         add ("edit.group",      "Edit", "Group",                Icon::folder, Tint::yellow, "Ctrl+G", [&editor] { editor.group (); },           some);
         add ("edit.focus",      "Edit", "Look at the selected", Icon::target, Tint::yellow, "F",      [&editor] { editor.focus (); },           some);
         add ("edit.new_folder", "Edit", "New folder",           Icon::folder, Tint::yellow, "",       [&editor] { editor.create_folder (); });
         add ("edit.leave_folder", "Edit", "Take out of its folder", Icon::folder, Tint::orange, "",   [&editor] { editor.put_in_folder (editor.get_selected_roots (), null_entity); }, some);
         add ("edit.show_all",   "Edit", "Show and unlock every folder", Icon::eye, Tint::teal, "",    [&editor] { editor.show_all_folders (); });
-        add ("edit.select_all", "Edit", "Select all",           Icon::expand, Tint::teal,   "Ctrl+A", [&editor] { editor.select_all (); });
-        add ("edit.delete",     "Edit", "Delete",               Icon::trash,  Tint::red,    "Del",    [&editor] { editor.remove_selected (); }, some);
+        add ("edit.select_all", "Edit", "Select all",           Icon::expand, Tint::teal,   "Ctrl+A", [this, &editor, in_assets] { if (in_assets ()) asset_browser->choose_all (); else editor.select_all (); });
+        add ("edit.delete",     "Edit", "Delete",               Icon::trash,  Tint::red,    "Del",    [this, &editor, in_assets] { if (in_assets ()) asset_browser->remove (); else editor.remove_selected (); }, can_remove);
+
+        // File explorer. The panel is opened if it is closed.
+
+        const auto explorer = [&] (const char * id, std::string name, Icon icon, Tint tint, void (Asset_Browser::* what) (), std::function< bool () > can_run = {})
+        {
+            add (id, "Assets", std::move(name), icon, tint, "", [this, what] { focus (Panel::assets); (asset_browser.get ()->*what) (); }, std::move(can_run));
+        };
+
+        explorer ("assets.new_folder",      "New folder in the assets",     Icon::folder, Tint::yellow, &Asset_Browser::new_folder,      editing);
+        explorer ("assets.new_scene",       "New scene in the assets",      Icon::scene,  Tint::orange, &Asset_Browser::new_scene,       editing);
+        explorer ("assets.new_material",    "New material",                 Icon::material, Tint::pink, &Asset_Browser::new_material,    editing);
+        explorer ("assets.add_files",       "Add files to the assets...",   Icon::plus,   Tint::green,  &Asset_Browser::add_files,       editing);
+        explorer ("assets.back",            "Previous folder",              Icon::left,   Tint::blue,   &Asset_Browser::go_back);
+        explorer ("assets.forward",         "Next folder",                  Icon::right,  Tint::blue,   &Asset_Browser::go_forward);
+        explorer ("assets.up",              "Folder above",                 Icon::up,     Tint::blue,   &Asset_Browser::go_up);
+        explorer ("assets.favourite",       "Favourite folder",             Icon::star,   Tint::yellow, &Asset_Browser::toggle_favourite);
+        explorer ("assets.show_in_windows", "Show the folder in Windows",   Icon::folder, Tint::teal,   &Asset_Browser::show_in_windows);
+        explorer ("assets.refresh",         "Look for new files",           Icon::redo,   Tint::teal,   &Asset_Browser::refresh);
 
         // Tools.
 

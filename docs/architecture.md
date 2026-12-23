@@ -619,6 +619,16 @@ A folder is an entity with a `Name` and a `Scene_Folder`: no `Transform`, so no 
 
 The rules are plain functions of `editor/Scene_Folders`, tested without a window.
 
+### Files of the project
+The asset browser creates, copies, moves and deletes files. What decides the names and what goes where is in `editor/Asset_Files`, without Dear ImGui and tested on temporary folders.
+
+- **A copy is planned before it starts.** `plan_copy` says what goes where, what cannot go and which names are already there, so the question is asked once and cancelling leaves nothing half done. `run_copy` never writes over a file: to replace one, it sends it to the recycle bin first.
+- **Files that go together stay together.** A `.gltf` takes the files that its `uri` name, inside a folder of its own.
+- **Moving is not copying.** Cut and paste, rename and drag go through `Editor::move_assets`, which changes the path in the scene, the undo history and the files that use it, once for the whole group.
+- **Deleting goes to the recycle bin**, after saying what uses the files. Undo does not bring them back. The open scene and the folders that the engine needs stay. The function that recycles is a parameter, so the tests never touch the real bin.
+- **The keys follow the focus.** `Delete`, `Ctrl+C`, `Ctrl+V`, `Ctrl+D` and `Ctrl+A` act on files only when the assets window had the focus in the last frame, and never while a text is written or a popup is open.
+- **Files from Windows** arrive as SDL events and are added to the folder under the mouse, or to the open one. Not while the game is playing.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
@@ -653,7 +663,7 @@ The rules are plain functions of `editor/Scene_Folders`, tested without a window
 | `core/Job_System` | `Job_System.hpp/.cpp` | Worker threads, parallel loops and background tasks. |
 | `core/Task` | `Task.hpp` | Base class of every per-frame task: name, priority, access, `initialize` / `execute(dt)` / `complete` / `finalize`. Priority constants. |
 | `core/Project`, `Input_Map` | | Description of a game, new projects, finished games, and the actions of the player. |
-| `core/Platform` | `Platform.hpp/.cpp` | What depends on Windows: other programs, folder dialogs. |
+| `core/Platform` | `Platform.hpp/.cpp` | What depends on Windows: other programs, file and folder dialogs, the recycle bin. |
 | `core/Kernel` | `Kernel.hpp/.cpp` | Main loop, priority-sorted task list, deferred add/remove, delta time, FPS. |
 | `core/Timer` | `Timer.hpp` | Elapsed seconds over `std::chrono::steady_clock`. |
 | `core/Input` | `Input.hpp` | Keyboard, mouse and gamepad state for the current frame. |
@@ -673,6 +683,7 @@ The rules are plain functions of `editor/Scene_Folders`, tested without a window
 | `editor/Workspace` | `Scene_View`, `Hierarchy_View`, `Inspector_View`, `World_View`, `Stats_View`, `Console_View`, `Profiler_View`, `Asset_Browser` | Main window of the editor and what is docked in it. |
 | `editor/Theme`, `Icons`, `Widgets`, `Look` | | Colours, icons, widgets, and which ones each kind of thing has. |
 | `editor/Thumbnails`, `Asset_List`, `Asset_Drag` | | Images of the assets, the list of files, and dragging them. |
+| `editor/Asset_Files` | `Asset_Files.hpp/.cpp` | Entries of a folder, sorting, names, copies and the history of folders, without a window. |
 | `core/Profiler`, `renderer/Gpu_Timer` | | Time of each thread and of the graphics card. |
 | `core/Console`, `Log_History`, `Engine_Commands` | | Commands and the last messages of the log. |
 | `systems/Raycast` | `Raycast.hpp/.cpp` | Rays against the box colliders. |

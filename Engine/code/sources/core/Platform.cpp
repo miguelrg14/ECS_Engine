@@ -8,6 +8,7 @@
 #include <windows.h>
 #include <objbase.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <shobjidl.h>
 
 #pragma comment (lib, "ole32.lib")
@@ -164,6 +165,70 @@ namespace engine::platform
         if (SUCCEEDED (started)) CoUninitialize ();
 
         return folder;
+    }
+
+    std::vector< std::filesystem::path > pick_files (const std::string & title, const std::string & kind, const std::vector< std::string > & extensions)
+    {
+        // Another part of the program may have started COM already, even in the other mode.
+        const HRESULT started = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+
+        std::vector< std::filesystem::path > files;
+
+        {
+            Com< IFileOpenDialog > dialog;
+            Com< IShellItemArray > items;
+
+            std::wstring patterns;
+            for (const std::string & extension : extensions) patterns += (patterns.empty () ? L"*" : L";*") + from_utf8 (extension).wstring ();
+
+            const std::wstring      name = from_utf8 (kind).wstring ();
+            const COMDLG_FILTERSPEC filter { name.c_str (), patterns.c_str () };
+
+            FILEOPENDIALOGOPTIONS options = 0;
+            DWORD                 count   = 0;
+
+            if (SUCCEEDED (CoCreateInstance (CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS (dialog.address ())))
+             && SUCCEEDED (dialog->GetOptions   (&options))
+             && SUCCEEDED (dialog->SetOptions   (options | FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR))
+             && SUCCEEDED (dialog->SetTitle     (from_utf8 (title).c_str ()))
+             && SUCCEEDED (dialog->SetFileTypes (1, &filter))
+             && SUCCEEDED (dialog->Show         (GetActiveWindow ()))
+             && SUCCEEDED (dialog->GetResults   (items.address ()))
+             && SUCCEEDED (items->GetCount      (&count)))
+            {
+                for (DWORD i = 0; i < count; ++i)
+                {
+                    Com< IShellItem > item;
+                    PWSTR             path = nullptr;
+
+                    if (SUCCEEDED (items->GetItemAt (i, item.address ())) && SUCCEEDED (item->GetDisplayName (SIGDN_FILESYSPATH, &path)))
+                    {
+                        files.emplace_back (path);
+                        CoTaskMemFree (path);
+                    }
+                }
+            }
+        }
+
+        if (SUCCEEDED (started)) CoUninitialize ();
+
+        return files;
+    }
+
+    void show_file (const std::filesystem::path & file)
+    {
+        const HRESULT started = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+
+        const std::wstring path = std::filesystem::absolute (file).lexically_normal ().make_preferred ().wstring ();
+        PIDLIST_ABSOLUTE   item = nullptr;
+
+        if (SUCCEEDED (SHParseDisplayName (path.c_str (), nullptr, &item, 0, nullptr)))
+        {
+            SHOpenFolderAndSelectItems (item, 0, nullptr, 0);
+            CoTaskMemFree (item);
+        }
+
+        if (SUCCEEDED (started)) CoUninitialize ();
     }
 
     void show_folder (const std::filesystem::path & folder)

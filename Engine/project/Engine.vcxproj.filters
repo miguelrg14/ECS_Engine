@@ -390,6 +390,9 @@
     <ClInclude Include="..\code\headers\editor\Scene_Folders.hpp">
       <Filter>code\headers\editor</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Asset_Files.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\animation\Model.hpp">
       <Filter>code\headers\animation</Filter>
     </ClInclude>
@@ -699,6 +702,12 @@
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\editor\Scene_Folders.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Asset_Browser_Menus.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Asset_Files.cpp">
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp">

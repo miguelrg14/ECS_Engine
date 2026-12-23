@@ -6,6 +6,7 @@
 #include "../scene/Json_Archive.hpp"
 #include "core/Log.hpp"
 #include "core/Platform.hpp"
+#include "editor/Asset_Files.hpp"
 #include "editor/Asset_List.hpp"
 
 #include <algorithm>
@@ -59,27 +60,18 @@ namespace engine
         /// The folders whose name says what is inside.
         bool is_fixed (const std::string & path) { return path == "scenes" || path == "prefabs" || path == "shaders"; }
 
-        void check_name (const std::string & path)
+        bool is_valid_path (const std::string & path)
         {
             const bool has_bad_part = path.empty () || path.front () == '/' || path.back () == '/' || path.find ("//") != std::string::npos || path.find ("..") != std::string::npos;
 
-            if (has_bad_part || path.find_first_of ("\\:*?\"<>|") != std::string::npos) throw std::runtime_error ("Assets: '" + path + "' is not a valid name");
+            return !has_bad_part && path.find_first_of ("\\:*?\"<>|") == std::string::npos;
         }
 
         /// A .gltf can have its geometry and its images in other files, next to it.
         bool needs_other_files (const fs::path & file)
         {
-            if (file.extension () != ".gltf") return false;
-
-            const Json json = Json::parse (read_text (file), nullptr, false);
-
-            for (const char * const list : { "buffers", "images" })
-            {
-                if (!json.is_object () || !json.contains (list)) continue;
-                for (const Json & item : json[list]) if (item.contains ("uri") && !item["uri"].get< std::string >().starts_with ("data:")) return true;
-            }
-
-            return false;
+            try                             { return !find_companions (file).empty (); }
+            catch (const std::exception & ) { return true; }
         }
 
     }
@@ -229,32 +221,31 @@ namespace engine
         return users;
     }
 
-    void Asset_Paths::move (const std::string & from, const std::string & to)
+    std::string Asset_Paths::plan_move (const std::string & from, const std::string & to, std::vector< std::pair< std::string, std::string > > & moves) const
     {
-        check_name (to);
+        if (!is_valid_path (to)) return "Assets: '" + to + "' is not a valid name";
 
-        const fs::path source = to_path (root + from), destination = to_path (root + to);
+        const fs::path  source = to_path (root + from), destination = to_path (root + to);
+        std::error_code error;
 
-        if (from.empty () || !fs::exists (source)) throw std::runtime_error ("Assets: there is no " + from);
+        if (from.empty () || !fs::exists (source, error)) return "Assets: there is no " + from;
 
-        const bool is_folder = fs::is_directory (source);
+        const bool is_folder = fs::is_directory (source, error);
 
         // The same name with other capitals is the same file in Windows, and that is fine.
-        if (fs::exists (destination) && !fs::equivalent (source, destination)) throw std::runtime_error ("Assets: " + to + " already exists");
-
-        std::vector< std::pair< std::string, std::string > > moves;
+        if (fs::exists (destination, error) && !fs::equivalent (source, destination, error)) return "Assets: " + to + " already exists";
 
         if (is_folder)
         {
-            if (is_fixed (from))              throw std::runtime_error ("Assets: the folder " + from + " needs that name");
-            if (to.starts_with (from + "/"))  throw std::runtime_error ("Assets: a folder cannot be inside itself");
+            if (is_fixed (from))              return "Assets: the folder " + from + " needs that name";
+            if (to.starts_with (from + "/"))  return "Assets: a folder cannot be inside itself";
 
             for (const Asset & asset : list_assets (root)) if (asset.path.starts_with (from + "/")) moves.emplace_back (asset.path, to + asset.path.substr (from.size ()));
         }
         else
         {
-            if (source.extension () != destination.extension ()) throw std::runtime_error ("Assets: " + from + " needs its extension");
-            if (needs_other_files (source))                      throw std::runtime_error ("Assets: " + from + " uses other files next to it: move its folder");
+            if (source.extension () != destination.extension ()) return "Assets: " + from + " needs its extension";
+            if (needs_other_files (source))                      return "Assets: " + from + " uses other files next to it: move its folder";
 
             moves.emplace_back (from, to);
         }
@@ -263,9 +254,28 @@ namespace engine
         {
             const Asset_Type type = asset_type_of (old_path);
 
-            if (type == Asset_Type::shader || (type == Asset_Type::other && !is_folder)) throw std::runtime_error ("Assets: " + old_path + " has to stay where it is");
-            if (type != asset_type_of (new_path))                                        throw std::runtime_error (std::string("Assets: a ") + (type == Asset_Type::scene ? "scene has to be in scenes/" : "prefab has to be in prefabs/"));
+            if (type == Asset_Type::shader || (type == Asset_Type::other && !is_folder)) return "Assets: " + old_path + " has to stay where it is";
+            if (type != asset_type_of (new_path))                                        return std::string("Assets: a ") + (type == Asset_Type::scene ? "scene has to be in scenes/" : "prefab has to be in prefabs/");
         }
+
+        return {};
+    }
+
+    std::string Asset_Paths::find_problem (const std::string & from, const std::string & to) const
+    {
+        std::vector< std::pair< std::string, std::string > > moves;
+
+        return plan_move (from, to, moves);
+    }
+
+    void Asset_Paths::move (const std::string & from, const std::string & to)
+    {
+        std::vector< std::pair< std::string, std::string > > moves;
+
+        if (const std::string problem = plan_move (from, to, moves); !problem.empty ()) throw std::runtime_error (problem);
+
+        const fs::path source = to_path (root + from), destination = to_path (root + to);
+        const bool     is_folder = fs::is_directory (source);
 
         fs::create_directories (destination.parent_path ());
         fs::rename             (source, destination);

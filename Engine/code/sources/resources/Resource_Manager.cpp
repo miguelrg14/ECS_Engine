@@ -5,6 +5,7 @@
 
 #include "../scene/Json_Archive.hpp"
 #include "core/Log.hpp"
+#include "core/Platform.hpp"
 #include "renderer/Model_Loader.hpp"
 #include "ui/Font.hpp"
 
@@ -51,7 +52,9 @@ namespace engine
         {
             Map renamed;
 
-            for (auto & [key, value] : map) renamed.emplace (follow_move (key, from, to), std::move(value));
+            // The ones that move first: a file that was at the new path and is gone does not keep its name.
+            for (auto & [key, value] : map) if (value && follow_move (key, from, to) != key) renamed.emplace (follow_move (key, from, to), std::move(value));
+            for (auto & [key, value] : map) if (value && follow_move (key, from, to) == key) renamed.emplace (key, std::move(value));
 
             map = std::move(renamed);
         }
@@ -254,6 +257,16 @@ namespace engine
         rename_keys (fonts,  from, to);
 
         file_times.clear ();                        // they are taken again
+    }
+
+    bool Resource_Manager::remove_file (const std::string & path)
+    {
+        // Never the folder of all the assets, nor something out of it.
+        if (path.empty () || path.find ("..") != std::string::npos) return false;
+
+        finish_loads ();                            // the workers have the files open
+
+        return platform::recycle (platform::from_utf8 (root + path));
     }
 
     void Resource_Manager::rename_material (const std::string & from, const std::string & to)

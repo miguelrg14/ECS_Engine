@@ -53,6 +53,22 @@ TEST (preferences_go_to_text_and_back)
     CHECK (read.recent_choices  == preferences.recent_choices);
 }
 
+TEST (favourite_folders_are_kept_by_project)
+{
+    Preferences preferences;
+
+    preferences.favourite_folders["C:/one"] = { "models/props", "" };
+    preferences.favourite_folders["C:/two"] = { "textures" };
+    preferences.asset_sort                  = "date";
+    preferences.asset_sort_backwards        = true;
+
+    const Preferences read = Preferences::from_text (preferences.to_text ());
+
+    CHECK (read.favourite_folders == preferences.favourite_folders);
+    CHECK (read.asset_sort == "date" && read.asset_sort_backwards);
+    CHECK (Preferences::from_text ("{ \"favourite_folders\": 3 }").favourite_folders.empty ());
+}
+
 TEST (a_wrong_preference_keeps_the_others)
 {
     const Preferences read = Preferences::from_text (R"({ "theme": 7, "scale": 9, "corners": "round", "less_motion": true, "recent_choices": [ 1 ] })");

@@ -47,6 +47,29 @@ namespace engine
         return asset;
     }
 
+    void offer_folder (const std::string & path)
+    {
+        if (!ImGui::BeginDragDropSource ()) return;
+
+        // "folder" alone is the one of the hierarchy, which carries an entity.
+        ImGui::SetDragDropPayload ("asset folder", path.data (), path.size ());
+        ImGui::Text ("Folder  %s", path.substr (path.find_last_of ('/') + 1).c_str ());
+        ImGui::EndDragDropSource ();
+    }
+
+    std::optional< std::string > accept_folder ()
+    {
+        std::optional< std::string > folder;
+
+        if (!ImGui::BeginDragDropTarget ()) return folder;
+
+        if (const ImGuiPayload * payload = ImGui::AcceptDragDropPayload ("asset folder")) folder.emplace (static_cast< const char * >(payload->Data), std::size_t(payload->DataSize));
+
+        ImGui::EndDragDropTarget ();
+
+        return folder;
+    }
+
     std::optional< Asset > get_dragged_asset ()
     {
         const ImGuiPayload * payload = ImGui::GetDragDropPayload ();

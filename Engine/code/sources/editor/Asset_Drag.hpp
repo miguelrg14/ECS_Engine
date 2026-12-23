@@ -6,6 +6,7 @@
 #include "editor/Asset_List.hpp"
 
 #include <optional>
+#include <string>
 
 namespace engine
 {
@@ -17,6 +18,10 @@ namespace engine
 
     /// The asset dropped on the last widget, if it is of that type.
     std::optional< Asset > accept_asset      (Asset_Type type);
+
+    /// The same with a folder of the assets.
+    void                         offer_folder  (const std::string & path);
+    std::optional< std::string > accept_folder ();
 
     /// The one being carried now, or dropped in this frame.
     std::optional< Asset > get_dragged_asset ();

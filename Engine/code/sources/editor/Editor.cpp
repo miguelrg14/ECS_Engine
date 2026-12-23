@@ -32,6 +32,7 @@
 #include <cmath>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <stdexcept>
 #include <unordered_set>
@@ -1021,24 +1022,81 @@ namespace engine
 
     void Editor::move_asset (const std::string & from, const std::string & to, std::function< void () > then)
     {
-        if (mode != Mode::editing) { log_warning ("Editor: stop the game before moving assets"); return; }
-
         if (from == to) return;
 
-        next_frame = [this, from, to, then = std::move(then)]
+        move_assets ({ { from, to } }, [then = std::move(then)] (const Moves & done) { if (then && !done.empty ()) then (); });
+    }
+
+    void Editor::move_assets (Moves moves, std::function< void (const Moves & done) > then)
+    {
+        if (mode != Mode::editing) { log_warning ("Editor: stop the game before moving assets"); return; }
+
+        if (moves.empty ()) return;
+
+        next_frame = [this, moves = std::move(moves), then = std::move(then)]
         {
             record_changes ();
 
-            const bool is_folder = std::filesystem::is_directory (platform::from_utf8 (resources.get_root () + from));
+            Moves               done;
+            std::vector< bool > folders;
 
-            resources.move_file (from, to);
+            for (const auto & [from, to] : moves)
+            {
+                std::error_code error;
+                const bool      is_folder = std::filesystem::is_directory (platform::from_utf8 (resources.get_root () + from), error);
 
-            scene.set_path      (follow_move (scene.get_path (), from, to));
+                try
+                {
+                    resources.move_file (from, to);
+                }
+                catch (const std::exception & exception)
+                {
+                    log_error ("Editor: %s", exception.what ());
+                    continue;
+                }
 
-            change_texts ([&] (const std::string & text) { return change_paths (text, from, to, is_folder); });
+                scene.set_path (follow_move (scene.get_path (), from, to));
 
-            if (then) then ();
+                done   .emplace_back (from, to);
+                folders.push_back    (is_folder);
+            }
+
+            if (done.empty ()) return;
+
+            change_texts ([&] (std::string text)
+            {
+                for (std::size_t i = 0; i < done.size (); ++i) text = change_paths (std::move(text), done[i].first, done[i].second, folders[i]);
+                return text;
+            });
+
+            if (then) then (done);
         };
+    }
+
+    bool Editor::create_scene_file (const std::string & path)
+    {
+        const std::filesystem::path file = platform::from_utf8 (resources.get_root () + path);
+        std::error_code             error;
+
+        if (std::filesystem::exists (file, error)) return false;
+
+        // The floor has it: if it is new, the library is written with it.
+        const auto names = resources.material_names ();
+
+        if (std::ranges::find (names, "plain") == names.end ())
+        {
+            plain_material (resources);
+
+            try                                      { resources.save_materials ("materials.json"); }
+            catch (const std::exception & exception) { log_error ("Editor: %s", exception.what ()); }
+        }
+
+        std::filesystem::create_directories (file.parent_path (), error);
+
+        std::ofstream output (file, std::ios::binary);
+        output << get_default_scene ();
+
+        return bool(output);
     }
 
     void Editor::rename_material (const std::string & from, const std::string & to, std::function< void () > then)

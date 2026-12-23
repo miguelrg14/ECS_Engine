@@ -154,6 +154,7 @@
     <ClInclude Include="..\code\headers\editor\Actions.hpp" />
     <ClInclude Include="..\code\headers\editor\Preferences.hpp" />
     <ClInclude Include="..\code\headers\editor\Scene_Folders.hpp" />
+    <ClInclude Include="..\code\headers\editor\Asset_Files.hpp" />
     <ClInclude Include="..\code\headers\animation\Model.hpp" />
     <ClInclude Include="..\code\headers\animation\Skeleton.hpp" />
     <ClInclude Include="..\code\headers\audio\Audio.hpp" />
@@ -276,6 +277,8 @@
     <ClCompile Include="..\code\sources\editor\Preferences.cpp" />
     <ClCompile Include="..\code\sources\editor\Palette_View.cpp" />
     <ClCompile Include="..\code\sources\editor\Scene_Folders.cpp" />
+    <ClCompile Include="..\code\sources\editor\Asset_Browser_Menus.cpp" />
+    <ClCompile Include="..\code\sources\editor\Asset_Files.cpp" />
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp" />
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp" />
     <ClCompile Include="..\code\sources\audio\Audio.cpp" />

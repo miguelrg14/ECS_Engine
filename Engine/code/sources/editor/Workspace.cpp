@@ -412,6 +412,14 @@ namespace engine
     void Workspace::new_scene  ()                         { protect_changes ("start a new scene",  [this]       { services.editor.create_scene (); }); }
     void Workspace::quit       ()                         { protect_changes ("close the editor",   [this]       { services.kernel.stop (); }); }
 
+    void Workspace::drop_files (std::vector< std::string > paths, const glm::vec2 & point)
+    {
+        if (!asset_browser || paths.empty ()) return;
+
+        asset_browser->drop_files (std::move(paths), point);
+        focus (Panel::assets);
+    }
+
     void Workspace::open_project ()
     {
         if (const auto folder = platform::pick_folder ("Open a project")) change_project (platform::to_utf8 (*folder));
@@ -567,6 +575,9 @@ namespace engine
             item ("edit.undo");
             item ("edit.redo");
             ImGui::Separator ();
+            item ("edit.cut");
+            item ("edit.copy");
+            item ("edit.paste");
             item ("edit.duplicate");
             item ("edit.group");
             item ("edit.focus", "Look at it");

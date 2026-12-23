@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,11 @@ namespace engine
 
         std::vector< std::string > recent_projects;         // absolute, UTF-8, the last one first
         std::vector< std::string > recent_choices;          // of the palette: "action:edit.undo", "asset:models/Fox.glb"
+
+        /// Of the file explorer. By project (its absolute path): a layout of the user must not change them.
+        std::map< std::string, std::vector< std::string > > favourite_folders;
+        std::string asset_sort           = "name";           // "name", "type", "date" or "size"
+        bool        asset_sort_backwards = false;
 
         std::string to_text () const;
 
