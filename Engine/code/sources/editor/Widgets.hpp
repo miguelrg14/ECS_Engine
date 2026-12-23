@@ -91,8 +91,8 @@ namespace engine::ui
     // ---- Groups
 
     /// A block with a coloured title that folds. Always call end_card. `more` becomes true when its
-    /// three dots are pressed; without it there are none.
-    bool begin_card  (const char * label, Icon icon, Tint tint, bool * more = nullptr);
+    /// three dots are pressed; without it there are none. `marked` puts a dot after the title.
+    bool begin_card  (const char * label, Icon icon, Tint tint, bool * more = nullptr, bool marked = false);
     void end_card    ();
 
     /// A window that can be docked, with its icon in the tab. Always call end_panel.

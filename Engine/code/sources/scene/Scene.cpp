@@ -3,7 +3,7 @@
 
 #include "scene/Scene.hpp"
 
-#include "Json_Archive.hpp"
+#include "Scene_File.hpp"
 #include "components/Name.hpp"
 #include "components/Scene_Tags.hpp"
 #include "components/Transform.hpp"
@@ -18,7 +18,8 @@
 #include <glm/matrix.hpp>
 
 #include <algorithm>
-#include <iterator>
+#include <charconv>
+#include <optional>
 #include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
@@ -27,246 +28,23 @@
 namespace engine
 {
 
-    namespace
-    {
-
-        const char * const scripts_key = "Scripts";
-
-        struct Context
-        {
-            Registry            & registry;
-            const Type_Registry & types;
-            Resource_Manager    * resources;
-            std::string           root;             // assets folder
-        };
-
-        /// Entities outside the file that it can refer to, with identifiers no file uses.
-        using Outside = std::unordered_map< Entity, int >;
-
-        // ------------------------------------------------------------------ Saving
-
-        Json components_to_json (const Context & context, Entity entity, const std::unordered_map< Entity, int > & ids)
-        {
-            const auto id_of = [&ids] (Entity other)
-            {
-                const auto found = ids.find (other);
-                return found != ids.end () ? found->second : -1;
-            };
-
-            Json components = Json::object ();
-
-            for (const Type_Registry::Component_Type & type : context.types.components ())
-            {
-                if (!type.has (context.registry, entity)) continue;
-
-                Json object = Json::object ();
-                Json_Writer writer (object, context.resources, id_of);
-                type.visit (context.registry, entity, writer);
-                components[type.name] = std::move(object);
-            }
-
-            if (const Script_Component * component = context.registry.try_get< Script_Component >(entity))
-            {
-                Json list = Json::array ();
-
-                for (const auto & script : component->scripts)
-                {
-                    const Type_Registry::Script_Type * type = script ? context.types.find_script (*script) : nullptr;
-
-                    if (!type) continue;                    // not registered: it cannot be loaded back
-
-                    Json object = { { "type", type->name } };
-                    Json_Writer writer (object, context.resources, id_of);
-                    type->visit (*script, writer);
-                    list.push_back (std::move(object));
-                }
-
-                components[scripts_key] = std::move(list);
-            }
-
-            return components;
-        }
-
-        /// Leaves in `components` only what is not the same in the prefab's root.
-        void keep_overrides (Json & components, const Json & prefab)
-        {
-            const Json & original = prefab.at ("entities").at (0).at ("components");
-
-            for (auto component = components.begin (); component != components.end (); )
-            {
-                if (!original.contains (component.key ())) { ++component; continue; }
-
-                const Json & same = original[component.key ()];
-
-                if (component->is_object ())
-                {
-                    for (auto field = component->begin (); field != component->end (); )
-                    {
-                        field = same.contains (field.key ()) && same[field.key ()] == field.value () ? component->erase (field) : std::next (field);
-                    }
-                }
-
-                const bool nothing_left = component->is_object () ? component->empty () : *component == same;
-
-                component = nothing_left ? components.erase (component) : std::next (component);
-            }
-        }
-
-        Json entities_to_json (const Context & context, const std::vector< Entity > & entities, bool as_prefab, const Outside & outside = {})
-        {
-            std::unordered_map< Entity, int > ids;
-
-            for (const Entity entity : entities) ids.emplace (entity, int(ids.size ()));
-
-            ids.insert (outside.begin (), outside.end ());
-
-            Json list = Json::array ();
-
-            for (const Entity entity : entities)
-            {
-                Json entry = { { "id", ids[entity] } };
-                Json components = components_to_json (context, entity, ids);
-
-                // The root of the prefab being saved is not a copy of itself.
-                const Prefab_Instance * instance = as_prefab && list.empty () ? nullptr : context.registry.try_get< Prefab_Instance >(entity);
-
-                if (instance)
-                {
-                    keep_overrides (components, read_json_file (context.root + instance->path));
-                    entry["prefab"] = instance->path;
-                }
-
-                entry["components"] = std::move(components);
-                list.push_back (std::move(entry));
-            }
-
-            return Json{ { "entities", std::move(list) } };
-        }
-
-        /// Entities in the file: skips Transient ones and what comes from inside a prefab.
-        std::vector< Entity > entities_to_save (Registry & registry)
-        {
-            std::vector< Entity > result;
-
-            const auto is_left_out = [&registry] (Entity entity)
-            {
-                if (registry.has< Transient >(entity)) return true;
-
-                const Transform * transform = registry.try_get< Transform >(entity);
-
-                for (int depth = 0; depth < 64 && transform && registry.valid (transform->parent); ++depth)
-                {
-                    const Entity parent = transform->parent;
-
-                    if (registry.has< Transient >(parent) || registry.has< Prefab_Instance >(parent)) return true;
-
-                    transform = registry.try_get< Transform >(parent);
-                }
-
-                return false;
-            };
-
-            registry.each ([&] (Entity entity) { if (!is_left_out (entity)) result.push_back (entity); });
-
-            return result;
-        }
-
-        // ------------------------------------------------------------------ Loading
-
-        std::vector< Entity > create_from_json (const Context & context, const Json & file, int depth, const Outside & outside = {});
-
-        void read_components (const Context & context, Entity entity, const Json & components, const std::unordered_map< int, Entity > & ids)
-        {
-            const auto entity_of = [&ids] (int id)
-            {
-                const auto found = ids.find (id);
-                return found != ids.end () ? found->second : null_entity;
-            };
-
-            for (const auto & [name, object] : components.items ())
-            {
-                if (name == scripts_key)
-                {
-                    if (!context.registry.has< Script_Component >(entity)) context.registry.add< Script_Component >(entity);
-
-                    std::vector< std::unique_ptr< Script > > scripts;
-
-                    for (const Json & item : object)
-                    {
-                        const std::string script_name = item.at ("type").get< std::string >();
-
-                        const Type_Registry::Script_Type * type = context.types.find_script (script_name);
-
-                        if (!type) { log_warning ("Scene: unknown script '%s'", script_name.c_str ()); continue; }
-
-                        Json_Reader reader (item, context.resources, entity_of);
-                        type->visit (*scripts.emplace_back (type->make ()), reader);
-                    }
-
-                    context.registry.get< Script_Component >(entity).scripts = std::move(scripts);
-                    continue;
-                }
-
-                const Type_Registry::Component_Type * type = context.types.find_component (name);
-
-                if (!type) { log_warning ("Scene: unknown component '%s'", name.c_str ()); continue; }
-
-                Json_Reader reader (object, context.resources, entity_of);
-                type->add   (context.registry, entity);
-                type->visit (context.registry, entity, reader);
-            }
-        }
-
-        Entity create_prefab (const Context & context, const std::string & path, int depth)
-        {
-            if (depth > 8) throw std::runtime_error ("Scene: prefab '" + path + "' contains itself");
-
-            const std::vector< Entity > entities = create_from_json (context, read_json_file (context.root + path), depth);
-
-            if (entities.empty ()) throw std::runtime_error ("Scene: prefab '" + path + "' has no entities");
-
-            context.registry.add< Prefab_Instance >(entities.front (), path);
-
-            return entities.front ();
-        }
-
-        std::vector< Entity > create_from_json (const Context & context, const Json & file, int depth, const Outside & outside)
-        {
-            // Create first and fill later: an entity can refer to one that comes after it.
-
-            std::unordered_map< int, Entity > ids;
-            std::vector< Entity >             entities;
-
-            for (const auto & [entity, id] : outside) ids.emplace (id, entity);
-
-            for (const Json & entry : file.at ("entities"))
-            {
-                const Entity entity = entry.contains ("prefab") ? create_prefab (context, entry["prefab"].get< std::string >(), depth + 1)
-                                                                : context.registry.create ();
-                entities.push_back (entity);
-                ids.emplace (entry.at ("id").get< int >(), entity);
-            }
-
-            std::size_t index = 0;
-
-            for (const Json & entry : file.at ("entities"))
-            {
-                read_components (context, entities[index++], entry.at ("components"), ids);
-            }
-
-            return entities;
-        }
-
-    }
-
     Scene::Scene (Registry & given_registry, Event_Bus & given_events, const Type_Registry & given_types, Resource_Manager * given_resources)
     :
         registry (given_registry ),
         events   (given_events   ),
         types    (given_types    ),
         path     (),
-        resources(given_resources)
+        resources(given_resources),
+        bases    (std::make_unique< Prefab_Bases >()),
+        files    (std::make_unique< Prefab_Files >())
     {
+    }
+
+    Scene::~Scene () = default;
+
+    Scene_Context Scene::get_context () const
+    {
+        return { registry, types, resources, full_path (""), *bases, *files };
     }
 
     std::string Scene::full_path (const std::string & file) const
@@ -276,7 +54,7 @@ namespace engine
 
     std::string Scene::to_text () const
     {
-        return to_pretty_text (entities_to_json ({ registry, types, resources, full_path ("") }, entities_to_save (registry), false));
+        return to_pretty_text (entities_to_json (get_context (), entities_to_save (registry)));
     }
 
     void Scene::from_text (const std::string & text)
@@ -291,7 +69,7 @@ namespace engine
 
         try
         {
-            create_from_json ({ registry, types, resources, full_path ("") }, json, 0);
+            create_from_json (get_context (), json, 0);
         }
         catch (const Json::exception & exception)
         {
@@ -303,14 +81,14 @@ namespace engine
 
     void Scene::save (const std::string & given_path) const
     {
-        write_json_file (full_path (given_path), entities_to_json ({ registry, types, resources, full_path ("") }, entities_to_save (registry), false));
+        write_json_file (full_path (given_path), entities_to_json (get_context (), entities_to_save (registry)));
 
         log_info ("Scene: saved %s", full_path (given_path).c_str ());
     }
 
     void Scene::load (const std::string & given_path)
     {
-        const std::string file = given_path;             // it can be a reference to `path`
+        const std::string file = resources ? resources->find_file (given_path) : given_path;
 
         from_text (read_json_file (full_path (file)).dump ());
 
@@ -319,31 +97,86 @@ namespace engine
         log_info ("Scene: loaded %s (%zu entities)", path.c_str (), registry.alive_count ());
     }
 
-    int Scene::position_of (Entity entity) const
+    std::vector< std::string > Scene::addresses_of (const std::vector< Entity > & entities) const
     {
-        const std::vector< Entity > entities = entities_to_save (registry);
-        const auto                  found    = std::ranges::find (entities, entity);
+        std::unordered_map< Entity, std::size_t > places;
+        for (const Entity entity : entities_to_save (registry)) places.emplace (entity, places.size ());
 
-        return found != entities.end () ? int(found - entities.begin ()) : -1;
-    }
+        std::vector< std::string > addresses;
 
-    Entity Scene::entity_at (int position) const
-    {
-        const std::vector< Entity > entities = entities_to_save (registry);
-
-        return position >= 0 && std::size_t(position) < entities.size () ? entities[std::size_t(position)] : null_entity;
-    }
-
-    std::vector< Entity > Scene::branch_of (Entity root) const
-    {
-        std::vector< Entity > branch { root };
-
-        for (std::size_t i = 0; i < branch.size (); ++i)
+        for (const Entity entity : entities)
         {
-            // A copy of another prefab inside this one brings its own children.
-            if (i > 0 && registry.has< Prefab_Instance >(branch[i])) continue;
+            const Prefab_Place place = place_of (registry, entity);
+            const auto         found = places.find (place.root);
 
-            for (const Entity child : children_of (registry, branch[i])) branch.push_back (child);
+            addresses.push_back (found == places.end () ? "" : std::to_string (found->second) + (place.id.empty () ? "" : "/" + place.id));
+        }
+
+        return addresses;
+    }
+
+    std::vector< Entity > Scene::entities_at (const std::vector< std::string > & addresses) const
+    {
+        const std::vector< Entity > entities = entities_to_save (registry);
+
+        std::vector< Entity > result;
+
+        for (const std::string & address : addresses)
+        {
+            std::size_t position = 0;
+            const auto  read     = std::from_chars (address.data (), address.data () + address.size (), position);
+
+            if (read.ec != std::errc{} || position >= entities.size ()) continue;
+
+            const std::string rest (read.ptr, address.data () + address.size ());
+
+            if (rest.empty ()) { result.push_back (entities[position]); continue; }
+
+            for (const auto & [id, entity] : parts_of (registry, entities[position])) if ("/" + id == rest) result.push_back (entity);
+        }
+
+        return result;
+    }
+
+    std::string Scene::address_of (Entity entity) const { return addresses_of ({ entity }).front (); }
+
+    Entity Scene::entity_at (const std::string & address) const
+    {
+        const std::vector< Entity > found = entities_at ({ address });
+
+        return found.empty () ? null_entity : found.front ();
+    }
+
+    std::vector< Entity > Scene::branch_of (Entity root, bool as_prefab) const
+    {
+        std::unordered_map< Entity, std::vector< Entity > > children;
+
+        registry.view< Transform >().each ([&] (Entity entity, const Transform & transform)
+        {
+            if (transform.parent != entity && !registry.has< Transient >(entity)) children[transform.parent].push_back (entity);
+        });
+
+        // Everything under it, except what comes with a copy of a prefab.
+
+        std::vector< Entity >        all { root }, branch { root };
+        std::unordered_set< Entity > instances;
+
+        if (!as_prefab && registry.has< Prefab_Instance >(root)) instances.insert (root);
+
+        for (std::size_t i = 0; i < all.size (); ++i)
+        {
+            auto & below = children[all[i]];
+            std::ranges::sort (below);
+
+            for (const Entity child : below)
+            {
+                all.push_back (child);
+
+                if (comes_with (registry, instances, child)) continue;
+
+                branch.push_back (child);
+                if (registry.has< Prefab_Instance >(child)) instances.insert (child);
+            }
         }
 
         return branch;
@@ -351,35 +184,261 @@ namespace engine
 
     Entity Scene::duplicate (Entity root)
     {
-        std::vector< Entity > branch { root };
+        const std::vector< Entity > branch = branch_of (root, false);
 
-        // The children of a prefab come with it.
-        if (!registry.has< Prefab_Instance >(root)) branch = branch_of (root);
+        std::unordered_set< Entity > inside (branch.begin (), branch.end ());
 
-        Outside outside;
+        Write_Options options;
 
         registry.each ([&] (Entity entity)
         {
-            if (std::ranges::find (branch, entity) == branch.end ()) outside.emplace (entity, 1'000'000 + int(outside.size ()));
+            if (!inside.contains (entity) && !comes_with (registry, inside, entity)) options.outside.emplace (entity, 1'000'000 + int(options.outside.size ()));
         });
 
-        const Context context { registry, types, resources, full_path ("") };
+        const Scene_Context context = get_context ();
 
-        return create_from_json (context, entities_to_json (context, branch, false, outside), 0, outside).front ();
+        return create_from_json (context, entities_to_json (context, branch, options), 0, options.outside).front ();
+    }
+
+    void Scene::write_prefab (Entity root, const std::string & prefab_path, Entity_Ids & ids) const
+    {
+        const Scene_Context         context = get_context ();
+        const std::vector< Entity > branch  = branch_of (root, true);
+
+        for (const Entity entity : branch)
+        {
+            const Prefab_Instance * inner = entity != root ? registry.try_get< Prefab_Instance >(entity) : nullptr;
+
+            if (inner && std::ranges::any_of (find_base (context, inner->path)->files, [&] (const auto & file) { return file.first == prefab_path; }))
+            {
+                throw std::runtime_error ("Scene: " + prefab_path + " cannot be inside itself");
+            }
+        }
+
+        Write_Options options;
+        options.as_prefab = true;
+        options.ids       = &ids;
+
+        Json file = entities_to_json (context, branch, options);
+
+        // Where a copy is and what it is called is its own: saving it does not change the ones of the prefab.
+
+        if (const Prefab_Instance * instance = registry.try_get< Prefab_Instance >(root); instance && instance->path == prefab_path)
+        {
+            const Json & before = find_base (context, prefab_path)->parts.front ().components;
+            Json       & now    = file["entities"][0]["components"];
+
+            if (before.contains ("Name")) now["Name"] = before["Name"];
+
+            if (before.contains ("Transform") && now.contains ("Transform"))
+            {
+                for (const char * const field : { "position", "rotation" }) now["Transform"][field] = before["Transform"][field];
+            }
+        }
+
+        write_json_file (full_path (prefab_path), file);
+
+        log_info ("Scene: saved prefab %s", prefab_path.c_str ());
     }
 
     void Scene::save_prefab (Entity root, const std::string & prefab_path) const
     {
-        write_json_file (full_path (prefab_path), entities_to_json ({ registry, types, resources, full_path ("") }, branch_of (root), true));
+        Entity_Ids ids;
+        write_prefab (root, prefab_path, ids);
+    }
 
-        log_info ("Scene: saved prefab %s", prefab_path.c_str ());
+    bool Scene::make_prefab (Entity root, const std::string & prefab_path)
+    {
+        const Scene_Context context = get_context ();
+
+        // What the other copies had of their own is what was not the same as in the prefab before this change.
+
+        Prefab_Bases before;
+
+        registry.view< Prefab_Instance >().each ([&] (const Prefab_Instance & instance)
+        {
+            if (!before.contains (instance.path)) before.emplace (instance.path, find_base (context, instance.path));
+        });
+
+        const bool is_used = std::ranges::any_of (before, [&] (const auto & entry)
+        {
+            return std::ranges::any_of (entry.second->files, [&] (const auto & file) { return file.first == prefab_path; });
+        });
+
+        const std::vector< Entity > branch = branch_of (root, true);
+
+        Entity_Ids ids;
+        write_prefab (root, prefab_path, ids);
+
+        const Prefab_Place place = place_of (registry, root);
+
+        // Inside a copy of another prefab, only what is already a prefab can go on being one.
+
+        if (!place.id.empty () && !registry.has< Prefab_Instance >(root)) return false;
+
+        std::vector< std::pair< Entity, std::string > > parts;
+
+        for (const Entity entity : branch)
+        {
+            if (entity == root) continue;
+
+            const std::string key = (place.id.empty () ? "" : place.id + "/") + std::to_string (ids.at (entity));
+
+            parts.emplace_back (entity, key);
+
+            if (!registry.has< Prefab_Instance >(entity)) continue;
+
+            for (const auto & [inner, part] : parts_of (registry, entity)) parts.emplace_back (part, key + "/" + inner);
+        }
+
+        for (const auto & [entity, id] : parts)
+        {
+            if (Prefab_Part * part = registry.try_get< Prefab_Part >(entity)) *part = { place.root, id };
+            else                                                               registry.add< Prefab_Part >(entity, place.root, id);
+        }
+
+        if (Prefab_Instance * instance = registry.try_get< Prefab_Instance >(root)) instance->path = prefab_path;
+        else                                                                         registry.add< Prefab_Instance >(root, prefab_path);
+
+        if (!is_used) return false;
+
+        Write_Options options;
+        options.pinned = &before;
+        options.fresh  = root;
+
+        from_text (to_pretty_text (entities_to_json (context, entities_to_save (registry), options)));
+        return true;
+    }
+
+    void Scene::revert_to_prefab (Entity instance)
+    {
+        if (!registry.has< Prefab_Instance >(instance)) return;
+
+        // What was added to it goes away with the rest of the changes.
+
+        std::unordered_set< Entity > added;
+        const Prefab_Place           place = place_of (registry, instance);
+
+        for (const Entity entity : branch_of (instance, false))
+        {
+            if (entity != instance && place_of (registry, entity).root != place.root) added.insert (entity);
+        }
+
+        std::vector< Entity > entities = entities_to_save (registry);
+        std::erase_if (entities, [&] (Entity entity) { return added.contains (entity); });
+
+        Write_Options options;
+        options.reverted = instance;
+
+        from_text (to_pretty_text (entities_to_json (get_context (), entities, options)));
+    }
+
+    void Scene::unpack (Entity instance)
+    {
+        // A nested one belongs to the prefab that has it.
+        if (!registry.has< Prefab_Instance >(instance) || is_prefab_part (registry, instance)) return;
+
+        std::vector< Entity > group;
+        for (const auto & [id, entity] : parts_of (registry, instance)) group.push_back (entity);
+
+        release_parts (registry, group);
+        registry.remove< Prefab_Instance >(instance);
+    }
+
+    namespace
+    {
+
+        /// The part of the outer prefab that an entity is, and the copy where it is.
+        struct Origin
+        {
+            Entity                               instance = null_entity;
+            std::shared_ptr< const Prefab_Base > base;
+            const Prefab_Base::Part            * part     = nullptr;           // null if it does not come from a prefab
+        };
+
+        Origin find_origin (const Scene_Context & context, Entity entity)
+        {
+            const Prefab_Place      place    = place_of (context.registry, entity);
+            const Prefab_Instance * instance = context.registry.try_get< Prefab_Instance >(place.root);
+
+            if (!instance) return {};
+
+            Origin origin { place.root, find_base (context, instance->path), nullptr };
+
+            if (const auto found = origin.base->places.find (place.id); found != origin.base->places.end ()) origin.part = &origin.base->parts[std::size_t(found->second)];
+
+            return origin;
+        }
+
+    }
+
+    std::vector< std::string > Scene::differences_of (Entity entity) const
+    {
+        const Scene_Context context = get_context ();
+        const Origin        origin  = find_origin (context, entity);
+
+        if (!origin.part) return {};
+
+        Prefab_Difference difference = find_difference (context, entity, origin.instance, *origin.base, *origin.part, [] (Entity ) { return 0; });
+
+        // Every copy is in a different place.
+        if (entity == origin.instance && difference.components.contains ("Transform"))
+        {
+            Json & transform = difference.components["Transform"];
+            for (const char * const field : { "position", "rotation", "parent" }) transform.erase (field);
+            if (transform.empty ()) difference.components.erase ("Transform");
+        }
+
+        std::vector< std::string > names;
+        for (const auto & [name, object] : difference.components.items ()) names.push_back (name);
+        for (const Json & name : difference.removed)                       names.push_back (name.get< std::string >());
+
+        return names;
+    }
+
+    void Scene::revert_component (Entity entity, const std::string & type)
+    {
+        const Scene_Context context = get_context ();
+        const Origin        origin  = find_origin (context, entity);
+
+        if (!origin.part) return;
+
+        const Type_Registry::Component_Type * component = types.find_component (type);
+
+        const std::optional< Transform > before = entity == origin.instance && type == "Transform" ? std::optional(registry.get< Transform >(entity)) : std::nullopt;
+
+        if (component && component->has (registry, entity))                  component->remove (registry, entity);
+        if (!component && registry.has< Script_Component >(entity))         registry.remove< Script_Component >(entity);
+
+        if (origin.part->components.contains (type))
+        {
+            std::unordered_map< int, Entity > parts { { 0, origin.instance } };
+
+            for (const auto & [id, part] : parts_of (registry, origin.instance))
+            {
+                if (const auto found = origin.base->places.find (id); found != origin.base->places.end ()) parts.emplace (found->second, part);
+            }
+
+            read_components (context, entity, Json{ { type, origin.part->components[type] } }, [&] (int place)
+            {
+                const auto found = parts.find (place);
+                return found != parts.end () ? found->second : null_entity;
+            });
+        }
+
+        if (!before) return;
+
+        Transform & transform = registry.get< Transform >(entity);
+        transform.position = before->position;
+        transform.rotation = before->rotation;
+        transform.parent   = before->parent;
     }
 
     Entity Scene::instantiate (const std::string & prefab)
     {
         try
         {
-            return create_prefab ({ registry, types, resources, full_path ("") }, prefab, 0);
+            return create_prefab (get_context (), prefab, 0);
         }
         catch (const Json::exception & exception)
         {
@@ -391,7 +450,7 @@ namespace engine
     {
 
         /// Visits a component of the entity, or one of its scripts. False if it has none with that name.
-        bool visit_type (const Context & context, Entity entity, const std::string & name, Archive & archive)
+        bool visit_type (const Scene_Context & context, Entity entity, const std::string & name, Archive & archive)
         {
             const Type_Registry::Component_Type * component = context.types.find_component (name);
 
@@ -415,7 +474,7 @@ namespace engine
         }
 
         /// Its fields. The entities it refers to are written as their index.
-        Json fields_of (const Context & context, Entity entity, const std::string & type)
+        Json fields_of (const Scene_Context & context, Entity entity, const std::string & type)
         {
             Json object = Json::object ();
             Json_Writer writer (object, context.resources, [&context] (Entity other) { return context.registry.valid (other) ? int(entity::index_of (other)) : -1; });
@@ -480,14 +539,14 @@ namespace engine
     {
         const auto [type, field] = split_path (property);
 
-        const Json object = fields_of ({ registry, types, resources, full_path ("") }, entity, type);
+        const Json object = fields_of (get_context (), entity, type);
 
         return field.empty () ? object.dump () : field_of (object, field).dump ();
     }
 
     void Scene::set_property (Entity entity, const std::string & property, const std::string & value)
     {
-        const Context context { registry, types, resources, full_path ("") };
+        const Scene_Context context = get_context ();
 
         const auto [type, field] = split_path (property);
 
@@ -503,6 +562,74 @@ namespace engine
         });
 
         visit_type (context, entity, type, reader);
+    }
+
+    std::string Scene::values_of (Entity entity) const
+    {
+        return components_to_json (get_context (), entity, [this] (Entity other) { return registry.valid (other) ? int(entity::index_of (other)) : -1; }).dump ();
+    }
+
+    void Scene::share_changes (Entity entity, const std::string & before_text, const std::vector< Entity > & others)
+    {
+        const std::string now_text = values_of (entity);
+
+        if (now_text == before_text) return;
+
+        const Scene_Context context = get_context ();
+        const Json          now     = Json::parse (now_text), before = Json::parse (before_text);
+
+        std::unordered_map< int, Entity > by_index;
+        registry.each ([&] (Entity other) { by_index.emplace (int(entity::index_of (other)), other); });
+
+        const auto share = [&] (const std::string & type, const Json & values, const Json & old)
+        {
+            const Json names = changed_fields (values, old);
+
+            if (names.empty ()) return;
+
+            for (const Entity other : others)
+            {
+                if (other == entity || !registry.valid (other)) continue;
+
+                Json        theirs = Json::object ();
+                Json_Writer writer (theirs, resources);
+
+                if (!visit_type (context, other, type, writer)) continue;
+
+                Json change = take_fields (values, names);
+
+                for (auto & [name, value] : change.items ())
+                {
+                    // One axis of a position. Not of a rotation: its four numbers go together.
+                    const bool by_parts = value.is_array () && (value.size () == 2 || value.size () == 3) && value[0].is_number ()
+                                       && old   .contains (name) && old   [name].size () == value.size ()
+                                       && theirs.contains (name) && theirs[name].size () == value.size ();
+
+                    if (by_parts) for (std::size_t i = 0; i < value.size (); ++i) if (value[i] == old[name][i]) value[i] = theirs[name][i];
+                }
+
+                Json_Reader reader (change, resources, [&] (int index)
+                {
+                    const auto found = by_index.find (index);
+                    return found != by_index.end () ? found->second : null_entity;
+                });
+
+                visit_type (context, other, type, reader);
+            }
+        };
+
+        for (const auto & [name, values] : now.items ())
+        {
+            if (!before.contains (name)) continue;
+
+            if (!values.is_array ()) { share (name, values, before[name]); continue; }
+
+            // The scripts.
+            for (std::size_t i = 0; i < std::min (values.size (), before[name].size ()); ++i)
+            {
+                if (values[i]["type"] == before[name][i]["type"]) share (values[i]["type"].get< std::string >(), values[i], before[name][i]);
+            }
+        }
     }
 
     Entity Scene::find (const std::string & name) const
@@ -533,6 +660,23 @@ namespace engine
         return children;
     }
 
+    std::vector< Entity > everything_under (Registry & registry, Entity root)
+    {
+        std::unordered_map< Entity, std::vector< Entity > > children;
+
+        registry.view< Transform >().each ([&] (Entity entity, const Transform & transform) { if (transform.parent != null_entity) children[transform.parent].push_back (entity); });
+
+        std::vector< Entity        > branch { root };
+        std::unordered_set< Entity > seen   { root };
+
+        for (std::size_t i = 0; i < branch.size (); ++i)
+        {
+            for (const Entity child : children[branch[i]]) if (seen.insert (child).second) branch.push_back (child);
+        }
+
+        return branch;
+    }
+
     void set_parent (Registry & registry, Entity child, Entity parent)
     {
         Transform * transform = registry.try_get< Transform >(child);
@@ -543,6 +687,18 @@ namespace engine
         for (Entity ancestor = parent; registry.has< Transform >(ancestor); ancestor = registry.get< Transform >(ancestor).parent)
         {
             if (ancestor == child) return;
+        }
+
+        // The parts of a prefab are always under its root: one that goes out is no longer a part.
+
+        if (is_prefab_part (registry, child))
+        {
+            const Entity root  = place_of (registry, child).root;
+            Entity       above = parent;
+
+            for (int depth = 0; depth < 64 && above != root && registry.has< Transform >(above); ++depth) above = registry.get< Transform >(above).parent;
+
+            if (above != root) release_parts (registry, everything_under (registry, child));
         }
 
         const Transform * new_parent = registry.try_get< Transform >(parent);
@@ -561,15 +717,7 @@ namespace engine
 
     void destroy_branch (Registry & registry, Entity root)
     {
-        std::vector< Entity         > branch { root };
-        std::unordered_set< Entity  > seen   { root };
-
-        for (std::size_t i = 0; i < branch.size (); ++i)
-        {
-            for (const Entity child : children_of (registry, branch[i])) if (seen.insert (child).second) branch.push_back (child);
-        }
-
-        for (const Entity entity : branch) if (registry.valid (entity)) registry.destroy (entity);
+        for (const Entity entity : everything_under (registry, root)) if (registry.valid (entity)) registry.destroy (entity);
     }
 
 }

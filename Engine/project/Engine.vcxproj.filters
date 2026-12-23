@@ -261,6 +261,9 @@
     <ClInclude Include="..\code\headers\resources\Resource_Manager.hpp">
       <Filter>code\headers\resources</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\resources\Asset_Paths.hpp">
+      <Filter>code\headers\resources</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\scripting\Script.hpp">
       <Filter>code\headers\scripting</Filter>
     </ClInclude>
@@ -328,6 +331,9 @@
       <Filter>code\headers\scene</Filter>
     </ClInclude>
     <ClInclude Include="..\code\sources\scene\Json_Archive.hpp">
+      <Filter>code\sources\scene</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\scene\Scene_File.hpp">
       <Filter>code\sources\scene</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\editor\Editor.hpp">
@@ -506,6 +512,9 @@
     <ClCompile Include="..\code\sources\resources\Resource_Manager.cpp">
       <Filter>code\sources\resources</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\sources\resources\Asset_Paths.cpp">
+      <Filter>code\sources\resources</Filter>
+    </ClCompile>
     <ClCompile Include="..\code\sources\scripting\Script.cpp">
       <Filter>code\sources\scripting</Filter>
     </ClCompile>
@@ -558,6 +567,9 @@
       <Filter>code\sources\scene</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\scene\Scene.cpp">
+      <Filter>code\sources\scene</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scene\Scene_File.cpp">
       <Filter>code\sources\scene</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\editor\Editor.cpp">

@@ -6,6 +6,9 @@
 #include "ecs/Registry.hpp"
 #include "editor/Workspace.hpp"
 
+#include <string>
+#include <vector>
+
 namespace engine
 {
 
@@ -21,6 +24,7 @@ namespace engine
         Asset_Browser   & assets;
         Thumbnails      & thumbnails;
 
+        std::vector< Entity > others;               // the rest of what is selected: they change with it
         char filter[64] {};                         // of the menu that adds components
 
     public:
@@ -39,6 +43,7 @@ namespace engine
 
         void draw_entity       (Entity entity);
         void draw_header       (Entity entity);
+        void draw_prefab       (Entity entity);
         void draw_components   (Entity entity);
         void draw_scripts      (Entity entity);
         void draw_add_menu     (Entity entity);

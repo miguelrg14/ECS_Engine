@@ -99,6 +99,8 @@
     <ClCompile Include="..\code\Test_Interface.cpp" />
     <ClCompile Include="..\code\Test_Project.cpp" />
     <ClCompile Include="..\code\Test_Ui.cpp" />
+    <ClCompile Include="..\code\Test_Prefab.cpp" />
+    <ClCompile Include="..\code\Test_Assets.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Engine\project\Engine.vcxproj">

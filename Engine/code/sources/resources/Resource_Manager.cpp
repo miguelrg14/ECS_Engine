@@ -39,6 +39,23 @@ namespace engine
 
         bool is_gltf (const std::string & path) { return path.ends_with (".glb") || path.ends_with (".gltf"); }
 
+        std::string with_slash (std::string folder)
+        {
+            if (!folder.empty () && folder.back () != '/' && folder.back () != '\\') folder += '/';
+            return folder;
+        }
+
+        /// What is loaded, with its new path.
+        template< typename Map >
+        void rename_keys (Map & map, const std::string & from, const std::string & to)
+        {
+            Map renamed;
+
+            for (auto & [key, value] : map) renamed.emplace (follow_move (key, from, to), std::move(value));
+
+            map = std::move(renamed);
+        }
+
         template< typename Map, typename T >
         std::string key_of (const Map & map, const T & asset)
         {
@@ -59,9 +76,9 @@ namespace engine
 
     Resource_Manager::Resource_Manager (std::string assets_folder)
     :
-        root(std::move(assets_folder))
+        root (with_slash (std::move(assets_folder))),
+        paths(root)
     {
-        if (!root.empty () && root.back () != '/' && root.back () != '\\') root += '/';
     }
 
     std::shared_ptr< Shader > Resource_Manager::shader (const std::string & name)
@@ -82,6 +99,8 @@ namespace engine
         auto & cache = textures[std::size_t(use)];
 
         if (auto found = cache.find (path); found != cache.end ()) return found->second;
+
+        if (const std::string now = find_file (path); now != path) return texture (now, use);
 
         if (is_gltf (path))
         {
@@ -160,11 +179,13 @@ namespace engine
     {
         if (auto found = meshes.find (path); found != meshes.end ()) return found->second;
 
-        if (is_gltf (path)) return meshes.emplace (path, model (path)->mesh).first->second;
-
         if (path == "cube" ) return meshes.emplace (path, Mesh::create_cube  ()   ).first->second;
         if (path == "plane") return meshes.emplace (path, Mesh::create_plane (1.f)).first->second;
         if (path == "sphere") return meshes.emplace (path, Mesh::create_sphere ()).first->second;
+
+        if (const std::string now = find_file (path); now != path) return mesh (now);
+
+        if (is_gltf (path)) return meshes.emplace (path, model (path)->mesh).first->second;
 
         return meshes.emplace (path, load_obj (root + path)).first->second;
     }
@@ -179,12 +200,16 @@ namespace engine
     {
         if (auto found = models.find (path); found != models.end ()) return found->second;
 
+        if (const std::string now = find_file (path); now != path) return model (now);
+
         return models.emplace (path, load_gltf (root + path)).first->second;
     }
 
     std::shared_ptr< Sound > Resource_Manager::sound (const std::string & path)
     {
         if (auto found = sounds.find (path); found != sounds.end ()) return found->second;
+
+        if (const std::string now = find_file (path); now != path) return sound (now);
 
         return sounds.emplace (path, Sound::from_file (root + path)).first->second;
     }
@@ -193,6 +218,8 @@ namespace engine
     {
         if (auto found = fonts.find (path); found != fonts.end ()) return found->second;
 
+        if (const std::string now = find_file (path); now != path) return font (now);
+
         return fonts.emplace (path, Font::from_file (root + path)).first->second;
     }
 
@@ -200,12 +227,44 @@ namespace engine
     {
         if (auto found = materials.find (name); found != materials.end ()) return found->second;
 
+        // With the name it had before.
+        if (const std::string now = paths.find_material (name); !now.empty () && materials.contains (now)) return materials.at (now);
+
         throw std::runtime_error ("Resources: no material '" + name + "'");
     }
 
     void Resource_Manager::add_material (const std::string & name, std::shared_ptr< Material > material)
     {
         materials[name] = std::move(material);
+    }
+
+    void Resource_Manager::move_file (const std::string & from, const std::string & to)
+    {
+        finish_loads ();                            // the workers have the files open
+
+        paths.move (from, to);
+
+        for (auto & cache : textures) rename_keys (cache, from, to);
+
+        rename_keys (meshes, from, to);
+        rename_keys (models, from, to);
+        rename_keys (sounds, from, to);
+        rename_keys (fonts,  from, to);
+
+        file_times.clear ();                        // they are taken again
+    }
+
+    void Resource_Manager::rename_material (const std::string & from, const std::string & to)
+    {
+        if (to.empty () || materials.contains (to)) throw std::runtime_error ("Resources: there is already a material '" + to + "'");
+
+        const auto material = materials.extract (from);
+
+        if (material.empty ()) throw std::runtime_error ("Resources: no material '" + from + "'");
+
+        materials.emplace      (to, material.mapped ());
+        paths.rename_material  (from, to);
+        save_materials         ("materials.json");
     }
 
     void Resource_Manager::load_materials (const std::string & path)

@@ -171,8 +171,8 @@ TEST (duplicate_copies_the_branch_and_keeps_outside_references)
     CHECK (children_of (registry, copy).size () == 1);
     CHECK (children_of (registry, house).size () == 2);
 
-    CHECK (scene.entity_at (scene.position_of (copy)) == copy);
-    CHECK (scene.position_of (null_entity) == -1);
+    CHECK (scene.entity_at (scene.address_of (copy)) == copy);
+    CHECK (scene.address_of (null_entity).empty ());
 }
 
 TEST (set_parent_keeps_the_place_in_the_world)
@@ -201,4 +201,81 @@ TEST (set_parent_keeps_the_place_in_the_world)
 
     set_parent (registry, parent, child);                       // a loop: refused
     CHECK (registry.get< Transform >(parent).parent == null_entity);
+}
+
+TEST (what_is_selected_together_follows_the_handles)
+{
+    const auto near = [] (const glm::vec3 & a, const glm::vec3 & b) { return glm::distance (a, b) < 1e-4f; };
+
+    const glm::mat4 world (1.f);
+
+    Transform leader, other;
+    leader.position = { 1.f, 0.f, 0.f };
+    other .position = { 3.f, 0.f, 0.f };
+    other .scale    = glm::vec3(2.f);
+
+    Transform moved = leader;
+    moved.position.y = 5.f;
+    CHECK (near (Gizmo::follow (leader, moved, world, other, world).position, { 3.f, 5.f, 0.f }));
+
+    // It turns around the one that has the handles.
+
+    Transform turned = leader;
+    turned.set_euler_degrees ({ 0.f, 90.f, 0.f });
+
+    const Transform around = Gizmo::follow (leader, turned, world, other, world);
+    CHECK (near (around.position, { 1.f, 0.f, -2.f }));
+    CHECK (near (around.get_forward (), { -1.f, 0.f, 0.f }));
+    CHECK (near (around.scale, glm::vec3(2.f)));
+
+    Transform grown = leader;
+    grown.scale = glm::vec3(3.f);
+
+    const Transform bigger = Gizmo::follow (leader, grown, world, other, world);
+    CHECK (near (bigger.position, { 7.f, 0.f, 0.f }));
+    CHECK (near (bigger.scale, glm::vec3(6.f)));
+
+    // Inside a parent that is turned, the place in the world is the same.
+
+    Transform parent;
+    parent.set_euler_degrees ({ 0.f, 90.f, 0.f });
+    parent.position = { 0.f, 0.f, 4.f };
+
+    const glm::mat4 inside = parent.get_local_matrix ();
+
+    Transform child = other;
+    child.position = glm::vec3(glm::inverse (inside) * glm::vec4(3.f, 0.f, 0.f, 1.f));
+
+    const Transform result = Gizmo::follow (leader, turned, world, child, inside);
+    CHECK (near (glm::vec3(inside * glm::vec4(result.position, 1.f)), { 1.f, 0.f, -2.f }));
+}
+
+TEST (changes_are_given_to_what_is_selected_together)
+{
+    Registry      registry;
+    Event_Bus     events;
+    Type_Registry types;
+    register_engine_types (types);
+    Scene scene (registry, events, types);
+
+    std::vector< Entity > entities;
+
+    for (int i = 0; i < 3; ++i)
+    {
+        entities.push_back (registry.create ());
+        registry.add< Transform >(entities.back ()).position = { float(i), float(i), 0.f };
+        if (i < 2) registry.add< Rigid_Body >(entities.back ()).friction = float(i);
+    }
+
+    const std::string before = scene.values_of (entities[0]);
+
+    registry.get< Transform  >(entities[0]).position.y = 8.f;
+    registry.get< Rigid_Body >(entities[0]).mass       = 5.f;
+
+    scene.share_changes (entities[0], before, entities);
+
+    CHECK (registry.get< Transform  >(entities[2]).position == glm::vec3(2.f, 8.f, 0.f));      // only that axis
+    CHECK (registry.get< Rigid_Body >(entities[1]).mass     == 5.f);
+    CHECK (registry.get< Rigid_Body >(entities[1]).friction == 1.f);
+    CHECK (!registry.has< Rigid_Body >(entities[2]));
 }

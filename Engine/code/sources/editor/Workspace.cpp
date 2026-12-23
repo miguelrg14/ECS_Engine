@@ -19,6 +19,7 @@
 #include "core/Log.hpp"
 #include "core/Log_History.hpp"
 #include "core/Platform.hpp"
+#include "core/Profiler.hpp"
 #include "core/Project.hpp"
 #include "ecs/Registry.hpp"
 #include "editor/Editor.hpp"
@@ -194,6 +195,8 @@ namespace engine
             if (panel_to_focus == int(i)) { ImGui::SetNextWindowFocus (); panel_to_focus = -1; }
 
             ImGui::SetNextWindowSize ({ ui::em () * 26.f, ui::em () * 30.f }, ImGuiCond_FirstUseEver);
+
+            const Profile_Scope scope (panels[i].name);
 
             switch (panel)
             {
@@ -472,7 +475,9 @@ namespace engine
             if (ui::menu_item (Icon::redo,   Tint::orange, "Redo",       "Ctrl+Y", false, editor.can_redo ())) editor.redo ();
             ImGui::Separator ();
             if (ui::menu_item (Icon::copy,   Tint::blue,   "Duplicate",  "Ctrl+D", false, some)) editor.duplicate ();
+            if (ui::menu_item (Icon::folder, Tint::yellow, "Group",      "Ctrl+G", false, some)) editor.group ();
             if (ui::menu_item (Icon::target, Tint::yellow, "Look at it", "F",      false, some)) editor.focus ();
+            if (ui::menu_item (Icon::expand, Tint::teal,   "Select all", "Ctrl+A")) editor.select_all ();
             if (ui::menu_item (Icon::trash,  Tint::red,    "Delete",     "Del",    false, some)) editor.remove_selected ();
             ImGui::EndMenu ();
         }
@@ -1083,8 +1088,8 @@ namespace engine
 
             group ("Game", { { "F2", "Play and stop" }, { "F3", "Pause and continue" }, { "F1", "The game in the whole window, and back" } });
             group ("Camera", { { "Right button", "Look around" }, { "+ W A S D", "Fly" }, { "+ E, Q", "Up, down" }, { "+ Shift", "Faster" }, { "Wheel", "Closer, further" }, { "F", "Look at what is selected" }, { "Compass", "Look from one side" } });
-            group ("Objects", { { "Click", "Select" }, { "W, E, R", "Move, rotate, scale" }, { "Ctrl while dragging", "In steps, or without them" }, { "Ctrl+D", "Duplicate" }, { "Del", "Delete" }, { "Ctrl+Z, Ctrl+Y", "Undo, redo" } });
-            group ("Hierarchy", { { "Arrows", "Move, fold and unfold" }, { "Enter", "Rename" }, { "Double click", "Look at it" }, { "Drag", "Put inside another one" } });
+            group ("Objects", { { "Click", "Select" }, { "Drag, or Ctrl+click", "Select several" }, { "Ctrl+A", "Select all" }, { "Ctrl+G", "Group" }, { "W, E, R", "Move, rotate, scale" }, { "Ctrl while dragging", "In steps, or without them" }, { "Ctrl+D", "Duplicate" }, { "Del", "Delete" }, { "Ctrl+Z, Ctrl+Y", "Undo, redo" } });
+            group ("Hierarchy", { { "Arrows", "Move, fold and unfold" }, { "Enter", "Rename" }, { "Double click", "Look at it" }, { "Shift+click", "Select from one to another" }, { "Drag", "Put inside another one" } });
             group ("Windows", { { "Drag a tab", "Move it, dock it or take it out" }, { "Key left of 1", "Console" }, { "Ctrl+N, Ctrl+S", "New scene, save" }, { "Double click a value", "Write it" } });
         }
 

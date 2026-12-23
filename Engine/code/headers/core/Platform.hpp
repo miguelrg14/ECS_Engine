@@ -23,6 +23,9 @@ namespace engine::platform
     /// Opens a folder in the file explorer.
     void show_folder (const std::filesystem::path & folder);
 
+    /// Sends a file or a folder to the recycle bin. False if it could not.
+    bool recycle (const std::filesystem::path & path);
+
     std::string           to_utf8   (const std::filesystem::path & path);
     std::filesystem::path from_utf8 (const std::string & text);
 

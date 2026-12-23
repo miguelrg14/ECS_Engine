@@ -6,8 +6,8 @@
 #include "ecs/Registry.hpp"
 #include "editor/Workspace.hpp"
 
+#include <string>
 #include <unordered_set>
-#include <utility>
 #include <vector>
 
 namespace engine
@@ -34,7 +34,9 @@ namespace engine
         Entity                      renamed       = null_entity;
         bool                        rename_starts = false;
         char                        new_name[128] {};
-        std::pair< Entity, Entity > moved { null_entity, null_entity };         // child and its new parent
+        std::vector< Entity >       moved;                                      // the ones that were dropped somewhere
+        Entity                      moved_to      = null_entity;
+        Entity                      range_start   = null_entity;                // the last one that was clicked without Shift
         Entity                      revealed      = null_entity;                // the last one that was selected from outside
         bool                        scrolls       = false;
         float                       spacing       = 0.f;                        // of the menus: the rows have none
@@ -54,7 +56,12 @@ namespace engine
         void move_with_keys ();
         void accept_drop  (Entity parent);
         void start_rename (Entity entity);
+        void click        (Entity entity);
+        void draw_prefab_menu (Entity entity);
     };
+
+    /// "prefabs/red_car.json" for "Red car", or with a number after it if there is one.
+    std::string find_free_prefab_path (const std::string & assets_folder, const std::string & name, const std::string & folder = "prefabs");
 
     /// The items of the menus that create objects, inside `parent` if there is one.
     void draw_create_menu (Editor_Services & services, Entity parent = null_entity);

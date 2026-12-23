@@ -76,6 +76,26 @@ namespace engine
         ImGui::DestroyContext      ();
     }
 
+    void Debug_UI_System::set_selection (const std::vector< Entity > & entities)
+    {
+        std::vector< Entity > chosen;                       // `entities` can be the selection itself
+        is_in_selection.clear ();
+
+        for (const Entity entity : entities) if (registry.valid (entity) && is_in_selection.insert (entity).second) chosen.push_back (entity);
+
+        selection = std::move(chosen);
+        ++selections;
+    }
+
+    void Debug_UI_System::toggle_selected (Entity entity)
+    {
+        std::vector< Entity > chosen = selection;
+
+        if (!std::erase (chosen, entity)) chosen.push_back (entity);
+
+        set_selection (chosen);
+    }
+
     void Debug_UI_System::initialize ()
     {
         if (initialized) return;

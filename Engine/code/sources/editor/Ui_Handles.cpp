@@ -52,7 +52,7 @@ namespace engine
         if (item && !item->placed) drag = Drag{ entity, item->rect, { mouse.x, mouse.y }, { 0, 0 }, false };
     }
 
-    bool Ui_Handles::update (Registry & registry, Entity entity, const Ui_Screen & screen, const View_Area & area, bool can_start)
+    bool Ui_Handles::update (Registry & registry, Entity entity, const std::vector< Entity > & together, const Ui_Screen & screen, const View_Area & area, bool can_start)
     {
         clicked = false;
 
@@ -123,12 +123,12 @@ namespace engine
 
         if (glm::distance (mouse, drag->mouse) > 3.f) drag->moved = true;
 
-        if (drag->moved && !item->placed) apply (registry, *item, screen, area);
+        if (drag->moved && !item->placed) apply (registry, *item, together, screen, area);
 
         return true;
     }
 
-    void Ui_Handles::apply (Registry & registry, const Ui_Item & item, const Ui_Screen & screen, const View_Area & area)
+    void Ui_Handles::apply (Registry & registry, const Ui_Item & item, const std::vector< Entity > & together, const Ui_Screen & screen, const View_Area & area)
     {
         const ImGuiIO & io    = ImGui::GetIO ();
         const glm::vec2 shift = glm::vec2(io.MousePos.x, io.MousePos.y) - drag->mouse;
@@ -161,7 +161,7 @@ namespace engine
 
             for (const Ui_Item & other : screen.items)
             {
-                if (other.entity != item.entity && registry.get< Transform >(other.entity).parent == parent) add_lines (other.rect);
+                if (other.entity != item.entity && std::ranges::find (together, other.entity) == together.end () && registry.get< Transform >(other.entity).parent == parent) add_lines (other.rect);
             }
 
             const int side = drag->side[axis];

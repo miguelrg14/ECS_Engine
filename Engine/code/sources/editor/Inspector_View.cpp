@@ -86,6 +86,9 @@ namespace engine
 
     void Inspector_View::draw_entity (Entity entity)
     {
+        others.clear ();
+        for (const Entity other : services.debug_ui.get_selection ()) if (other != entity && services.registry.valid (other)) others.push_back (other);
+
         draw_header (entity);
 
         if (!services.registry.valid (entity)) return;                      // deleted from the header
@@ -94,8 +97,16 @@ namespace engine
 
         ImGui::BeginChild ("components");
 
+        // With several, what changes in this one is given to the rest.
+
+        const std::string before = others.empty () ? "" : services.scene.values_of (entity);
+
+        draw_prefab     (entity);
         draw_components (entity);
         draw_scripts    (entity);
+
+        if (!others.empty ()) services.scene.share_changes (entity, before, others);
+
         draw_add_menu   (entity);
 
         ImGui::EndChild ();
@@ -120,7 +131,13 @@ namespace engine
 
         std::string name = name_of (registry, entity);
 
-        if (ui::edit_text ("##name", name, "Name"))
+        if (!others.empty ())
+        {
+            ImGui::PushFont    (ui::bold (), ImGui::GetStyle ().FontSizeBase * 1.1f);
+            ImGui::Text        ("%zu objects", others.size () + 1);
+            ImGui::PopFont     ();
+        }
+        else if (ui::edit_text ("##name", name, "Name"))
         {
             if (Name * component = registry.try_get< Name >(entity)) component->value = name;
             else                                                     registry.add< Name >(entity, name);
@@ -135,16 +152,61 @@ namespace engine
         if (ui::icon_button ("delete", Icon::trash, Tint::red, "Delete (Del)", false, small)) services.editor.remove_selected ();
         ImGui::SameLine ();
 
-        if (const Prefab_Instance * prefab = registry.try_get< Prefab_Instance >(entity)) ImGui::TextColored (ui::color4 (Tint::teal), "%s", prefab->path.c_str ());
-        else                                                                              ImGui::TextDisabled ("#%u", entity::index_of (entity));
+        if (others.empty ()) ImGui::TextDisabled ("#%u", entity::index_of (entity));
+        else                 ImGui::TextDisabled ("Values of %s", name.c_str ());
 
         ImGui::EndGroup ();
         ImGui::Spacing  ();
     }
 
+    void Inspector_View::draw_prefab (Entity entity)
+    {
+        Registry & registry = services.registry;
+
+        if (!others.empty ()) return;
+
+        const Prefab_Part     * part     = registry.try_get< Prefab_Part     >(entity);
+        const Prefab_Instance * instance = registry.try_get< Prefab_Instance >(entity);
+        const Prefab_Instance * outer    = part ? registry.try_get< Prefab_Instance >(part->root) : nullptr;
+
+        if (outer)
+        {
+            ui::property ("Part of");
+            if (ui::big_button ((name_of (registry, part->root) + "###outer").c_str (), Icon::prefab, Tint::teal)) services.debug_ui.set_selected (part->root);
+        }
+
+        if (!instance) return;
+
+        const bool stopped = services.editor.get_mode () == Editor::Mode::editing;
+
+        ui::property ("Prefab");
+        ImGui::AlignTextToFramePadding ();
+        ImGui::TextColored (ui::color4 (Tint::teal), "%s", instance->path.c_str ());
+
+        ImGui::BeginDisabled (!stopped);
+
+        const float width = (ImGui::GetContentRegionAvail ().x - ImGui::GetStyle ().ItemSpacing.x) * 0.5f;
+
+        if (ui::big_button ("Change it", Icon::save, Tint::green, { width, 0.f })) services.editor.apply_to_prefab (entity);
+        if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("The prefab becomes like this copy, and the other copies receive the changes.\nIt cannot be undone.");
+
+        ImGui::SameLine ();
+
+        if (ui::big_button ("Go back", Icon::undo, Tint::orange, { width, 0.f })) services.editor.revert_to_prefab (entity);
+        if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("This copy becomes like the prefab, except for its place and its name.");
+
+        ImGui::EndDisabled ();
+        ImGui::Spacing     ();
+    }
+
     void Inspector_View::draw_components (Entity entity)
     {
         Registry & registry = services.registry;
+
+        // Of a copy of a prefab, what is not like the prefab has a mark.
+        const std::vector< std::string > differences = others.empty () ? services.scene.differences_of (entity) : std::vector< std::string >{};
+
+        const Type_Registry::Component_Type * to_bring_back = nullptr;
 
         const auto & inspectors = services.debug_ui.get_inspectors ();
 
@@ -158,11 +220,15 @@ namespace engine
             // In the interface it only says which is the parent.
             if (type.name == "Transform" && (registry.has< Ui_Element >(entity) || registry.has< Ui_Canvas >(entity))) continue;
 
-            const Look look = look_of_component (type.name);
+            // Of several, what all of them have.
+            if (!std::ranges::all_of (others, [&] (Entity other) { return type.has (registry, other); })) continue;
+
+            const Look look         = look_of_component (type.name);
+            const bool is_different = std::ranges::find (differences, type.name) != differences.end ();
 
             bool more = false;
 
-            if (ui::begin_card (to_label (type.name).c_str (), look.icon, look.tint, &more))
+            if (ui::begin_card (to_label (type.name).c_str (), look.icon, look.tint, &more, is_different))
             {
                 const auto given = std::ranges::find_if (inspectors, [&] (const Debug_UI_System::Inspector & inspector) { return same_name (inspector.label, type.name); });
 
@@ -178,6 +244,7 @@ namespace engine
 
             if (ImGui::BeginPopup ("options"))
             {
+                if (is_different && ui::menu_item (Icon::prefab, Tint::teal, "As in the prefab")) to_bring_back = &type;
                 if (ui::menu_item (Icon::undo,  Tint::orange, "Default values")) to_reset  = &type;
                 if (ui::menu_item (Icon::trash, Tint::red,    "Remove"))         to_remove = &type;
                 ImGui::EndPopup ();
@@ -203,14 +270,32 @@ namespace engine
 
         if (to_reset)
         {
-            to_reset->remove (registry, entity);
-            to_reset->add    (registry, entity);
+            for (const Entity each : services.debug_ui.get_selection ())
+            {
+                if (!registry.valid (each)) continue;
+
+                // Of a Transform, the parent is not one of its values.
+                const Transform * transform = registry.try_get< Transform >(each);
+                const Entity      parent    = transform ? transform->parent : null_entity;
+
+                to_reset->remove (registry, each);
+                to_reset->add    (registry, each);
+
+                if (to_reset->name == "Transform") registry.get< Transform >(each).parent = parent;
+            }
+
+            services.editor.mark_changed ();
+        }
+
+        if (to_bring_back)
+        {
+            services.scene.revert_component (entity, to_bring_back->name);
             services.editor.mark_changed ();
         }
 
         if (to_remove)
         {
-            to_remove->remove (registry, entity);
+            for (const Entity each : services.debug_ui.get_selection ()) if (registry.valid (each)) to_remove->remove (registry, each);
             services.editor.mark_changed ();
         }
     }
@@ -545,6 +630,16 @@ namespace engine
 
         std::size_t to_remove = component->scripts.size ();
 
+        const std::vector< std::string > differences  = others.empty () ? services.scene.differences_of (entity) : std::vector< std::string >{};
+        const bool                       is_different = std::ranges::find (differences, "Scripts") != differences.end ();
+        bool                             bring_back   = false;
+
+        const auto has_script = [this] (Entity other, const Type_Registry::Script_Type * type)
+        {
+            const Script_Component * scripts = services.registry.try_get< Script_Component >(other);
+            return scripts && std::ranges::any_of (scripts->scripts, [&] (const auto & script) { return script && services.types.find_script (*script) == type; });
+        };
+
         for (std::size_t i = 0; i < component->scripts.size (); ++i)
         {
             Script * script = component->scripts[i].get ();
@@ -554,11 +649,13 @@ namespace engine
             const Type_Registry::Script_Type * type = services.types.find_script (*script);
             const std::string                  name = type ? type->name : typeid(*script).name ();
 
+            if (!std::ranges::all_of (others, [&] (Entity other) { return has_script (other, type); })) continue;
+
             ImGui::PushID (int(i));
 
             bool more = false;
 
-            if (ui::begin_card (to_label (name).c_str (), Icon::script, look_of_script (name).tint, &more))
+            if (ui::begin_card (to_label (name).c_str (), Icon::script, look_of_script (name).tint, &more, is_different))
             {
                 if (type)
                 {
@@ -576,6 +673,7 @@ namespace engine
 
             if (ImGui::BeginPopup ("options"))
             {
+                if (is_different && ui::menu_item (Icon::prefab, Tint::teal, "Scripts as in the prefab")) bring_back = true;
                 if (ui::menu_item (Icon::trash, Tint::red, "Remove")) to_remove = i;
                 ImGui::EndPopup ();
             }
@@ -586,7 +684,25 @@ namespace engine
 
         if (to_remove < component->scripts.size ())
         {
+            const Type_Registry::Script_Type * type = services.types.find_script (*component->scripts[to_remove]);
+
             component->scripts.erase (component->scripts.begin () + std::ptrdiff_t(to_remove));
+
+            // Of the others, one of the same kind.
+            for (const Entity other : others)
+            {
+                if (!type || !has_script (other, type)) continue;
+
+                auto & scripts = services.registry.get< Script_Component >(other).scripts;
+                scripts.erase (std::ranges::find_if (scripts, [&] (const auto & script) { return script && services.types.find_script (*script) == type; }));
+            }
+
+            services.editor.mark_changed ();
+        }
+
+        if (bring_back)
+        {
+            services.scene.revert_component (entity, "Scripts");
             services.editor.mark_changed ();
         }
     }
@@ -619,7 +735,12 @@ namespace engine
 
             if (type.has (registry, entity) || !has_text (label, filter)) continue;
 
-            if (ui::menu_item (look.icon, look.tint, label.c_str ())) { type.add (registry, entity); services.editor.mark_changed (); ImGui::CloseCurrentPopup (); }
+            if (ui::menu_item (look.icon, look.tint, label.c_str ()))
+            {
+                for (const Entity each : services.debug_ui.get_selection ()) if (registry.valid (each)) type.add (registry, each);       // nothing if it is there
+                services.editor.mark_changed ();
+                ImGui::CloseCurrentPopup ();
+            }
         }
 
         ImGui::SeparatorText ("Scripts");
@@ -630,9 +751,13 @@ namespace engine
 
             if (!has_text (label, filter) || !ui::menu_item (Icon::script, look_of_script (type.name).tint, label.c_str ())) continue;
 
-            if (!registry.has< Script_Component >(entity)) registry.add< Script_Component >(entity);
+            for (const Entity each : services.debug_ui.get_selection ())
+            {
+                if (!registry.valid (each)) continue;
+                if (!registry.has< Script_Component >(each)) registry.add< Script_Component >(each);
 
-            registry.get< Script_Component >(entity).scripts.push_back (type.make ());
+                registry.get< Script_Component >(each).scripts.push_back (type.make ());
+            }
 
             services.editor.mark_changed ();
             ImGui::CloseCurrentPopup ();

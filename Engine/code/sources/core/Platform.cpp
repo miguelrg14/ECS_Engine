@@ -57,6 +57,20 @@ namespace engine::platform
 
     }
 
+    bool recycle (const std::filesystem::path & path)
+    {
+        // The list of files ends with two zeros.
+        std::wstring from = std::filesystem::absolute (path).lexically_normal ().make_preferred ().wstring ();
+        from.push_back (L'\0');
+
+        SHFILEOPSTRUCTW operation {};
+        operation.wFunc  = FO_DELETE;
+        operation.pFrom  = from.c_str ();
+        operation.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT | FOF_WANTNUKEWARNING;
+
+        return SHFileOperationW (&operation) == 0 && !operation.fAnyOperationsAborted;
+    }
+
     std::string to_utf8 (const std::filesystem::path & path)
     {
         const std::u8string text = path.generic_u8string ();

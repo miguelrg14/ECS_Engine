@@ -518,6 +518,41 @@ Dear ImGui is made for tools: it has the look of a tool, and what it draws is in
 
 Limits: text goes from left to right and without ligatures; there are no fields to write in, no scrolling areas, and nothing is cut by its parent.
 
+## Editor for large scenes (phase 21)
+
+**Several objects.** The selection is a list in `Debug_UI_System`, and the last one is the active one: the inspector shows its values and the gizmo is on it. A change in a field is given to the others, and only that field: `Scene::share_changes` compares the component before and after. What moves is the outermost of each branch, or a child would move twice.
+
+**Prefabs with differences in any part.** Each entity of a copy has a `Prefab_Part`: the root of the copy and its identifier in the file (`3`, or `3/2` inside a nested prefab). The scene file has one entry for each copy:
+
+```json
+{ "id": 7, "prefab": "prefabs/drone.json", "removed_parts": ["5"],
+  "components": { "Transform": { "position": [6.0, 1.1, 4.0] } },
+  "parts": [ { "part": "2", "components": { "Light": { "intensity": 8.0 } } } ] }
+```
+
+To know what is different, `Scene_File` keeps the prefab as its file says (`Prefab_Base`), made in a registry of its own and read again when the file changes. The inspector marks the components that differ and can take one back to the prefab, or take the copy to the prefab so that all of them change. A part that is dragged out of its copy stops being a part.
+
+**Assets that move.** An asset is still named by its path. The alternative was a permanent identifier for each one, kept in a second file next to it. It was left out because scenes would no longer say what they use, and a lost second file breaks everything that pointed to it. Instead, `Asset_Paths::move` does the work when something is moved or renamed in the editor:
+
+- The path is changed in every JSON file of the project, in the open scene and in every step to undo. What is loaded stays loaded.
+- `moved.json` remembers the old path, for what cannot be rewritten: a path in the C++ code, or a scene from another branch.
+- A file moved outside the editor is looked for by its name. If there are two, nothing is guessed.
+- What would break is refused before touching anything: a name that exists, another extension, a scene outside `scenes/`, a `.gltf` without the files next to it.
+
+Materials are not files, so they change name in the library and in the fields whose name contains "material". Deleting sends the file to the recycle bin, after showing what uses it.
+
+**Cost.** With 1,000 copies of the drone (7,068 entities) in Release, on the development machine:
+
+| | Before | After |
+|---|---|---|
+| Frame of the editor | 32.6 ms | 8.9 ms |
+| Copy of the scene, after each change | 320 ms | 33 to 59 ms |
+| Loading it, or undoing | 830 ms | 175 to 185 ms |
+
+The frame was lost in the labels of the scene, which looked for the children of each entity among all of them. The copy made a JSON of each component to compare it; `Json_Comparer` compares without making it, and almost nothing is different. Loading read the file of the prefab once for each copy. The windows of the editor are now in the profiler, each with its name.
+
+Limits: shaders and the folders `scenes`, `prefabs` and `shaders` keep their names. Moving an asset cannot be undone with `Ctrl+Z`; it is moved back. A path built in the code from pieces is only found through `moved.json`.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
@@ -561,7 +596,8 @@ Limits: text goes from left to right and without ligatures; there are no fields 
 | `components/Environment_Component` | `Environment_Component.hpp` | Sky, fog, shadows and exposure of a scene. |
 | `resources/Resource_Manager` | `Resource_Manager.hpp/.cpp` | Asset cache by path, material library, background loading of textures, hot reload. |
 | `systems/Loading_System` | `Loading_System.hpp` | Gives the GPU the textures that are ready. |
-| `scene/*` | `Archive`, `Type_Registry`, `Scene`, `Json_Archive` | Description of the types, and scenes and prefabs in JSON. |
+| `scene/*` | `Archive`, `Type_Registry`, `Scene`, `Scene_File`, `Json_Archive` | Description of the types, scenes and prefabs in JSON, and what each copy has of its own. |
+| `resources/Asset_Paths` | `Asset_Paths.hpp/.cpp` | Where each asset is, moving and renaming them, and what uses each one. |
 | `editor/*` | `Editor`, `Gizmo`, `Ui_Archive` | Level editor. |
 | `editor/Workspace` | `Scene_View`, `Hierarchy_View`, `Inspector_View`, `World_View`, `Stats_View`, `Console_View`, `Profiler_View`, `Asset_Browser` | Main window of the editor and what is docked in it. |
 | `editor/Theme`, `Icons`, `Widgets`, `Look` | | Colours, icons, widgets, and which ones each kind of thing has. |

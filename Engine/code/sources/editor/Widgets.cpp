@@ -706,7 +706,7 @@ namespace engine::ui
     // ------------------------------------------------------------------------
     // Groups
 
-    bool begin_card (const char * label, Icon icon, Tint tint, bool * more)
+    bool begin_card (const char * label, Icon icon, Tint tint, bool * more, bool marked)
     {
         const glm::vec3 & tone = theme ().get (tint);
         const ImGuiID     id   = ImGui::GetID (label);
@@ -759,6 +759,13 @@ namespace engine::ui
         ImGui::PushFont (bold_font, 0.f);
         list.AddText    ({ corner.x + em () * 3.05f, corner.y + (height - ImGui::GetTextLineHeight ()) * 0.5f }, color (theme ().text), label, ImGui::FindRenderedTextEnd (label));
         ImGui::PopFont  ();
+
+        if (marked)
+        {
+            const float x = corner.x + em () * 3.6f + ImGui::CalcTextSize (label).x * 1.08f;
+            list.AddCircleFilled ({ x, corner.y + height * 0.5f }, em () * 0.2f, color (Tint::teal));
+            if (hovered) ImGui::SetTooltip ("It is not like the prefab");
+        }
 
         ImGui::SetCursorPos ({ em () * 0.6f, height + (open ? em () * 0.45f : 0.f) });
 

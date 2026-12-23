@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Asset_Paths.hpp"
 #include "animation/Model.hpp"
 #include "audio/Mixer.hpp"
 #include "core/Job_System.hpp"
@@ -32,6 +33,7 @@ namespace engine
     class Resource_Manager
     {
         std::string root;
+        Asset_Paths paths;
 
         std::unordered_map< std::string, std::shared_ptr< Shader  > > shaders;
         std::array< std::unordered_map< std::string, std::shared_ptr< Texture > >, 4 > textures;        // one per Texture_Use
@@ -134,6 +136,18 @@ namespace engine
         void clear ();
 
         const std::string & get_root () const { return root; }
+
+        /// Where a file is now: the same path, or another one if it was moved.
+        std::string find_file (const std::string & path) { return paths.find (path); }
+
+        const Asset_Paths & get_paths () const { return paths; }
+
+        /// Moves a file or a folder of the assets, with everything that names it. What is loaded stays
+        /// loaded, with its new name. Throws std::runtime_error if it cannot be done.
+        void move_file       (const std::string & from, const std::string & to);
+
+        /// Gives another name to a material of the library, also in the files. The library is saved.
+        void rename_material (const std::string & from, const std::string & to);
 
     private:
 

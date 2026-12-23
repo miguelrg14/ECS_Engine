@@ -25,7 +25,8 @@ namespace engine
         Workspace       & workspace;
         Thumbnails      & thumbnails;
 
-        std::vector< Asset > files;
+        std::vector< Asset >       files;
+        std::vector< std::string > folders;
         double               next_scan = 0.0;
 
         std::optional< Asset_Type > shown;                  // empty: every type
@@ -34,6 +35,15 @@ namespace engine
         float                       cell       = 5.6f;      // size of the images, in heights of the text
         char                        filter  [64] {};
         char                        new_name[64] {};
+
+        std::string                 folder;                 // what is shown is inside it. Empty: all the assets
+        std::optional< Asset >      renamed;                // the one that is receiving a name
+        std::string                 renamed_folder;         // or this folder
+        std::string                 new_folder_in;          // where a folder is going to be made
+        std::optional< Asset >      to_delete;
+        std::vector< std::string >  users;                  // of what is going to be deleted, or of the one in the inspector
+        std::string                 users_of;
+        const char                * next_popup = nullptr;   // it is opened outside the menu that asks for it
 
     public:
 
@@ -58,6 +68,12 @@ namespace engine
     private:
 
         std::vector< Asset > gather_assets ();
+
+        void draw_folders ();
+        void draw_popups  ();
+        void drop_on_folder (const std::string & target);
+        void move         (const std::string & from, const std::string & to);
+        void scan_soon    () { next_scan = 0.0; }
 
         void draw_types   (const std::vector< Asset > & assets);
         void draw_bar     ();

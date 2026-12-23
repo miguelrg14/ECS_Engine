@@ -26,8 +26,8 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Lighting** | Physically based materials (Cook-Torrance, GGX) with normal, roughness and metallic maps, 16 point lights, sun with 4 cascaded shadow maps, HDR with 4x MSAA. |
 | **Sky and image** | Physical sky that follows the sun and lights the scene (image-based lighting), ambient occlusion, bloom, distance fog, ACES tone mapping. |
 | **Animation** | glTF models with skeleton and clips, cross-fades, skinning on the GPU. |
-| **Scenes** | Levels, prefabs and materials are JSON files. One `reflect` function per type is enough to save it, load it and edit it. |
-| **Editor** | Windows that dock, resize, stack as tabs or leave the main window; five layouts, six colour themes and any text size. Create, select, move, group and undo; play inside the editor and stop to get the scene back; inspector for any component or script; hot reload of shaders and textures. |
+| **Scenes** | Levels, prefabs and materials are JSON files. A copy of a prefab keeps only what is different in it, in any of its parts, and receives the rest from the file. One `reflect` function per type is enough to save it, load it and edit it. |
+| **Editor** | Windows that dock, resize, stack as tabs or leave the main window; five layouts, six colour themes and any text size. Create, select several objects, change them together, group and undo; play inside the editor and stop to get the scene back; inspector for any component or script; hot reload of shaders and textures. |
 | **Game interface** | Text, images, buttons, bars and lists as components, with anchors for any screen size, moved with the mouse in the scene. Menus work with mouse, keyboard and gamepad; a button can do the same as any input action. |
 | **Sound and particles** | Own mixer with volume, pitch and position over SDL audio; instanced particles with emitters in the scene. |
 | **Projects** | A game is a folder with its assets and a `project.json`. *Build game* writes a folder with the finished game, which starts without the editor. |
@@ -39,8 +39,8 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Stats** | Frame-time graph, what is drawn and simulated, and the time of each system. |
 | **Profiler** | What each thread and the graphics card did in each of the last 300 frames, with a pause at the first slow one. Traces open in Perfetto. |
 | **Console** | Log and commands with completion: open scenes, spawn prefabs, read and change any field of an entity. The game adds its own. |
-| **Asset browser** | Thumbnails of models, materials and textures, dragged to the scene or to a field. |
-| **Tests and CI** | 165 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Asset browser** | Thumbnails of models, materials and textures, dragged to the scene or to a field. Folders; what is moved or renamed is changed in everything that uses it. |
+| **Tests and CI** | 185 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
   <img src="docs/images/editor.png" alt="The editor: a bar with a gradient from violet to orange, the hierarchy at the left, the arena in the middle with the handles of the selected object, the inspector at the right with a coloured card for each component, and the materials as spheres at the bottom" width="900">
@@ -92,7 +92,7 @@ Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you ba
 
 With a gamepad: left stick to move, `X` to run, right stick to orbit, `A` to jump and `Start` for a new round.
 
-The program starts in the editor; `--play` starts the game directly. In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (in steps with `Ctrl` or the magnet), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save, `Ctrl+N` for a new scene. Models, prefabs, materials, sounds and textures are dragged from the assets to the scene or to the hierarchy; windows are dragged by their tab. *Help > Keys and mouse* has the whole list.
+The program starts in the editor; `--play` starts the game directly. In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (in steps with `Ctrl` or the magnet), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl` or `Shift` + click or a drag over the scene to select several, `Ctrl+A` for all, `Ctrl+G` to group, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save, `Ctrl+N` for a new scene. Models, prefabs, materials, sounds and textures are dragged from the assets to the scene or to the hierarchy; windows are dragged by their tab. *Help > Keys and mouse* has the whole list.
 
 In the console, `help` lists the commands. For example, `set Player Transform.position 0 5 0`, `spawn prefabs/drone.json`, or `sun 5` for a sunset.
 
@@ -182,6 +182,7 @@ registry.get< engine::Script_Component >(player).bind< Squash_And_Stretch >();
 - **Safe by default with threads.** A system that declares nothing runs alone. Forgetting to declare is slow, never wrong.
 - **The sky is computed, not loaded.** Moving the sun is enough to change the time of day, and there is no image whose light contradicts the scene.
 - **The editor has a language of its own.** Icons are short texts drawn as vectors, so they are sharp at any size and take the colour of the theme; the tests check that text and icons can be read in every theme.
+- **Assets are named by their path.** Scenes can be read and compared in Git, with no hidden identifier in a second file per asset. The price is that moving one rewrites the files that name it, and the editor does it.
 - **Undo by copies of the scene.** Slower and heavier than recording commands, but no change can be forgotten.
 - **Bullet stays behind one source file.** No engine header includes it, and the Bullet world exists only while some entity has a `Rigid_Body`.
 - **Tests on every build.** A failing test fails the build locally and on GitHub.
@@ -258,7 +259,8 @@ Genesis_Engine/
 | 18 · Editor interface | Docked windows, layouts, themes, scene inside a window, menus to create anything | ✅ |
 | 19 · Projects and export | A folder per game, *Build game*, input as actions | ✅ |
 | 20 · Game interface | Text, images, buttons and bars as components, edited in the scene, for mouse, keyboard and gamepad | ✅ |
-| 21 · Editor for large scenes | Several objects at once, prefabs with differences, assets with permanent identifiers | Next |
+| 21 · Editor for large scenes | Several objects at once, prefabs with differences in any part, folders and assets that can be moved | ✅ |
+| 22 · Physics and characters | More shapes, joints, layers, a character that climbs steps and slopes | Next |
 
 Later come a scripting language, and a graphics layer with Vulkan, DirectX 12, ray tracing and path tracing. The whole plan is in **[docs/roadmap.md](docs/roadmap.md)**.
 

@@ -4,12 +4,15 @@
 #include "Asset_Browser.hpp"
 
 #include "Asset_Drag.hpp"
+#include "Hierarchy_View.hpp"
 #include "Inspector_View.hpp"
 #include "Look.hpp"
 #include "Thumbnails.hpp"
 #include "Widgets.hpp"
 #include "audio/Audio.hpp"
 #include "core/Log.hpp"
+#include "core/Platform.hpp"
+#include "core/Project.hpp"
 #include "editor/Editor.hpp"
 #include "renderer/Material.hpp"
 #include "renderer/Mesh.hpp"
@@ -18,7 +21,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <exception>
+#include <filesystem>
 
 namespace engine
 {
@@ -31,6 +37,48 @@ namespace engine
 
         ImTextureRef picture_of (std::uint32_t texture) { return ImTextureRef(ImTextureID(texture)); }
 
+        /// A line of the list at the left. Without a number if it is negative.
+        bool row (Icon icon, Tint tint, const std::string & name, std::ptrdiff_t count, bool is_on, float indent = 0.f)
+        {
+            const ImVec2 corner = ImGui::GetCursorScreenPos ();
+            const float  width  = ImGui::GetContentRegionAvail ().x, height = ui::em () * 1.75f;
+            const float  left   = corner.x + indent;
+
+            const bool pressed = ImGui::InvisibleButton (name.c_str (), { width, height });
+
+            ImDrawList & list = *ImGui::GetWindowDrawList ();
+
+            if (is_on || ImGui::IsItemHovered ()) list.AddRectFilled (corner, { corner.x + width, corner.y + height }, ui::color (tint, is_on ? 0.28f : 0.12f), ui::em () * 0.4f);
+
+            const float text_y = corner.y + (height - ImGui::GetTextLineHeight ()) * 0.5f;
+
+            ui::draw_icon (list, icon, { left + ui::em () * 0.4f, corner.y + ui::em () * 0.33f }, ui::em () * 1.1f, ui::color (tint));
+
+            list.PushClipRect (corner, { corner.x + width, corner.y + height }, true);
+            list.AddText      ({ left + ui::em () * 1.9f, text_y }, ui::color (ui::theme ().text), name.c_str ());
+            list.PopClipRect  ();
+
+            if (count < 0) return pressed;
+
+            const std::string number = std::to_string (count);
+            list.AddText ({ corner.x + width - ImGui::CalcTextSize (number.c_str ()).x - ui::em () * 0.4f, text_y }, ui::color (ui::theme ().dim), number.c_str ());
+
+            return pressed;
+        }
+
+        std::string parent_of (const std::string & path)
+        {
+            const std::size_t slash = path.find_last_of ('/');
+            return slash == std::string::npos ? "" : path.substr (0, slash);
+        }
+
+        std::string file_of (const std::string & path) { return path.substr (path.find_last_of ('/') + 1); }
+
+        std::string inside (const std::string & folder, const std::string & name) { return folder.empty () ? name : folder + "/" + name; }
+
+        /// Shaders are found by their name, and what the editor does not know is not touched.
+        bool can_move (const Asset & asset) { return asset.type != Asset_Type::shader && asset.type != Asset_Type::other && asset.type != Asset_Type::material; }
+
         /// "texture" to "Textures".
         std::string plural (Asset_Type type) { return to_label (to_text (type)) + "s"; }
 
@@ -40,6 +88,7 @@ namespace engine
 
     void Asset_Browser::select (const Asset & asset)
     {
+        users_of.clear ();
         selected   = asset;
         selections = services.debug_ui.get_selection_count ();
     }
@@ -49,8 +98,11 @@ namespace engine
         // Files appear and disappear while the program runs.
         if (ImGui::GetTime () >= next_scan)
         {
-            files     = list_assets (services.resources.get_root ());
+            files     = list_assets  (services.resources.get_root ());
+            folders   = list_folders (services.resources.get_root ());
             next_scan = ImGui::GetTime () + 1.0;
+
+            if (std::ranges::find (folders, folder) == folders.end ()) folder.clear ();
         }
 
         std::vector< Asset > assets = files;
@@ -68,7 +120,8 @@ namespace engine
         const std::vector< Asset > assets = gather_assets ();
 
         ImGui::BeginChild ("types", { ui::em () * 8.8f, 0.f });
-        draw_types (assets);
+        draw_types   (assets);
+        draw_folders ();
         ImGui::EndChild ();
 
         ImGui::SameLine ();
@@ -78,32 +131,13 @@ namespace engine
         draw_grid (assets);
         ImGui::EndChild ();
 
+        draw_popups ();
+
         ui::end_panel ();
     }
 
     void Asset_Browser::draw_types (const std::vector< Asset > & assets)
     {
-        const auto row = [&] (Icon icon, Tint tint, const std::string & name, std::ptrdiff_t count, bool is_on)
-        {
-            const ImVec2 corner = ImGui::GetCursorScreenPos ();
-            const float  width  = ImGui::GetContentRegionAvail ().x, height = ui::em () * 1.75f;
-
-            const bool pressed = ImGui::InvisibleButton (name.c_str (), { width, height });
-
-            ImDrawList & list = *ImGui::GetWindowDrawList ();
-
-            if (is_on || ImGui::IsItemHovered ()) list.AddRectFilled (corner, { corner.x + width, corner.y + height }, ui::color (tint, is_on ? 0.28f : 0.12f), ui::em () * 0.4f);
-
-            const float text_y = corner.y + (height - ImGui::GetTextLineHeight ()) * 0.5f;
-            const std::string number = std::to_string (count);
-
-            ui::draw_icon (list, icon, { corner.x + ui::em () * 0.4f, corner.y + ui::em () * 0.33f }, ui::em () * 1.1f, ui::color (tint));
-            list.AddText  ({ corner.x + ui::em () * 1.9f, text_y }, ui::color (ui::theme ().text), name.c_str ());
-            list.AddText  ({ corner.x + width - ImGui::CalcTextSize (number.c_str ()).x - ui::em () * 0.4f, text_y }, ui::color (ui::theme ().dim), number.c_str ());
-
-            return pressed;
-        };
-
         ImGui::PushStyleVar (ImGuiStyleVar_ItemSpacing, { 0.f, 2.f });
 
         const auto usable = std::ranges::count_if (assets, [] (const Asset & asset) { return asset.type != Asset_Type::other; });
@@ -118,6 +152,159 @@ namespace engine
         }
 
         ImGui::PopStyleVar ();
+    }
+
+    void Asset_Browser::draw_folders ()
+    {
+        ImGui::Spacing      ();
+        ImGui::PushStyleVar (ImGuiStyleVar_ItemSpacing, { 0.f, 2.f });
+        ImGui::PushID       ("folders");
+
+        const auto menu = [&] (const std::string & path)
+        {
+            if (!ImGui::BeginPopupContextItem ("menu")) return;
+
+            if (ui::menu_item (Icon::plus, Tint::green, "New folder")) { new_folder_in = path; new_name[0] = 0; next_popup = "new folder"; }
+
+            const bool is_fixed = path.empty () || path == "scenes" || path == "prefabs" || path == "shaders";
+
+            if (!is_fixed && ui::menu_item (Icon::pencil, Tint::orange, "Rename"))
+            {
+                renamed_folder = path;
+                renamed.reset ();
+                std::snprintf (new_name, sizeof(new_name), "%s", file_of (path).c_str ());
+                next_popup = "rename";
+            }
+
+            if (ui::menu_item (Icon::folder, Tint::yellow, "Show in the file explorer")) platform::show_folder (platform::from_utf8 (services.resources.get_root () + path));
+
+            ImGui::EndPopup ();
+        };
+
+        if (row (Icon::folder, Tint::yellow, "assets", -1, folder.empty ())) folder.clear ();
+        menu           ("");
+        drop_on_folder ("");
+
+        for (const std::string & path : folders)
+        {
+            ImGui::PushID (path.c_str ());
+
+            const float depth = 1.f + float(std::ranges::count (path, '/'));
+
+            if (row (Icon::folder, Tint::yellow, file_of (path), -1, folder == path, depth * ui::em () * 0.7f)) folder = path;
+
+            menu           (path);
+            drop_on_folder (path);
+
+            ImGui::PopID ();
+        }
+
+        ImGui::PopID       ();
+        ImGui::PopStyleVar ();
+    }
+
+    void Asset_Browser::drop_on_folder (const std::string & target)
+    {
+        for (const Asset_Type type : listed_types)
+        {
+            if (const auto asset = accept_asset (type); asset && can_move (*asset)) move (asset->path, inside (target, file_of (asset->path)));
+        }
+    }
+
+    void Asset_Browser::move (const std::string & from, const std::string & to)
+    {
+        services.editor.move_asset (from, to, [this, from, to]
+        {
+            services.project.first_scene = follow_move (services.project.first_scene, from, to);
+            folder                       = follow_move (folder, from, to);
+
+            if (selected) selected->path = follow_move (selected->path, from, to);
+
+            scan_soon ();
+        });
+    }
+
+    void Asset_Browser::draw_popups ()
+    {
+        if (next_popup) ImGui::OpenPopup (std::exchange (next_popup, nullptr));
+
+        const auto ask_name = [&] (const char * button)
+        {
+            if (ImGui::IsWindowAppearing ()) ImGui::SetKeyboardFocusHere ();
+
+            ImGui::SetNextItemWidth (ui::em () * 14.f);
+            const bool entered = ImGui::InputTextWithHint ("##name", "Name", new_name, sizeof(new_name), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+
+            ImGui::SameLine      ();
+            ImGui::BeginDisabled (!new_name[0] || std::strpbrk (new_name, "/\\:*?\"<>|"));
+            const bool pressed = ui::big_button (button, Icon::pencil, Tint::green);
+            ImGui::EndDisabled   ();
+
+            const bool done = (entered || pressed) && new_name[0];
+            if (done) ImGui::CloseCurrentPopup ();
+            return done;
+        };
+
+        if (ImGui::BeginPopup ("new folder"))
+        {
+            if (ask_name ("Create"))
+            {
+                std::error_code error;
+                std::filesystem::create_directory (platform::from_utf8 (services.resources.get_root () + inside (new_folder_in, new_name)), error);
+
+                if (error) log_error ("Assets: cannot make the folder: %s", error.message ().c_str ());
+                scan_soon ();
+            }
+
+            ImGui::EndPopup ();
+        }
+
+        if (ImGui::BeginPopup ("rename"))
+        {
+            ImGui::TextDisabled ("Everything that uses it is changed too.");
+
+            if (ask_name ("Rename"))
+            {
+                if (!renamed) move (renamed_folder, inside (parent_of (renamed_folder), new_name));
+                else if (renamed->type == Asset_Type::material)
+                {
+                    const std::string name = new_name;
+
+                    if (name != renamed->path) services.editor.rename_material (renamed->path, name, [this, name] { select ({ name, Asset_Type::material }); });
+                }
+                else move (renamed->path, inside (parent_of (renamed->path), new_name + renamed->path.substr (renamed->path.find_last_of ('.'))));
+            }
+
+            ImGui::EndPopup ();
+        }
+
+        ImGui::SetNextWindowPos (ImGui::GetMainViewport ()->GetCenter (), ImGuiCond_Appearing, { 0.5f, 0.5f });
+
+        if (to_delete && ImGui::BeginPopupModal ("Delete", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::Text ("%s goes to the recycle bin.", to_delete->path.c_str ());
+
+            if (!users.empty ())
+            {
+                ImGui::TextColored (ui::color4 (Tint::orange), "It is used in:");
+                for (const std::string & user : users) ImGui::BulletText ("%s", user.c_str ());
+            }
+
+            ImGui::Spacing ();
+
+            if (ui::big_button ("Delete", Icon::trash, Tint::red))
+            {
+                if (!platform::recycle (platform::from_utf8 (services.resources.get_root () + to_delete->path))) log_error ("Assets: cannot delete %s", to_delete->path.c_str ());
+
+                scan_soon ();
+                ImGui::CloseCurrentPopup ();
+            }
+
+            ImGui::SameLine ();
+            if (ui::big_button ("Cancel", Icon::close, Tint::blue)) ImGui::CloseCurrentPopup ();
+
+            ImGui::EndPopup ();
+        }
     }
 
     void Asset_Browser::draw_bar ()
@@ -192,6 +379,10 @@ namespace engine
         for (const Asset & asset : assets)
         {
             if (asset.type == Asset_Type::other || (shown && asset.type != *shown)) continue;
+
+            // Materials are not files: they are not in any folder.
+            if (!folder.empty () && (asset.type == Asset_Type::material || !asset.path.starts_with (folder + "/"))) continue;
+
             if (filter[0] && asset.path.find (filter) == std::string::npos) continue;
 
             if (column++ % columns != 0) ImGui::SameLine ();
@@ -202,6 +393,25 @@ namespace engine
         if (column == 0) ui::hint ("Nothing here. Files that are copied to the assets folder appear by themselves.");
 
         ImGui::EndChild ();
+
+        // An object of the scene that is dropped here becomes a prefab.
+
+        if (!ImGui::BeginDragDropTarget ()) return;
+
+        if (const ImGuiPayload * payload = ImGui::AcceptDragDropPayload ("entity"))
+        {
+            Entity entity;
+            std::memcpy (&entity, payload->Data, sizeof(entity));
+
+            const bool        is_for_prefabs = folder == "prefabs" || folder.starts_with ("prefabs/");
+            const std::string path = find_free_prefab_path (services.resources.get_root (), name_of (services.registry, entity), is_for_prefabs ? folder : "prefabs");
+
+            services.editor.make_prefab (entity, path);
+            select ({ path, Asset_Type::prefab });
+            scan_soon ();
+        }
+
+        ImGui::EndDragDropTarget ();
     }
 
     void Asset_Browser::draw_cell (const Asset & asset, float size)
@@ -319,6 +529,27 @@ namespace engine
         if (action && ui::menu_item (Icon::play, Tint::green, action)) activate (asset);
         if (ui::menu_item (Icon::inspector, Tint::pink, "Show in the inspector")) { select (asset); workspace.focus (Workspace::Panel::inspector); }
         if (ui::menu_item (Icon::copy,      Tint::blue, "Copy its path"))         ImGui::SetClipboardText (asset.path.c_str ());
+
+        const bool is_material = asset.type == Asset_Type::material;
+
+        if (!is_material && !can_move (asset)) return;
+
+        ImGui::Separator ();
+
+        if (ui::menu_item (Icon::pencil, Tint::orange, "Rename"))
+        {
+            renamed = asset;
+            std::snprintf (new_name, sizeof(new_name), "%s", asset.get_name ().c_str ());
+            next_popup = "rename";
+        }
+
+        if (!is_material && ui::menu_item (Icon::trash, Tint::red, "Delete"))
+        {
+            to_delete  = asset;
+            users      = services.resources.get_paths ().find_users (asset.path);
+            users_of   = asset.path;
+            next_popup = "Delete";
+        }
     }
 
     void Asset_Browser::activate (const Asset & asset)
@@ -429,6 +660,16 @@ namespace engine
         catch (const std::exception & exception)
         {
             ImGui::TextWrapped ("%s", exception.what ());
+        }
+
+        if (can_move (asset))
+        {
+            // Looked for once: all the scenes are read.
+            if (users_of != asset.path) { users = services.resources.get_paths ().find_users (asset.path); users_of = asset.path; }
+
+            ImGui::Spacing      ();
+            ImGui::TextDisabled ("%s", users.empty () ? "No scene, prefab or material uses it." : "Used in:");
+            for (const std::string & user : users) ImGui::BulletText ("%s", user.c_str ());
         }
 
         ImGui::EndChild ();

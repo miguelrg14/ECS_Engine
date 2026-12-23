@@ -111,6 +111,7 @@
     <ClInclude Include="..\code\headers\renderer\Sky.hpp" />
     <ClInclude Include="..\code\headers\renderer\Gpu_Timer.hpp" />
     <ClInclude Include="..\code\headers\resources\Resource_Manager.hpp" />
+    <ClInclude Include="..\code\headers\resources\Asset_Paths.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script_Component.hpp" />
     <ClInclude Include="..\code\headers\systems\Collision_System.hpp" />
@@ -134,6 +135,7 @@
     <ClInclude Include="..\code\headers\scene\Scene.hpp" />
     <ClInclude Include="..\code\headers\scene\Type_Registry.hpp" />
     <ClInclude Include="..\code\sources\scene\Json_Archive.hpp" />
+    <ClInclude Include="..\code\sources\scene\Scene_File.hpp" />
     <ClInclude Include="..\code\headers\editor\Editor.hpp" />
     <ClInclude Include="..\code\headers\editor\Gizmo.hpp" />
     <ClInclude Include="..\code\headers\editor\Ui_Archive.hpp" />
@@ -194,6 +196,7 @@
     <ClCompile Include="..\code\sources\renderer\Sky.cpp" />
     <ClCompile Include="..\code\sources\renderer\Gpu_Timer.cpp" />
     <ClCompile Include="..\code\sources\resources\Resource_Manager.cpp" />
+    <ClCompile Include="..\code\sources\resources\Asset_Paths.cpp" />
     <ClCompile Include="..\code\sources\scripting\Script.cpp" />
     <ClCompile Include="..\code\sources\systems\Collision_System.cpp" />
     <ClCompile Include="..\code\sources\systems\Debug_UI_System.cpp" />
@@ -221,6 +224,7 @@
     </ClCompile>
     <ClCompile Include="..\code\sources\scene\Json_Archive.cpp" />
     <ClCompile Include="..\code\sources\scene\Scene.cpp" />
+    <ClCompile Include="..\code\sources\scene\Scene_File.cpp" />
     <ClCompile Include="..\code\sources\editor\Editor.cpp" />
     <ClCompile Include="..\code\sources\editor\Gizmo.cpp" />
     <ClCompile Include="..\code\sources\editor\Ui_Archive.cpp" />

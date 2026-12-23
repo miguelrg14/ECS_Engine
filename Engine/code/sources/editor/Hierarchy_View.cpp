@@ -39,6 +39,21 @@ namespace engine
 
     }
 
+    std::string find_free_prefab_path (const std::string & assets_folder, const std::string & name, const std::string & folder)
+    {
+        // Its name in lower case, without what a file cannot have.
+        std::string file = name;
+        for (char & c : file) c = std::isalnum (std::uint8_t(c)) ? char(std::tolower (std::uint8_t(c))) : '_';
+
+        // A prefab that exists is not touched: other scenes can use it.
+        const std::string base = folder + "/" + file;
+        std::string       path = base + ".json";
+
+        for (int i = 2; std::filesystem::exists (assets_folder + path); ++i) path = base + "_" + std::to_string (i) + ".json";
+
+        return path;
+    }
+
     void draw_create_menu (Editor_Services & services, Entity parent)
     {
         using Object = Editor::Object;
@@ -161,8 +176,8 @@ namespace engine
         ImGui::EndChild    ();
         ImGui::PopStyleVar ();
 
-        if (services.registry.valid (moved.first)) { set_parent (services.registry, moved.first, moved.second); services.editor.mark_changed (); }
-        moved = { null_entity, null_entity };
+        for (const Entity child : moved) if (services.registry.valid (child)) { set_parent (services.registry, child, moved_to); services.editor.mark_changed (); }
+        moved.clear ();
 
         ui::end_panel ();
     }
@@ -229,7 +244,7 @@ namespace engine
         if (!registry.valid (row.entity)) return;           // removed by the row above
 
         const Entity      entity   = row.entity;
-        const bool        selected = services.debug_ui.get_selected () == entity;
+        const bool        selected = services.debug_ui.is_selected (entity);
         const Look        look     = look_of (registry, entity);
         const std::string name     = name_of (registry, entity);
 
@@ -248,7 +263,8 @@ namespace engine
         const bool hovered = ImGui::IsItemHovered (ImGuiHoveredFlags_AllowWhenOverlappedByItem);
         const bool double_clicked = hovered && ImGui::IsMouseDoubleClicked (ImGuiMouseButton_Left);
 
-        if (hovered && ImGui::IsMouseClicked (ImGuiMouseButton_Right)) { services.debug_ui.set_selected (entity); revealed = entity; }
+        // The menu is for everything that is selected, if this is part of it.
+        if (hovered && ImGui::IsMouseClicked (ImGuiMouseButton_Right) && !selected) { services.debug_ui.set_selected (entity); revealed = entity; }
 
         if (ImGui::BeginPopupContextItem ("menu"))
         {
@@ -261,7 +277,9 @@ namespace engine
         if (ImGui::BeginDragDropSource ())
         {
             ImGui::SetDragDropPayload ("entity", &entity, sizeof(entity));
-            ui::icon_text             (look.icon, look.tint, name.c_str ());
+
+            const std::size_t count = selected ? services.editor.get_selected_roots ().size () : 1;
+            ui::icon_text             (look.icon, look.tint, count > 1 ? (std::to_string (count) + " objects").c_str () : name.c_str ());
             ImGui::EndDragDropSource  ();
         }
 
@@ -295,11 +313,11 @@ namespace engine
             {
                 if (!unfolded.erase (entity)) unfolded.insert (entity);
             }
-            else if (pressed) { services.debug_ui.set_selected (entity); revealed = entity; }
+            else if (pressed) click (entity);
         }
-        else if (pressed) { services.debug_ui.set_selected (entity); revealed = entity; }
+        else if (pressed) click (entity);
 
-        if (double_clicked) services.editor.focus ();
+        if (double_clicked && !ImGui::GetIO ().KeyCtrl && !ImGui::GetIO ().KeyShift) services.editor.focus ();
 
         Mesh_Renderer * mesh_renderer = registry.try_get< Mesh_Renderer >(entity);
 
@@ -337,7 +355,7 @@ namespace engine
         {
             // Its own things (a copy of a prefab, something that will not be saved) have a colour of their own.
 
-            const glm::vec3 & tone = registry.has< Transient >(entity) || hidden ? ui::theme ().dim : registry.has< Prefab_Instance >(entity) ? ui::theme ().get (Tint::teal) : ui::theme ().text;
+            const glm::vec3 & tone = registry.has< Transient >(entity) || hidden ? ui::theme ().dim : registry.has< Prefab_Instance >(entity) || registry.has< Prefab_Part >(entity) ? ui::theme ().get (Tint::teal) : ui::theme ().text;
 
             list.PushClipRect (corner, { end.x - (mesh_renderer ? height : 0.f), end.y }, true);
             list.AddText      ({ text_x, corner.y + (height - ImGui::GetTextLineHeight ()) * 0.5f }, ui::color (tone), name.c_str ());
@@ -366,34 +384,65 @@ namespace engine
         if (ui::menu_item (Icon::target, Tint::yellow, "Look at it", "F"))     editor.focus ();
         if (ui::menu_item (Icon::pencil, Tint::orange, "Rename"))              start_rename (entity);
         if (ui::menu_item (Icon::copy,   Tint::blue,   "Duplicate", "Ctrl+D")) editor.duplicate ();
+        if (ui::menu_item (Icon::folder, Tint::yellow, "Group",     "Ctrl+G")) editor.group ();
 
         const Transform * transform = services.registry.try_get< Transform >(entity);
 
-        if (transform && services.registry.valid (transform->parent) && ui::menu_item (Icon::hierarchy, Tint::teal, "Take out of its parent")) moved = { entity, null_entity };
+        if (transform && services.registry.valid (transform->parent) && ui::menu_item (Icon::hierarchy, Tint::teal, "Take out of its parent")) { moved = editor.get_selected_roots (); moved_to = null_entity; }
 
-        if (ui::menu_item (Icon::prefab, Tint::teal, "Save as a prefab"))
-        {
-            try
-            {
-                // Its name in lower case, without what a file cannot have.
-                std::string file = name_of (services.registry, entity);
-                for (char & c : file) c = std::isalnum (std::uint8_t(c)) ? char(std::tolower (std::uint8_t(c))) : '_';
-
-                // A prefab that exists is not touched: other scenes can use it.
-                const std::string base = "prefabs/" + file;
-                std::string       path = base + ".json";
-
-                for (int i = 2; std::filesystem::exists (services.resources.get_root () + path); ++i) path = base + "_" + std::to_string (i) + ".json";
-
-                services.scene.save_prefab (entity, path);
-                log_info ("Editor: new prefab %s", path.c_str ());
-            }
-            catch (const std::exception & exception) { log_error ("Editor: %s", exception.what ()); }
-        }
+        draw_prefab_menu (entity);
 
         ImGui::Separator ();
 
         if (ui::menu_item (Icon::trash, Tint::red, "Delete", "Del")) editor.remove_selected ();
+    }
+
+    void Hierarchy_View::draw_prefab_menu (Entity entity)
+    {
+        Editor   & editor   = services.editor;
+        Registry & registry = services.registry;
+
+        const Prefab_Instance * instance = registry.try_get< Prefab_Instance >(entity);
+
+        if (ui::menu_item (Icon::prefab, Tint::teal, instance ? "Save as another prefab" : "Save as a prefab")) editor.make_prefab (entity, find_free_prefab_path (services.resources.get_root (), name_of (registry, entity)));
+
+        if (!instance) return;
+
+        const bool stopped = editor.get_mode () == Editor::Mode::editing;
+
+        if (ui::menu_item (Icon::save, Tint::green,  "Change the prefab with this one", nullptr, false, stopped)) editor.apply_to_prefab  (entity);
+        if (ui::menu_item (Icon::undo, Tint::orange, "Go back to the prefab",           nullptr, false, stopped)) editor.revert_to_prefab (entity);
+
+        if (!registry.has< Prefab_Part >(entity) && ui::menu_item (Icon::hierarchy, Tint::violet, "Separate from the prefab")) editor.unpack (entity);
+    }
+
+    void Hierarchy_View::click (Entity entity)
+    {
+        const ImGuiIO & io = ImGui::GetIO ();
+
+        revealed = entity;
+
+        const auto from = std::ranges::find (rows, range_start, &Row::entity);
+        const auto to   = std::ranges::find (rows, entity,      &Row::entity);
+
+        if (io.KeyShift && from != rows.end () && to != rows.end ())
+        {
+            // From the last click to here, added to the rest with Ctrl.
+
+            std::vector< Entity > chosen = io.KeyCtrl ? services.debug_ui.get_selection () : std::vector< Entity >{};
+
+            for (auto row = std::min (from, to); row <= std::max (from, to); ++row) if (row->entity != entity) chosen.push_back (row->entity);
+
+            std::erase       (chosen, entity);
+            chosen.push_back (entity);
+            services.debug_ui.set_selection (chosen);
+            return;
+        }
+
+        range_start = entity;
+
+        if (io.KeyCtrl) { services.debug_ui.toggle_selected (entity); revealed = services.debug_ui.get_selected (); }
+        else            services.debug_ui.set_selected (entity);
     }
 
     void Hierarchy_View::accept_drop (Entity parent)
@@ -404,7 +453,10 @@ namespace engine
             {
                 Entity child;
                 std::memcpy (&child, payload->Data, sizeof(child));
-                moved = { child, parent };                              // applied after drawing the tree
+
+                // One of several takes all of them. It is done after drawing the tree.
+                moved    = services.debug_ui.is_selected (child) ? services.editor.get_selected_roots () : std::vector< Entity >{ child };
+                moved_to = parent;
                 unfolded.insert (parent);
             }
 
@@ -419,7 +471,7 @@ namespace engine
 
             services.editor.place_and_select (*asset);
 
-            if (services.registry.valid (parent)) moved = { services.debug_ui.get_selected (), parent };
+            if (services.registry.valid (parent)) { moved = { services.debug_ui.get_selected () }; moved_to = parent; }
         }
 
         if (!services.registry.has< Mesh_Renderer >(parent)) return;
@@ -450,7 +502,16 @@ namespace engine
         if (ImGui::IsKeyPressed (ImGuiKey_DownArrow)) next = std::min (current + 1, int(rows.size ()) - 1);
         if (ImGui::IsKeyPressed (ImGuiKey_UpArrow))   next = std::max (current - 1, 0);
 
-        if (next != current) { services.debug_ui.set_selected (rows[std::size_t(next)].entity); scrolls = true; }
+        if (next != current)
+        {
+            const Entity entity = rows[std::size_t(next)].entity;
+
+            if (ImGui::GetIO ().KeyShift) click (entity);
+            else                        { services.debug_ui.set_selected (entity); range_start = entity; }
+
+            revealed = entity;
+            scrolls  = true;
+        }
 
         if (current < 0) return;
 

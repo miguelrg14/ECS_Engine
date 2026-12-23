@@ -56,6 +56,8 @@ namespace engine
             case Icon::record:    return "d 8 8 4.8";
             case Icon::pencil:    return "P 2.5 13.5 3.2 10.4 10.8 2.8 13.2 5.2 5.6 12.8 p 9 4.6 11.4 7";
 
+            case Icon::folder:    return "P 1.5 3 6 3 7.6 5 14.5 5 14.5 13.5 1.5 13.5 B 1.5 7 14.5 13.5 p 1.5 7 14.5 7";
+
             // Components and assets
             case Icon::empty:     return "p 8 2 8 5 p 8 11 8 14 p 2 8 5 8 p 11 8 14 8 d 8 8 1.4";
             case Icon::cube:      return "F 8 1.6 14 4.8 8 8 2 4.8 P 8 1.6 14 4.8 14 11.2 8 14.4 2 11.2 2 4.8 p 2 4.8 8 8 14 4.8 p 8 8 8 14.4";

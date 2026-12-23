@@ -13,6 +13,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <unordered_set>
 #include <vector>
 
 namespace engine
@@ -60,7 +61,8 @@ namespace engine
         bool      visible        = true;
         bool      show_colliders = false;
         bool      skip_text      = false;               // while the key of the console is down
-        Entity    selected       = null_entity;
+        std::vector< Entity >        selection;         // the last one is the active one
+        std::unordered_set< Entity > is_in_selection;
         unsigned  selections     = 0;
         View_Area area;
         bool      locked         = false;
@@ -121,8 +123,22 @@ namespace engine
         void   lock         ()       { locked = true; visible = false; }
         bool   is_locked    () const { return locked; }
 
-        Entity get_selected () const { return selected; }
-        void   set_selected (Entity entity) { selected = entity; ++selections; }
+        /// The active one: the last that was selected, whose values are in the inspector.
+        Entity get_selected () const { return selection.empty () ? null_entity : selection.back (); }
+
+        /// Selects only this one, or nothing with null_entity.
+        void   set_selected (Entity entity) { set_selection (entity == null_entity ? std::vector< Entity >{} : std::vector< Entity >{ entity }); }
+
+        /// All of them. Some may have been destroyed since they were selected.
+        const std::vector< Entity > & get_selection () const { return selection; }
+
+        bool   is_selected   (Entity entity) const { return is_in_selection.contains (entity); }
+
+        /// Without the ones that are repeated or do not exist.
+        void   set_selection (const std::vector< Entity > & entities);
+
+        /// Adds it, as the active one, or takes it away.
+        void   toggle_selected (Entity entity);
 
         /// Changes every time something is selected, also when it is what was selected before.
         unsigned get_selection_count () const { return selections; }

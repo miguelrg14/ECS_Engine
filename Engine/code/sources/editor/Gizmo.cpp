@@ -210,6 +210,26 @@ namespace engine
         return drag || over >= 0;
     }
 
+    Transform Gizmo::follow (const Transform & leader_start, const Transform & leader, const glm::mat4 & leader_parent,
+                             const Transform & start, const glm::mat4 & parent)
+    {
+        const glm::mat4 change = leader_parent * leader.get_local_matrix () * glm::inverse (leader_parent * leader_start.get_local_matrix ());
+
+        Transform result = start;
+
+        result.position = glm::vec3(glm::inverse (parent) * change * parent * glm::vec4(start.position, 1.f));
+
+        const glm::quat around = rotation_of (leader_parent), own = rotation_of (parent);
+        const glm::quat turn   = around * leader.rotation * glm::inverse (leader_start.rotation) * glm::inverse (around);
+
+        result.rotation = glm::normalize (glm::inverse (own) * turn * own * start.rotation);
+
+        // Each one along its own axes: anything else would bend them.
+        for (int axis = 0; axis < 3; ++axis) if (leader_start.scale[axis] != 0.f) result.scale[axis] *= leader.scale[axis] / leader_start.scale[axis];
+
+        return result;
+    }
+
     void Gizmo::apply (Transform & transform, const Ray & ray, const glm::vec2 & mouse, float size) const
     {
         const Drag & from = *drag;

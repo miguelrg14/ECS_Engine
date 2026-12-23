@@ -10,6 +10,7 @@
 #include "core/Project.hpp"
 #include "core/Kernel.hpp"
 #include "core/Log.hpp"
+#include "core/Platform.hpp"
 #include "core/Window.hpp"
 #include "editor/Asset_List.hpp"
 #include "resources/Resource_Manager.hpp"
@@ -28,8 +29,10 @@
 #include <algorithm>
 #include <cmath>
 #include <exception>
+#include <filesystem>
 #include <optional>
 #include <stdexcept>
+#include <unordered_set>
 #include <utility>
 
 namespace engine
@@ -258,14 +261,14 @@ namespace engine
 
     Editor::Snapshot Editor::take_snapshot () const
     {
-        return { scene.to_text (), resources.materials_to_text (), scene.position_of (debug_ui.get_selected ()) };
+        return { scene.to_text (), resources.materials_to_text (), scene.addresses_of (debug_ui.get_selection ()) };
     }
 
     void Editor::restore (const Snapshot & snapshot)
     {
         resources.materials_from_text (snapshot.materials, true);
         scene    .from_text           (snapshot.scene);
-        debug_ui .set_selected        (scene.entity_at (snapshot.selected));
+        debug_ui .set_selection       (scene.entities_at (snapshot.selected));
     }
 
     void Editor::record_changes ()
@@ -390,9 +393,9 @@ namespace engine
 
         move_camera (delta_time);
 
-        const Entity      selected  = debug_ui.get_selected ();
-        Transform       * transform = registry.try_get< Transform >(selected);
-        const bool        free      = area.hovered && !flying;
+        const Entity selected = debug_ui.get_selected ();
+        const bool   free     = area.hovered && !flying;
+        const bool   adds     = ImGui::GetIO ().KeyCtrl || ImGui::GetIO ().KeyShift;
 
         // Over the interface they would only be in the way of editing it.
         if (show_labels && !is_ui (registry, selected)) draw_labels ();
@@ -400,31 +403,226 @@ namespace engine
         ui_system.get_visible () = show_ui;
         ui_system.reveal (selected);                                        // what is hidden can be edited too
 
+        // The handles are on the active one, or on what it is inside of if that is selected too.
+
+        const std::vector< Entity > roots = get_selected_roots ();
+
+        Entity leader = selected;
+
+        for (Entity above = selected; registry.has< Transform >(above); above = registry.get< Transform >(above).parent)
+        {
+            if (std::ranges::find (roots, above) != roots.end ()) leader = above;
+        }
+
         bool over_gizmo = false;
 
-        if (is_ui (registry, selected))
+        if (is_ui (registry, leader))
         {
             gizmo.cancel ();
 
-            over_gizmo = ui_handles.update (registry, selected, ui_system.get_screen (), area, free);
+            for (const Entity entity : roots)
+            {
+                const Ui_Item * item = entity != leader ? ui_system.get_screen ().find (entity) : nullptr;
+
+                if (!item) continue;
+
+                const glm::vec2 from = area.position + item->rect.position, to = from + item->rect.size;
+                ImGui::GetWindowDrawList ()->AddRect ({ from.x, from.y }, { to.x, to.y }, ui::color (Tint::pink, 0.7f), 0.f, 1.5f);
+            }
+
+            move_together (leader, roots, [&] { over_gizmo = ui_handles.update (registry, leader, roots, ui_system.get_screen (), area, free && !adds); });
 
             if (ui_handles.was_clicked ()) pick ();
         }
-        else if (transform)
+        else if (Transform * const transform = registry.try_get< Transform >(leader))
         {
             const Transform * parent = registry.try_get< Transform >(transform->parent);
 
-            over_gizmo = gizmo.update (*transform, parent ? parent->world : glm::mat4(1.f),
-                                       renderer.get_frame ().view, renderer.get_frame ().projection, area, free);
+            move_together (leader, roots, [&]
+            {
+                over_gizmo = gizmo.update (*transform, parent ? parent->world : glm::mat4(1.f),
+                                           renderer.get_frame ().view, renderer.get_frame ().projection, area, free);
+            });
         }
         else
         {
             gizmo.cancel ();
         }
 
-        if (free && !over_gizmo && ImGui::IsMouseClicked (ImGuiMouseButton_Left)) pick ();
+        update_box (free && !over_gizmo);
 
         draw_compass ();
+    }
+
+    void Editor::move_together (Entity leader, const std::vector< Entity > & roots, const std::function< void () > & change)
+    {
+        if (is_ui (registry, leader))
+        {
+            Ui_Element * element = registry.try_get< Ui_Element >(leader);
+
+            const Ui_Element before = element ? *element : Ui_Element{};
+
+            change ();
+
+            if (!element || (element->position == before.position && element->size == before.size)) return;
+
+            for (const Entity entity : roots)
+            {
+                Ui_Element * other = entity != leader ? registry.try_get< Ui_Element >(entity) : nullptr;
+
+                if (!other) continue;
+
+                other->position += element->position - before.position;
+                other->size     += element->size     - before.size;
+            }
+
+            return;
+        }
+
+        Transform     & transform = registry.get< Transform >(leader);
+        const Transform before    = transform;
+        const bool      dragging  = gizmo.is_dragging ();
+
+        change ();
+
+        if (!gizmo.is_dragging ()) { followers.clear (); return; }
+
+        const auto parent_of = [this] (const Transform & child)
+        {
+            const Transform * parent = registry.try_get< Transform >(child.parent);
+            return parent ? parent->world : glm::mat4(1.f);
+        };
+
+        if (!dragging)
+        {
+            leader_start = before;
+            followers.clear ();
+
+            for (const Entity entity : roots)
+            {
+                if (entity == leader || is_ui (registry, entity) || !registry.has< Transform >(entity)) continue;
+
+                const Transform & start = registry.get< Transform >(entity);
+                followers.push_back ({ entity, start, parent_of (start) });
+            }
+        }
+
+        // From how they were at the start, as the handles do: errors do not add up.
+
+        for (const Follower & follower : followers)
+        {
+            if (registry.has< Transform >(follower.entity)) registry.get< Transform >(follower.entity) = Gizmo::follow (leader_start, transform, parent_of (transform), follower.start, follower.parent);
+        }
+    }
+
+    void Editor::update_box (bool can_start)
+    {
+        const ImGuiIO & io = ImGui::GetIO ();
+        const glm::vec2 mouse (io.MousePos.x, io.MousePos.y);
+
+        if (can_start && ImGui::IsMouseClicked (ImGuiMouseButton_Left))
+        {
+            // An element of the interface is dragged at once; anything else can be the corner of a box.
+            if (find_ui_under_mouse () != null_entity) { pick (); return; }
+
+            box_start  = mouse;
+            before_box = io.KeyCtrl || io.KeyShift ? debug_ui.get_selection () : std::vector< Entity >{};
+        }
+
+        if (!box_start) return;
+
+        const glm::vec2 from = glm::min (*box_start, mouse), to = glm::max (*box_start, mouse);
+        const bool      is_a_box = glm::distance (from, to) > 5.f;
+
+        if (!ImGui::IsMouseDown (ImGuiMouseButton_Left))
+        {
+            box_start.reset ();
+            if (!is_a_box) pick ();
+            return;
+        }
+
+        if (!is_a_box) return;
+
+        select_in_box (from, to);
+
+        ImDrawList & list = *ImGui::GetWindowDrawList ();
+        list.AddRectFilled ({ from.x, from.y }, { to.x, to.y }, ui::color (ui::theme ().accent, 0.18f), 3.f);
+        list.AddRect       ({ from.x, from.y }, { to.x, to.y }, ui::color (ui::theme ().accent), 3.f, 1.5f);
+    }
+
+    void Editor::select_in_box (const glm::vec2 & from, const glm::vec2 & to)
+    {
+        std::vector< Entity > chosen = before_box;
+
+        const auto is_inside = [&] (const glm::vec2 & point) { return glm::all (glm::greaterThanEqual (point, from)) && glm::all (glm::lessThanEqual (point, to)); };
+
+        // While the interface is being edited, only of the interface; if not, only of the world.
+
+        if (is_ui (registry, debug_ui.get_selected ()))
+        {
+            for (const Ui_Item & item : ui_system.get_screen ().items)
+            {
+                const glm::vec2 corner = area.position + item.rect.position;
+
+                if (registry.has< Ui_Element >(item.entity) && is_inside (corner) && is_inside (corner + item.rect.size)) chosen.push_back (item.entity);
+            }
+
+            if (!chosen.empty ()) debug_ui.set_selection (chosen);              // or the next box would be of the world
+            return;
+        }
+
+        const glm::mat4 to_clip = renderer.get_frame ().projection * renderer.get_frame ().view;
+
+        registry.view< Transform >().each ([&] (Entity entity, const Transform & )
+        {
+            const Mesh_Renderer * mesh_renderer = registry.try_get< Mesh_Renderer >(entity);
+
+            if (is_ui (registry, entity) || (mesh_renderer && !mesh_renderer->visible)) return;
+
+            // The whole of it: the floor is behind everything.
+
+            const Oriented_Box box = box_of (registry, entity);
+
+            for (int corner = 0; corner < 8; ++corner)
+            {
+                const glm::vec3 side (corner & 1 ? 1.f : -1.f, corner & 2 ? 1.f : -1.f, corner & 4 ? 1.f : -1.f);
+                const glm::vec4 clip = to_clip * glm::vec4(box.center + box.axes * (box.half * side), 1.f);
+
+                if (clip.w < 0.05f || !is_inside (area.to_screen (glm::vec2(clip) / clip.w))) return;
+            }
+
+            // As with a click, of a group its root.
+
+            Entity root = entity;
+            for (int depth = 0; depth < 64 && registry.has< Transform >(registry.get< Transform >(root).parent); ++depth) root = registry.get< Transform >(root).parent;
+
+            chosen.push_back (root);
+        });
+
+        debug_ui.set_selection (chosen);
+    }
+
+    std::vector< Entity > Editor::get_selected_roots () const
+    {
+        std::vector< Entity > roots;
+
+        for (const Entity entity : debug_ui.get_selection ())
+        {
+            if (!registry.valid (entity)) continue;
+
+            bool              inside    = false;
+            const Transform * transform = registry.try_get< Transform >(entity);
+
+            for (int depth = 0; depth < 64 && transform && !inside; ++depth)
+            {
+                inside    = debug_ui.is_selected (transform->parent);
+                transform = registry.try_get< Transform >(transform->parent);
+            }
+
+            if (!inside) roots.push_back (entity);
+        }
+
+        return roots;
     }
 
     void Editor::end_frame ()
@@ -453,6 +651,8 @@ namespace engine
             if (ImGui::IsKeyPressed (ImGuiKey_Y)) redo ();
             if (ImGui::IsKeyPressed (ImGuiKey_S, false) && !scene.get_path ().empty ()) save ();        // without a name, the menu asks for one
             if (ImGui::IsKeyPressed (ImGuiKey_D, false)) duplicate ();
+            if (ImGui::IsKeyPressed (ImGuiKey_G, false)) group ();
+            if (ImGui::IsKeyPressed (ImGuiKey_A, false)) select_all ();
             return;
         }
 
@@ -468,31 +668,224 @@ namespace engine
 
     void Editor::remove_selected ()
     {
-        if (!registry.valid (debug_ui.get_selected ())) return;
+        const std::vector< Entity > roots = get_selected_roots ();
 
-        destroy_branch (registry, debug_ui.get_selected ());
+        if (roots.empty ()) return;
+
+        for (const Entity entity : roots) if (registry.valid (entity)) destroy_branch (registry, entity);
+
         debug_ui.set_selected (null_entity);
         mark_changed ();
     }
 
     void Editor::duplicate ()
     {
-        if (!registry.valid (debug_ui.get_selected ())) return;
+        std::vector< Entity > copies;
 
-        debug_ui.set_selected (scene.duplicate (debug_ui.get_selected ()));
+        for (const Entity entity : get_selected_roots ()) copies.push_back (scene.duplicate (entity));
+
+        if (copies.empty ()) return;
+
+        debug_ui.set_selection (copies);
         mark_changed ();
+    }
+
+    void Editor::select_all ()
+    {
+        const bool of_the_interface = is_ui (registry, debug_ui.get_selected ());
+
+        std::vector< Entity > chosen;
+
+        registry.each ([&] (Entity entity)
+        {
+            const Transform * transform = registry.try_get< Transform >(entity);
+
+            if (of_the_interface) { if (registry.has< Ui_Element >(entity)) chosen.push_back (entity); }
+            else if (!is_ui (registry, entity) && !(transform && registry.valid (transform->parent))) chosen.push_back (entity);
+        });
+
+        debug_ui.set_selection (chosen);
+    }
+
+    void Editor::group ()
+    {
+        std::vector< Entity > roots = get_selected_roots ();
+        std::erase_if (roots, [this] (Entity entity) { return !registry.has< Transform >(entity) || is_ui (registry, entity); });
+
+        if (roots.empty ()) return;
+
+        // Inside the same thing where they were, if it is the same for all.
+
+        Entity    parent = registry.get< Transform >(roots.front ()).parent;
+        glm::vec3 center (0.f);
+
+        for (const Entity entity : roots)
+        {
+            const Transform & transform = registry.get< Transform >(entity);
+
+            if (transform.parent != parent) parent = null_entity;
+            center += transform.get_world_position () / float(roots.size ());
+        }
+
+        const Entity      entity = registry.create ();
+        const Transform * above  = registry.try_get< Transform >(parent);
+        const glm::mat4   around = above ? above->world : glm::mat4(1.f);
+
+        Transform place;
+        place.parent   = above ? parent : null_entity;
+        place.position = glm::vec3(glm::inverse (around) * glm::vec4(center, 1.f));
+        place.world    = around * place.get_local_matrix ();
+
+        registry.add< Name      >(entity, "Group");
+        registry.add< Transform >(entity, place);
+
+        for (const Entity child : roots) set_parent (registry, child, entity);
+
+        debug_ui.set_selected (entity);
+        mark_changed ();
+    }
+
+    void Editor::make_prefab (Entity entity, const std::string & path)
+    {
+        if (mode != Mode::editing) { log_warning ("Editor: stop the game before making a prefab"); return; }
+
+        next_frame = [this, entity, path]
+        {
+            const auto addresses = scene.addresses_of (debug_ui.get_selection ());
+
+            if (scene.make_prefab (entity, path)) debug_ui.set_selection (scene.entities_at (addresses));
+
+            record_changes ();
+        };
+    }
+
+    void Editor::apply_to_prefab (Entity instance)
+    {
+        if (mode != Mode::editing || !registry.has< Prefab_Instance >(instance)) return;
+
+        next_frame = [this, instance]
+        {
+            const auto addresses = scene.addresses_of (debug_ui.get_selection ());
+
+            if (scene.make_prefab (instance, registry.get< Prefab_Instance >(instance).path)) debug_ui.set_selection (scene.entities_at (addresses));
+
+            // The steps before this one were made with the prefab as it was.
+            undo_steps.clear ();
+            redo_steps.clear ();
+            current = take_snapshot ();
+        };
+    }
+
+    void Editor::revert_to_prefab (Entity instance)
+    {
+        next_frame = [this, instance]
+        {
+            const auto addresses = scene.addresses_of ({ instance });
+
+            scene.revert_to_prefab (instance);
+            debug_ui.set_selection (scene.entities_at (addresses));
+            record_changes ();
+        };
+    }
+
+    void Editor::unpack (Entity instance)
+    {
+        scene.unpack (instance);
+        mark_changed ();
+    }
+
+    void Editor::change_texts (const std::function< std::string (const std::string &) > & change)
+    {
+        const auto apply = [&change] (Snapshot & snapshot)
+        {
+            snapshot.scene     = change (snapshot.scene);
+            snapshot.materials = change (snapshot.materials);
+        };
+
+        for (Snapshot & step : undo_steps) apply (step);
+        for (Snapshot & step : redo_steps) apply (step);
+
+        const bool is_saved = saved == current;
+
+        apply (saved);
+        apply (current);
+
+        restore (current);
+
+        // The order of the materials can be another one.
+        current = take_snapshot ();
+        if (is_saved) saved = current;
+    }
+
+    void Editor::move_asset (const std::string & from, const std::string & to, std::function< void () > then)
+    {
+        if (mode != Mode::editing) { log_warning ("Editor: stop the game before moving assets"); return; }
+
+        if (from == to) return;
+
+        next_frame = [this, from, to, then = std::move(then)]
+        {
+            record_changes ();
+
+            const bool is_folder = std::filesystem::is_directory (platform::from_utf8 (resources.get_root () + from));
+
+            resources.move_file (from, to);
+
+            scene.set_path      (follow_move (scene.get_path (), from, to));
+
+            change_texts ([&] (const std::string & text) { return change_paths (text, from, to, is_folder); });
+
+            if (then) then ();
+        };
+    }
+
+    void Editor::rename_material (const std::string & from, const std::string & to, std::function< void () > then)
+    {
+        if (mode != Mode::editing) { log_warning ("Editor: stop the game before changing names"); return; }
+
+        next_frame = [this, from, to, then = std::move(then)]
+        {
+            record_changes ();
+
+            resources.rename_material (from, to);
+
+            // In the library, the names are the keys.
+
+            const std::string old_key = "\n  \"" + from + "\": ", new_key = "\n  \"" + to + "\": ";
+
+            change_texts ([&] (const std::string & text)
+            {
+                std::string changed = change_material_name (text, from, to);
+                if (const std::size_t at = changed.find (old_key); at != std::string::npos) changed.replace (at, old_key.size (), new_key);
+                return changed;
+            });
+
+            if (then) then ();
+        };
     }
 
     void Editor::focus ()
     {
-        if (!registry.has< Transform >(debug_ui.get_selected ()) || is_ui (registry, debug_ui.get_selected ())) return;
+        // A ball around everything that is selected.
 
-        const Oriented_Box box = box_of (registry, debug_ui.get_selected ());
+        glm::vec3 low (1e9f), high (-1e9f);
+
+        for (const Entity entity : debug_ui.get_selection ())
+        {
+            if (!registry.has< Transform >(entity) || is_ui (registry, entity)) continue;
+
+            const Oriented_Box box = box_of (registry, entity);
+
+            low  = glm::min (low,  box.center - glm::length (box.half));
+            high = glm::max (high, box.center + glm::length (box.half));
+        }
+
+        if (low.x > high.x) return;
 
         const glm::vec3 forward = orientation (camera.yaw, camera.pitch) * glm::vec3(0.f, 0.f, -1.f);
 
         Free_Camera goal = camera;
-        goal.position = box.center - forward * std::clamp (glm::length (box.half) * 3.f, 2.f, 60.f);
+        goal.position = (low + high) * 0.5f - forward * std::clamp ((high.x - low.x) * 1.5f, 2.f, std::max (60.f, glm::length (high - low)));
         go_to (goal);
     }
 
@@ -918,9 +1311,22 @@ namespace engine
 
     void Editor::pick ()
     {
+        const bool adds = ImGui::GetIO ().KeyCtrl || ImGui::GetIO ().KeyShift;
+
         if (const Entity element = find_ui_under_mouse (); element != null_entity)
         {
-            debug_ui.set_selected (element);
+            if (adds) { debug_ui.toggle_selected (element); return; }
+
+            // One of several that are selected takes all of them with it. If it does not move, it stays alone.
+
+            if (ImGui::IsMouseDown (ImGuiMouseButton_Left) && debug_ui.is_selected (element))
+            {
+                std::vector< Entity > selection = debug_ui.get_selection ();
+                std::erase (selection, element);
+                selection.push_back (element);
+                debug_ui.set_selection (selection);
+            }
+            else debug_ui.set_selected (element);
 
             if (ImGui::IsMouseDown (ImGuiMouseButton_Left)) ui_handles.grab (element, ui_system.get_screen ());
             return;
@@ -939,6 +1345,15 @@ namespace engine
             branch.push_back (parent);
         }
 
+        if (adds)
+        {
+            // What was selected goes out, whatever its level is.
+            const auto chosen = std::ranges::find_if (branch, [this] (Entity entity) { return debug_ui.is_selected (entity); });
+
+            if (registry.valid (branch.back ())) debug_ui.toggle_selected (chosen != branch.end () ? *chosen : branch.back ());
+            return;
+        }
+
         const auto selected = std::ranges::find (branch, debug_ui.get_selected ());
 
         debug_ui.set_selected (selected == branch.end () || selected == branch.begin () ? branch.back () : *(selected - 1));
@@ -949,14 +1364,20 @@ namespace engine
 
     void Editor::draw_selection ()
     {
-        if (!debug_ui.is_visible () || !registry.has< Transform >(debug_ui.get_selected ()) || is_ui (registry, debug_ui.get_selected ())) return;
+        if (!debug_ui.is_visible ()) return;
 
-        const Oriented_Box box = box_of (registry, debug_ui.get_selected ());
+        for (const Entity entity : debug_ui.get_selection ())
+        {
+            if (!registry.has< Transform >(entity) || is_ui (registry, entity)) continue;
 
-        glm::mat4 model = glm::translate (glm::mat4(1.f), box.center) * glm::mat4(box.axes);
-        model = glm::scale (model, box.half * 2.f + 0.02f);
+            const Oriented_Box box = box_of (registry, entity);
 
-        renderer.submit (*box_mesh, *selection_material, model);
+            glm::mat4 model = glm::translate (glm::mat4(1.f), box.center) * glm::mat4(box.axes);
+            model = glm::scale (model, box.half * 2.f + 0.02f);
+
+            renderer.submit (*box_mesh, *selection_material, model);
+        }
+
         renderer.flush  (true);
     }
 
@@ -968,16 +1389,21 @@ namespace engine
         ImDrawList            & list  = *ImGui::GetWindowDrawList ();
         const float             size  = ui::em () * 1.35f;
 
+        // The ones with something inside, found once: asking for the children of each one takes too long in a big scene.
+
+        std::unordered_set< Entity > parents;
+        registry.view< Transform >().each ([&] (Entity , const Transform & transform) { if (registry.valid (transform.parent)) parents.insert (transform.parent); });
+
         registry.view< Transform, Name >().each ([&] (Entity entity, const Transform & transform, const Name & name)
         {
-            if (registry.has< Mesh_Renderer >(entity) || is_ui (registry, entity) || !children_of (registry, entity).empty ()) return;
+            if (registry.has< Mesh_Renderer >(entity) || is_ui (registry, entity) || parents.contains (entity)) return;
 
             const glm::vec4 clip = frame.projection * frame.view * glm::vec4(transform.get_world_position (), 1.f);
-            if (clip.w < 0.1f) return;
+            if (clip.w < 0.1f || std::abs (clip.x) > clip.w * 1.2f || std::abs (clip.y) > clip.w * 1.2f) return;
 
             const glm::vec2 point = area.to_screen (glm::vec2(clip) / clip.w);
             const Look      look  = look_of (registry, entity);
-            const bool      is_on = entity == debug_ui.get_selected ();
+            const bool      is_on = debug_ui.is_selected (entity);
             const ImVec2    text  = ImGui::CalcTextSize (name.value.c_str ());
 
             const ImVec2 corner (point.x - size * 0.5f, point.y - size * 0.5f);

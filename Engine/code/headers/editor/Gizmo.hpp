@@ -59,6 +59,12 @@ namespace engine
         bool is_dragging () const { return drag.has_value (); }
         void cancel      ()       { drag.reset (); }
 
+        /// The transform of something that changes together with the one of the handles: it moves with it,
+        /// turns around it and is scaled from it. `start` is what each one was, and `parent`, the world
+        /// matrix of its parent.
+        static Transform follow (const Transform & leader_start, const Transform & leader, const glm::mat4 & leader_parent,
+                                 const Transform & start, const glm::mat4 & parent);
+
         /// Position along the line (origin, unit direction) closest to the ray; empty if they are parallel.
         static std::optional< float >     closest_on_line (const Ray & ray, const glm::vec3 & origin, const glm::vec3 & direction);
 

@@ -57,7 +57,7 @@ namespace engine
         {
             std::string scene;
             std::string materials;
-            int         selected = -1;          // place of the entity in the file
+            std::vector< std::string > selected;        // addresses
 
             bool operator == (const Snapshot & other) const { return scene == other.scene && materials == other.materials; }
         };
@@ -93,6 +93,15 @@ namespace engine
         Gizmo      gizmo;
         Ui_Handles ui_handles;                  // the same for the interface of the game
         View_Area  area;
+
+        /// What is changed with the handles together with the active one, as it was when the drag began.
+        struct Follower { Entity entity; Transform start; glm::mat4 parent; };
+
+        std::vector< Follower > followers;
+        Transform               leader_start;
+
+        std::optional< glm::vec2 > box_start;   // the button was pressed there, and nothing was under it to drag
+        std::vector< Entity >      before_box;  // what a box adds to
         bool       was_busy    = false;         // a widget or the gizmo was being used in the last frame
         bool       show_labels = true;
         bool       show_ui     = true;          // while editing
@@ -165,6 +174,25 @@ namespace engine
         void duplicate        ();
         void remove_selected  ();
 
+        /// Everything that is not inside something else, or the whole interface if that is what is being edited.
+        void select_all       ();
+
+        /// Puts what is selected inside a new object, in the middle of it.
+        void group            ();
+
+        /// What is selected, without what is inside something that is selected too.
+        std::vector< Entity > get_selected_roots () const;
+
+        // Prefabs. All of them wait for the next frame, because they can load the scene again.
+
+        /// Saves an entity with everything inside as a new prefab, and leaves a copy of it in its place.
+        void make_prefab      (Entity entity, const std::string & path);
+
+        /// The changes of a copy go to its prefab. It cannot be undone.
+        void apply_to_prefab  (Entity instance);
+        void revert_to_prefab (Entity instance);
+        void unpack           (Entity instance);
+
         /// Takes the camera to what is selected.
         void focus            ();
 
@@ -183,6 +211,13 @@ namespace engine
 
         void   place_and_select (const Asset & asset);
 
+        // Assets. They also wait for the next frame, and `then` is called if it could be done.
+
+        /// Moves or renames a file or a folder of the assets. The scene that is open, and the steps to
+        /// undo, receive the new path.
+        void move_asset      (const std::string & from, const std::string & to, std::function< void () > then = {});
+        void rename_material (const std::string & from, const std::string & to, std::function< void () > then = {});
+
         Gizmo & get_gizmo        ()       { return gizmo; }
         float & get_camera_speed ()       { return camera.speed; }
         bool  & get_show_labels  ()       { return show_labels; }
@@ -197,6 +232,9 @@ namespace engine
         void take_game_camera ();
         void pick             ();
         void draw_labels      ();
+        void move_together    (Entity leader, const std::vector< Entity > & roots, const std::function< void () > & change);
+        void update_box       (bool can_start);
+        void select_in_box    (const glm::vec2 & from, const glm::vec2 & to);
         void draw_selection   ();
         void record_changes   ();
         void draw_compass     ();
@@ -212,6 +250,9 @@ namespace engine
 
         /// What is under the mouse, and where. Without an entity, the point is on the ground.
         std::pair< Entity, glm::vec3 > find_under_mouse () const;
+
+        /// Changes the text of the scene that is open and of every step, and loads it again.
+        void change_texts (const std::function< std::string (const std::string &) > & change);
 
         Snapshot take_snapshot () const;
         void     restore       (const Snapshot & snapshot);

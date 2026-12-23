@@ -44,7 +44,8 @@ namespace engine
     public:
 
         /// Call inside the ImGui window of the scene. Returns true while the mouse is for the frame.
-        bool update (Registry & registry, Entity entity, const Ui_Screen & screen, const View_Area & area, bool can_start);
+        /// `together` are the ones that move with it: it does not stop at them.
+        bool update (Registry & registry, Entity entity, const std::vector< Entity > & together, const Ui_Screen & screen, const View_Area & area, bool can_start);
 
         /// The mouse was released over the element without having moved it.
         bool was_clicked () const { return clicked; }
@@ -57,7 +58,7 @@ namespace engine
 
     private:
 
-        void apply (Registry & registry, const Ui_Item & item, const Ui_Screen & screen, const View_Area & area);
+        void apply (Registry & registry, const Ui_Item & item, const std::vector< Entity > & together, const Ui_Screen & screen, const View_Area & area);
     };
 
 }

@@ -1,0 +1,72 @@
+// Copyright (c) 2026 Miguel Rodriguez Gallego
+// This code is released under the MIT License.
+
+#pragma once
+
+#include <map>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace engine
+{
+
+    /// Where each asset is, also after it has been moved or renamed.
+    ///
+    /// Scenes, prefabs and materials name an asset by its path, which can be read and compared in Git.
+    /// When one is moved from the editor, those files are changed. What cannot be changed (a path in the
+    /// C++ code, a scene of another branch) goes on working because `moved.json` remembers the old paths.
+    class Asset_Paths
+    {
+        std::string root;
+
+        std::map< std::string, std::string > files;                 // old path to the present one
+        std::map< std::string, std::string > materials;             // the same with the names of the materials
+
+        std::unordered_map< std::string, std::string > found;       // files that were moved outside the editor
+
+    public:
+
+        static constexpr const char * file_name = "moved.json";
+
+        /// `assets_folder` ends with '/'.
+        explicit Asset_Paths (std::string assets_folder);
+
+        /// The path itself if there is a file there. If not, where it was moved to, or the only file
+        /// with the same name in another folder. The same path if there is nothing.
+        std::string find (const std::string & path);
+
+        /// Empty if that name was not changed.
+        std::string find_material (const std::string & name) const;
+
+        /// Moves or renames a file or a folder and changes every JSON file of the project that names it.
+        /// Throws std::runtime_error, without having touched anything, if it cannot be done.
+        void move (const std::string & from, const std::string & to);
+
+        /// Changes the name in the files that have materials.
+        void rename_material (const std::string & from, const std::string & to);
+
+        /// The JSON files that name an asset, or something inside a folder.
+        std::vector< std::string > find_users (const std::string & path) const;
+
+    private:
+
+        std::vector< std::string > list_json_files () const;
+
+        void save () const;
+    };
+
+    /// A path after moving `from`, which can be it or a folder where it is. If it is neither, the same one.
+    std::string follow_move (const std::string & path, const std::string & from, const std::string & to);
+
+    /// Every text of a JSON that is `from`, or starts with `from/` if it is a folder, with the new path.
+    /// The rest does not change, not even the spaces.
+    std::string change_paths (std::string text, const std::string & from, const std::string & to, bool is_folder);
+
+    /// The same with the fields that have a material: the ones whose name contains "material".
+    std::string change_material_name (const std::string & text, const std::string & from, const std::string & to);
+
+    /// Every folder inside, sorted, with '/'.
+    std::vector< std::string > list_folders (const std::string & assets_folder);
+
+}

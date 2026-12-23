@@ -83,9 +83,104 @@ namespace engine
 
     void Json_Writer::entity (const char * name, Entity & value)
     {
+        if (only && !only->contains (name)) return;
+
         const int id = id_of ? id_of (value) : -1;
 
         if (id >= 0) object[name] = id;
+    }
+
+    namespace
+    {
+
+        bool is_number (const Json & json, float value) { return json.is_number () && json.get< float >() == value; }
+
+        bool are_numbers (const Json & json, const float * values, std::size_t count)
+        {
+            if (!json.is_array () || json.size () != count) return false;
+
+            for (std::size_t i = 0; i < count; ++i) if (!is_number (json[i], values[i])) return false;
+
+            return true;
+        }
+
+    }
+
+    Json_Comparer::Json_Comparer (const Json & given_object, const Resource_Manager * given_resources, const std::function< int (Entity) > & given_id_of, std::size_t known)
+    :
+        object   (given_object   ),
+        resources(given_resources),
+        id_of    (given_id_of    ),
+        found    (known          )
+    {
+    }
+
+    const Json * Json_Comparer::find (const char * name)
+    {
+        if (!same) return nullptr;
+
+        const auto entry = object.find (name);
+
+        if (entry == object.end ()) { same = false; return nullptr; }
+
+        ++found;
+        return &*entry;
+    }
+
+    template< typename T >
+    void Json_Comparer::compare_resource (const char * name, const std::shared_ptr< T > & value)
+    {
+        // The ones that Json_Writer leaves out are not in the object. If they are, there is one too many.
+
+        if (!same || !value || !resources) return;
+
+        const std::string key = resources->name_of (*value);
+
+        if (key.empty ()) return;
+
+        if (const Json * other = find (name)) same = *other == key;
+    }
+
+    void Json_Comparer::field (const char * name, bool        & value) { if (const Json * other = find (name)) same = *other == value; }
+    void Json_Comparer::field (const char * name, int         & value) { if (const Json * other = find (name)) same = *other == value; }
+    void Json_Comparer::field (const char * name, float       & value) { if (const Json * other = find (name)) same = is_number (*other, value); }
+    void Json_Comparer::field (const char * name, std::string & value) { if (const Json * other = find (name)) same = other->is_string () && other->get_ref< const std::string & >() == value; }
+    void Json_Comparer::field (const char * name, glm::vec2   & value) { if (const Json * other = find (name)) same = are_numbers (*other, &value.x, 2); }
+    void Json_Comparer::field (const char * name, glm::vec3   & value) { if (const Json * other = find (name)) same = are_numbers (*other, &value.x, 3); }
+
+    void Json_Comparer::field (const char * name, glm::quat & value)
+    {
+        const float values[] = { value.x, value.y, value.z, value.w };
+
+        if (const Json * other = find (name)) same = are_numbers (*other, values, 4);
+    }
+
+    void Json_Comparer::field (const char * name, std::vector< glm::vec3 > & value)
+    {
+        const Json * other = find (name);
+
+        if (!other) return;
+
+        same = other->is_array () && other->size () == value.size ();
+
+        for (std::size_t i = 0; same && i < value.size (); ++i) same = are_numbers ((*other)[i], &value[i].x, 3);
+    }
+
+    void Json_Comparer::field (const char * name, std::shared_ptr< Mesh     > & value) { compare_resource (name, value); }
+    void Json_Comparer::field (const char * name, std::shared_ptr< Material > & value) { compare_resource (name, value); }
+    void Json_Comparer::field (const char * name, std::shared_ptr< Model    > & value) { compare_resource (name, value); }
+    void Json_Comparer::field (const char * name, std::shared_ptr< Sound    > & value) { compare_resource (name, value); }
+    void Json_Comparer::field (const char * name, std::shared_ptr< Shader   > & value) { compare_resource (name, value); }
+    void Json_Comparer::field (const char * name, std::shared_ptr< Font     > & value) { compare_resource (name, value); }
+    void Json_Comparer::field (const char * name, std::shared_ptr< Texture  > & value, Texture_Use ) { compare_resource (name, value); }
+
+    void Json_Comparer::entity (const char * name, Entity & value)
+    {
+        const int id = id_of ? id_of (value) : -1;
+
+        if (id < 0) return;
+
+        if (const Json * other = find (name)) same = *other == id;
     }
 
     Json_Reader::Json_Reader (const Json & given_object, Resource_Manager * given_resources, std::function< Entity (int) > given_entity_of)
@@ -126,42 +221,42 @@ namespace engine
 
     void Json_Reader::field (const char * name, std::shared_ptr< Mesh > & value)
     {
-        if (resources && object.contains (name)) value = resources->mesh (object[name].get< std::string >());
+        if (resources && object.contains (name)) value = object[name].is_null () ? nullptr : resources->mesh (object[name].get< std::string >());
     }
 
     void Json_Reader::field (const char * name, std::shared_ptr< Material > & value)
     {
-        if (resources && object.contains (name)) value = resources->material (object[name].get< std::string >());
+        if (resources && object.contains (name)) value = object[name].is_null () ? nullptr : resources->material (object[name].get< std::string >());
     }
 
     void Json_Reader::field (const char * name, std::shared_ptr< Model > & value)
     {
-        if (resources && object.contains (name)) value = resources->model (object[name].get< std::string >());
+        if (resources && object.contains (name)) value = object[name].is_null () ? nullptr : resources->model (object[name].get< std::string >());
     }
 
     void Json_Reader::field (const char * name, std::shared_ptr< Sound > & value)
     {
-        if (resources && object.contains (name)) value = resources->sound (object[name].get< std::string >());
+        if (resources && object.contains (name)) value = object[name].is_null () ? nullptr : resources->sound (object[name].get< std::string >());
     }
 
     void Json_Reader::field (const char * name, std::shared_ptr< Shader > & value)
     {
-        if (resources && object.contains (name)) value = resources->shader (object[name].get< std::string >());
+        if (resources && object.contains (name)) value = object[name].is_null () ? nullptr : resources->shader (object[name].get< std::string >());
     }
 
     void Json_Reader::field (const char * name, std::shared_ptr< Font > & value)
     {
-        if (resources && object.contains (name)) value = resources->font (object[name].get< std::string >());
+        if (resources && object.contains (name)) value = object[name].is_null () ? nullptr : resources->font (object[name].get< std::string >());
     }
 
     void Json_Reader::field (const char * name, std::shared_ptr< Texture > & value, Texture_Use use)
     {
-        if (resources && object.contains (name)) value = resources->texture (object[name].get< std::string >(), use);
+        if (resources && object.contains (name)) value = object[name].is_null () ? nullptr : resources->texture (object[name].get< std::string >(), use);
     }
 
     void Json_Reader::entity (const char * name, Entity & value)
     {
-        if (entity_of && object.contains (name)) value = entity_of (object[name].get< int >());
+        if (entity_of && object.contains (name)) value = object[name].is_null () ? null_entity : entity_of (object[name].get< int >());
     }
 
     Json read_json_file (const std::string & path)

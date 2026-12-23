@@ -24,10 +24,14 @@ namespace engine
         Json                              & object;
         const Resource_Manager            * resources;
         std::function< int (Entity) >       id_of;          // -1 for an entity outside the file
+        const Json                        * only = nullptr;
 
     public:
 
         Json_Writer (Json & object, const Resource_Manager * resources, std::function< int (Entity) > id_of = {});
+
+        /// Asks for the identifiers of these fields only (the keys of an object). Null: all of them.
+        void write_only (const Json * names) { only = names; }
 
         void field  (const char * name, bool                       & value) override;
         void field  (const char * name, int                        & value) override;
@@ -47,7 +51,51 @@ namespace engine
         void entity (const char * name, Entity & value) override;
     };
 
-    /// Fills the visited fields from a JSON object; the missing ones keep their value.
+    /// Compares the visited fields with what Json_Writer wrote, without making another object: in a big
+    /// scene almost nothing is different.
+    class Json_Comparer final : public Archive
+    {
+        const Json                        & object;
+        const Resource_Manager            * resources;
+        const std::function< int (Entity) > & id_of;
+        std::size_t                         found = 0;          // fields of the object that have been seen
+        bool                                same  = true;
+
+    public:
+
+        /// `known` is how many fields of the object are not visited.
+        Json_Comparer (const Json & object, const Resource_Manager * resources, const std::function< int (Entity) > & id_of, std::size_t known = 0);
+
+        bool is_equal () const { return same && found == object.size (); }
+
+        void field  (const char * name, bool                       & value) override;
+        void field  (const char * name, int                        & value) override;
+        void field  (const char * name, float                      & value) override;
+        void field  (const char * name, std::string                & value) override;
+        void field  (const char * name, glm::vec2                  & value) override;
+        void field  (const char * name, glm::vec3                  & value) override;
+        void field  (const char * name, glm::quat                  & value) override;
+        void field  (const char * name, std::vector< glm::vec3 >   & value) override;
+        void field  (const char * name, std::shared_ptr< Mesh     > & value) override;
+        void field  (const char * name, std::shared_ptr< Material > & value) override;
+        void field  (const char * name, std::shared_ptr< Model    > & value) override;
+        void field  (const char * name, std::shared_ptr< Sound    > & value) override;
+        void field  (const char * name, std::shared_ptr< Shader   > & value) override;
+        void field  (const char * name, std::shared_ptr< Font     > & value) override;
+        void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) override;
+        void entity (const char * name, Entity & value) override;
+
+    private:
+
+        /// The value with that name, or null once something is different.
+        const Json * find (const char * name);
+
+        template< typename T >
+        void compare_resource (const char * name, const std::shared_ptr< T > & value);
+    };
+
+    /// Fills the visited fields from a JSON object; the missing ones keep their value. A null
+    /// empties a reference to an asset or to an entity.
     class Json_Reader final : public Archive
     {
         const Json                        & object;
