@@ -6,6 +6,7 @@
 #include "core/Input_Map.hpp"
 #include "System.hpp"
 #include "editor/View_Area.hpp"
+#include "ui/Ui_Layout.hpp"
 
 #include <functional>
 #include <optional>
@@ -132,6 +133,9 @@ namespace engine
         bool & get_show_colliders () { return show_colliders; }
 
         const std::vector< Inspector > & get_inspectors () const { return inspectors; }
+
+        /// Where the scene is, from the corner of the main window.
+        Ui_Rect get_area_in_window () const;
 
         // Called by the window of the scene.
 

@@ -27,7 +27,7 @@ namespace engine
     {
 
         constexpr Asset_Type listed_types[] { Asset_Type::model, Asset_Type::material, Asset_Type::texture, Asset_Type::prefab,
-                                              Asset_Type::scene, Asset_Type::sound,    Asset_Type::shader };
+                                              Asset_Type::scene, Asset_Type::sound,    Asset_Type::font,    Asset_Type::shader };
 
         ImTextureRef picture_of (std::uint32_t texture) { return ImTextureRef(ImTextureID(texture)); }
 
@@ -314,7 +314,7 @@ namespace engine
 
     void Asset_Browser::draw_context (const Asset & asset)
     {
-        const char * const action = asset.type == Asset_Type::scene ? "Open" : asset.type == Asset_Type::sound ? "Play" : asset.type == Asset_Type::model || asset.type == Asset_Type::prefab ? "Place in the scene" : nullptr;
+        const char * const action = asset.type == Asset_Type::scene ? "Open" : asset.type == Asset_Type::sound ? "Play" : asset.type == Asset_Type::model || asset.type == Asset_Type::prefab ? "Place in the scene" : asset.type == Asset_Type::texture ? "Place in the interface" : nullptr;
 
         if (action && ui::menu_item (Icon::play, Tint::green, action)) activate (asset);
         if (ui::menu_item (Icon::inspector, Tint::pink, "Show in the inspector")) { select (asset); workspace.focus (Workspace::Panel::inspector); }
@@ -334,6 +334,7 @@ namespace engine
 
             case Asset_Type::prefab:
             case Asset_Type::model:
+            case Asset_Type::texture:
                 services.editor.place_and_select (asset);
                 break;
 

@@ -58,7 +58,7 @@ namespace engine
 
         services.debug_ui.set_area (area);
 
-        for (const Asset_Type type : { Asset_Type::model, Asset_Type::prefab, Asset_Type::material, Asset_Type::sound })
+        for (const Asset_Type type : { Asset_Type::model, Asset_Type::prefab, Asset_Type::material, Asset_Type::sound, Asset_Type::texture })
         {
             if (const auto asset = accept_asset (type)) services.editor.drop (*asset);
         }
@@ -102,6 +102,7 @@ namespace engine
         if (!ImGui::BeginPopup ("options")) return;
 
         ui::toggle ("Names",         services.editor.get_show_labels ());
+        ui::toggle ("Interface",     services.editor.get_show_ui ());
         ui::toggle ("Colliders",     services.debug_ui.get_show_colliders ());
 
         if (services.debug_ui.get_show_colliders ())

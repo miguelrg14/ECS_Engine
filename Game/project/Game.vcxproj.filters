@@ -57,6 +57,9 @@
     <ClInclude Include="..\code\scripts\Effects.hpp">
       <Filter>code\scripts</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\scripts\Hud.hpp">
+      <Filter>code\scripts</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\Benchmark.hpp">
       <Filter>code</Filter>
     </ClInclude>
@@ -87,6 +90,9 @@
       <Filter>code\scripts</Filter>
     </ClCompile>
     <ClCompile Include="..\code\scripts\Effects.cpp">
+      <Filter>code\scripts</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\scripts\Hud.cpp">
       <Filter>code\scripts</Filter>
     </ClCompile>
     <ClCompile Include="..\code\Benchmark.cpp">

@@ -59,6 +59,7 @@ namespace engine
     void Input_System::execute (float )
     {
         input.begin_frame ();
+        input.mouse_hidden = window.is_mouse_captured ();
 
         SDL_Event event;
 

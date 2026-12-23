@@ -44,7 +44,8 @@ namespace engine
     /// - was_*_released: went up this frame (true for one frame only).
     class Input
     {
-        friend class Input_System;
+        friend class  Input_System;
+    friend struct Input_Tester;             // the unit tests have no keyboard
 
         std::array< bool, SDL_NUM_SCANCODES > keys_current  {};
         std::array< bool, SDL_NUM_SCANCODES > keys_previous {};
@@ -62,6 +63,13 @@ namespace engine
         bool                                           pad_connected = false;
 
         bool quit_requested = false;
+
+        // What the interface of the game does, for this frame.
+        std::vector< std::string > actions_current;
+        std::vector< std::string > actions_previous;
+        bool                       menu_open    = false;
+        bool                       mouse_on_ui  = false;
+        bool                       mouse_hidden = false;
 
         const Input_Map                   * map = nullptr;
         mutable std::vector< std::string >  unknown;            // actions that were asked for and do not exist
@@ -83,6 +91,22 @@ namespace engine
 
         /// The first thing that has been pressed in this frame, to assign it to an action.
         std::optional< Binding > find_pressed () const;
+
+        // The interface of the game (Ui_System).
+
+        /// As if the player had pressed one of the keys of that action, in this frame.
+        void press           (std::string action) { actions_current.push_back (std::move(action)); }
+
+        /// A menu has the keyboard and the gamepad: the player of the game should stay still.
+        bool is_menu_open    () const { return menu_open;   }
+        void set_menu_open   (bool value) { menu_open = value; }
+
+        /// Over a button or a panel: a click there is not for the world.
+        bool is_mouse_on_ui  () const { return mouse_on_ui; }
+        void set_mouse_on_ui (bool value) { mouse_on_ui = value; }
+
+        /// Captured by the window: its position means nothing.
+        bool is_mouse_hidden () const { return mouse_hidden; }
 
         // The devices.
 
@@ -143,6 +167,10 @@ namespace engine
             pad_axes_previous = pad_axes;
             mouse_delta    = { 0, 0 };
             mouse_wheel    = 0.f;
+
+            actions_previous.swap (actions_current);
+            actions_current .clear ();
+            menu_open = mouse_on_ui = false;
         }
     };
 

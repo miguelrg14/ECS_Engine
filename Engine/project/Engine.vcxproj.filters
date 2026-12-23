@@ -88,6 +88,12 @@
     <Filter Include="code\sources\audio">
       <UniqueIdentifier>{F519D5FD-D7C1-5842-A136-A21BCD874721}</UniqueIdentifier>
     </Filter>
+    <Filter Include="code\headers\ui">
+      <UniqueIdentifier>{4683823D-BBBE-59F2-A174-DC90629DD846}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="code\sources\ui">
+      <UniqueIdentifier>{52F95B70-0BA0-5B91-A71D-3A979DE56CD7}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\code\headers\Engine.hpp">
@@ -133,6 +139,9 @@
       <Filter>code\headers\components</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\components\Environment_Component.hpp">
+      <Filter>code\headers\components</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\components\Ui_Components.hpp">
       <Filter>code\headers\components</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\core\Application.hpp">
@@ -199,6 +208,9 @@
       <Filter>code\headers\events</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\events\Event_Bus.hpp">
+      <Filter>code\headers\events</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\events\Ui_Events.hpp">
       <Filter>code\headers\events</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\renderer\Camera.hpp">
@@ -303,6 +315,9 @@
     <ClInclude Include="..\code\headers\systems\Loading_System.hpp">
       <Filter>code\headers\systems</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\systems\Ui_System.hpp">
+      <Filter>code\headers\systems</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\scene\Archive.hpp">
       <Filter>code\headers\scene</Filter>
     </ClInclude>
@@ -337,6 +352,9 @@
       <Filter>code\headers\editor</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\editor\Workspace.hpp">
+      <Filter>code\headers\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\editor\Ui_Handles.hpp">
       <Filter>code\headers\editor</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\animation\Model.hpp">
@@ -392,6 +410,15 @@
     </ClInclude>
     <ClInclude Include="..\code\sources\editor\Project_View.hpp">
       <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\ui\Font.hpp">
+      <Filter>code\headers\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\ui\Ui_Layout.hpp">
+      <Filter>code\headers\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\ui\Ui_Renderer.hpp">
+      <Filter>code\headers\ui</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -518,6 +545,9 @@
     <ClCompile Include="..\code\sources\systems\Particle_System.cpp">
       <Filter>code\sources\systems</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\sources\systems\Ui_System.cpp">
+      <Filter>code\sources\systems</Filter>
+    </ClCompile>
     <ClCompile Include="..\code\sources\third_party\third_party.cpp">
       <Filter>code\sources\third_party</Filter>
     </ClCompile>
@@ -590,6 +620,9 @@
     <ClCompile Include="..\code\sources\editor\Project_View.cpp">
       <Filter>code\sources\editor</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Ui_Handles.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp">
       <Filter>code\sources\animation</Filter>
     </ClCompile>
@@ -601,6 +634,15 @@
     </ClCompile>
     <ClCompile Include="..\code\sources\audio\Mixer.cpp">
       <Filter>code\sources\audio</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\ui\Font.cpp">
+      <Filter>code\sources\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\ui\Ui_Layout.cpp">
+      <Filter>code\sources\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\ui\Ui_Renderer.cpp">
+      <Filter>code\sources\ui</Filter>
     </ClCompile>
     <ClCompile Include="..\..\libraries\imgui\source\imgui.cpp">
       <Filter>libraries\imgui</Filter>

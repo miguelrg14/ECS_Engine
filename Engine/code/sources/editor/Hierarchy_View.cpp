@@ -66,6 +66,19 @@ namespace engine
         show ({ Object::environment, "Environment", "Environment"       });
         ImGui::Separator ();
 
+        if (ui::begin_menu (Icon::layout, Tint::violet, "Interface"))
+        {
+            show ({ Object::canvas, "Canvas", "Ui_Canvas" });
+            ImGui::Separator ();
+            if (ui::menu_item (Icon::material, Tint::violet, "Panel")) services.editor.create (Object::panel, parent);
+            show ({ Object::image,  "Image",  "Ui_Image"  });
+            show ({ Object::text,   "Text",   "Ui_Text"   });
+            show ({ Object::button, "Button", "Ui_Button" });
+            show ({ Object::bar,    "Bar",    "Ui_Bar"    });
+            show ({ Object::list,   "List",   "Ui_List"   });
+            ImGui::EndMenu ();
+        }
+
         if (ui::begin_menu (Icon::prefab, Tint::teal, "Prefab"))
         {
             for (const Asset & asset : list_assets (services.resources.get_root ()))

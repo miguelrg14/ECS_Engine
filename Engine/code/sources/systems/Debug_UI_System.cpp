@@ -222,6 +222,16 @@ namespace engine
         last_pressed.reset ();
     }
 
+    Ui_Rect Debug_UI_System::get_area_in_window () const
+    {
+        if (!initialized) return { glm::vec2(0.f), glm::vec2(window.get_width (), window.get_height ()) };
+
+        // The windows of ImGui are placed in the desktop.
+        const ImVec2 corner = ImGui::GetMainViewport ()->Pos;
+
+        return { area.position - glm::vec2(corner.x, corner.y), area.size };
+    }
+
     void Debug_UI_System::draw_game ()
     {
         const ImGuiViewport & screen = *ImGui::GetMainViewport ();

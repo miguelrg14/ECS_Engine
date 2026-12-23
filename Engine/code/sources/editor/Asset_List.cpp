@@ -31,6 +31,7 @@ namespace engine
             case Asset_Type::scene:    return "Scene";
             case Asset_Type::sound:    return "Sound";
             case Asset_Type::shader:   return "Shader";
+            case Asset_Type::font:     return "Font";
             case Asset_Type::other:    break;
         }
 
@@ -50,6 +51,7 @@ namespace engine
         if (is_one_of (".obj", ".glb", ".gltf"))                 return Asset_Type::model;
         if (is_one_of (".wav"))                                  return Asset_Type::sound;
         if (is_one_of (".vert", ".frag"))                        return Asset_Type::shader;
+        if (is_one_of (".ttf", ".otf"))                          return Asset_Type::font;
 
         // Scenes and prefabs have the same format: the folder tells them apart.
         if (is_one_of (".json") && path.starts_with ("scenes/"))  return Asset_Type::scene;

@@ -20,6 +20,7 @@ namespace engine
     {
         inline constexpr int loading   =    5;
         inline constexpr int input     =   10;
+        inline constexpr int ui        =   15;     // before the scripts: a button can do what a key does
         inline constexpr int scripts   =   20;
         inline constexpr int movement  =   30;
         inline constexpr int animation =   40;

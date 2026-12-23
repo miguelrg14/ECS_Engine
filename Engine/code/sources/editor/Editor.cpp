@@ -17,6 +17,7 @@
 #include "systems/Debug_UI_System.hpp"
 #include "systems/Raycast.hpp"
 #include "systems/Render_System.hpp"
+#include "systems/Ui_System.hpp"
 
 #include <imgui.h>
 
@@ -84,6 +85,9 @@ namespace engine
             return { transform.get_world_position (), glm::mat3(1.f), shape.half_extents };
         }
 
+        /// Its place is the one in the interface, not the one of its Transform.
+        bool is_ui (const Registry & registry, Entity entity) { return registry.has< Ui_Element >(entity) || registry.has< Ui_Canvas >(entity); }
+
         /// For a model that is put in the scene: the material with its name, or a new one with its textures.
         std::shared_ptr< Material > material_for (Resource_Manager & resources, const Asset & asset)
         {
@@ -137,7 +141,7 @@ namespace engine
     Editor::Editor
     (
         Registry & given_registry, Kernel & given_kernel, Window & given_window, Scene & given_scene, Resource_Manager & given_resources,
-        Renderer & given_renderer, Render_System & given_render_system, Debug_UI_System & given_debug_ui
+        Renderer & given_renderer, Render_System & given_render_system, Ui_System & given_ui_system, Debug_UI_System & given_debug_ui
     )
     :
         registry     (given_registry     ),
@@ -147,6 +151,7 @@ namespace engine
         resources    (given_resources    ),
         renderer     (given_renderer     ),
         render_system(given_render_system),
+        ui_system    (given_ui_system    ),
         debug_ui     (given_debug_ui     )
     {
     }
@@ -168,7 +173,10 @@ namespace engine
     {
         if (mode == Mode::editing) { record_changes (); before_playing = take_snapshot (); edit_camera = camera; has_edit_camera = true; }
 
-        gizmo.cancel ();
+        gizmo     .cancel ();
+        ui_handles.cancel ();
+        ui_system.get_visible () = true;
+        ui_system.reveal (null_entity);
         camera_goal.reset ();
         flying = false;
         mode   = Mode::playing;
@@ -382,15 +390,27 @@ namespace engine
 
         move_camera (delta_time);
 
-        if (show_labels) draw_labels ();
-
         const Entity      selected  = debug_ui.get_selected ();
         Transform       * transform = registry.try_get< Transform >(selected);
         const bool        free      = area.hovered && !flying;
 
+        // Over the interface they would only be in the way of editing it.
+        if (show_labels && !is_ui (registry, selected)) draw_labels ();
+
+        ui_system.get_visible () = show_ui;
+        ui_system.reveal (selected);                                        // what is hidden can be edited too
+
         bool over_gizmo = false;
 
-        if (transform)
+        if (is_ui (registry, selected))
+        {
+            gizmo.cancel ();
+
+            over_gizmo = ui_handles.update (registry, selected, ui_system.get_screen (), area, free);
+
+            if (ui_handles.was_clicked ()) pick ();
+        }
+        else if (transform)
         {
             const Transform * parent = registry.try_get< Transform >(transform->parent);
 
@@ -411,7 +431,7 @@ namespace engine
     {
         // A change is recorded when it ends: dragging a slider is one step, not one per frame.
 
-        const bool busy = ImGui::IsAnyItemActive () || gizmo.is_dragging ();
+        const bool busy = ImGui::IsAnyItemActive () || gizmo.is_dragging () || ui_handles.is_dragging ();
 
         if (mode == Mode::editing && was_busy && !busy && !next_frame) record_changes ();
 
@@ -465,7 +485,7 @@ namespace engine
 
     void Editor::focus ()
     {
-        if (!registry.has< Transform >(debug_ui.get_selected ())) return;
+        if (!registry.has< Transform >(debug_ui.get_selected ()) || is_ui (registry, debug_ui.get_selected ())) return;
 
         const Oriented_Box box = box_of (registry, debug_ui.get_selected ());
 
@@ -491,7 +511,7 @@ namespace engine
 
         glm::vec3 center = camera.position + forward * 12.f;
 
-        if (registry.has< Transform >(debug_ui.get_selected ())) center = box_of (registry, debug_ui.get_selected ()).center;
+        if (registry.has< Transform >(debug_ui.get_selected ()) && !is_ui (registry, debug_ui.get_selected ())) center = box_of (registry, debug_ui.get_selected ()).center;
 
         Free_Camera goal = camera;
         goal.position = center + side * std::max (glm::distance (camera.position, center), 2.f);
@@ -566,6 +586,8 @@ namespace engine
 
         registry.view< Transform >().each ([&] (Entity entity, const Transform & )
         {
+            if (is_ui (registry, entity)) return;
+
             const auto hit = intersect (ray, box_of (registry, entity));
 
             // 0: the camera is inside, for example of the walls of a room.
@@ -582,6 +604,33 @@ namespace engine
 
     void Editor::drop (const Asset & asset)
     {
+        if (asset.type == Asset_Type::texture)
+        {
+            // Over an image, it becomes its texture.
+
+            const Entity under = find_ui_under_mouse ();
+
+            if (Ui_Image * image = registry.try_get< Ui_Image >(under)) { image->texture = resources.texture (asset.path); debug_ui.set_selected (under); }
+            else if (const Entity placed = place (asset); placed != null_entity)
+            {
+                const ImVec2 mouse = ImGui::GetIO ().MousePos;
+
+                debug_ui.set_selected (placed);
+
+                if (const Ui_Element * parent = registry.try_get< Ui_Element >(registry.get< Transform >(placed).parent); !parent)
+                {
+                    // Its center where it was dropped. The scale is the one of its canvas.
+                    const Ui_Canvas & canvas = registry.get< Ui_Canvas >(registry.get< Transform >(placed).parent);
+                    const glm::vec2   ratio  = area.size / glm::max (canvas.reference, glm::vec2(1.f));
+
+                    registry.get< Ui_Element >(placed).position = glm::round ((area.to_unit ({ mouse.x, mouse.y }) - 0.5f) * area.size / std::min (ratio.x, ratio.y));
+                }
+            }
+
+            mark_changed ();
+            return;
+        }
+
         const auto [entity, point] = find_under_mouse ();
 
         if (asset.type == Asset_Type::material)
@@ -621,6 +670,8 @@ namespace engine
 
     Entity Editor::create (Object object, Entity parent)
     {
+        if (object >= Object::canvas) return create_ui (object, parent);
+
         static constexpr const char * names[] = { "Entity", "Cube", "Sphere", "Plane", "Light", "Sun", "Camera", "Sound", "Particles", "Environment" };
 
         const Entity entity = registry.create ();
@@ -635,7 +686,7 @@ namespace engine
         {
             Transform & transform = registry.add< Transform >(entity);
 
-            if (registry.has< Transform >(parent)) transform.parent   = parent;
+            if (registry.has< Transform >(parent) && !is_ui (registry, parent)) transform.parent = parent;
             else                                   transform.position = find_place_ahead ();
 
             const auto draws = [&] (const char * mesh) { registry.add< Mesh_Renderer >(entity, resources.mesh (mesh), plain_material (resources)); };
@@ -672,6 +723,106 @@ namespace engine
         return entity;
     }
 
+    Entity Editor::create_ui (Object object, Entity parent)
+    {
+        const auto make = [this] (const char * name, Entity owner)
+        {
+            const Entity entity = registry.create ();
+
+            registry.add< Name      >(entity, name);
+            registry.add< Transform >(entity).parent = owner;
+            return entity;
+        };
+
+        const auto finish = [this] (Entity entity)
+        {
+            debug_ui.set_selected (entity);
+            mark_changed ();
+            return entity;
+        };
+
+        if (object == Object::canvas)
+        {
+            const Entity canvas = make ("Interface", null_entity);
+            registry.add< Ui_Canvas >(canvas);
+            return finish (canvas);
+        }
+
+        // Inside what is given or selected if it can have something inside, or else next to it, or
+        // else in the first canvas. Without one, a new one.
+
+        const auto can_hold = [this] (Entity entity)
+        {
+            return registry.has< Ui_Canvas >(entity) || registry.has< Ui_List >(entity)
+                || (registry.has< Ui_Image >(entity) && !registry.has< Ui_Button >(entity) && !registry.has< Ui_Bar >(entity));
+        };
+
+        if (!is_ui (registry, parent)) parent = debug_ui.get_selected ();
+
+        while (is_ui (registry, parent) && !can_hold (parent)) parent = registry.get< Transform >(parent).parent;
+
+        if (!is_ui (registry, parent))
+        {
+            parent = null_entity;
+            registry.view< Ui_Canvas, Transform >().each ([&parent] (Entity entity, const Ui_Canvas & , const Transform & ) { if (parent == null_entity) parent = entity; });
+        }
+
+        if (parent == null_entity) { parent = make ("Interface", null_entity); registry.add< Ui_Canvas >(parent); }
+
+        static constexpr const char * names[] = { "Panel", "Image", "Text", "Button", "Bar", "List" };
+
+        const Entity entity = make (names[std::size_t(object) - std::size_t(Object::panel)], parent);
+
+        Ui_Element & element = registry.add< Ui_Element >(entity);
+
+        const auto add_background = [&] (const glm::vec3 & top, const glm::vec3 & bottom, float opacity, float rounding)
+        {
+            Ui_Image & image = registry.add< Ui_Image >(entity);
+            image.color     = top;
+            image.color_end = bottom;
+            image.gradient  = top != bottom;
+            image.opacity   = opacity;
+            image.rounding  = rounding;
+        };
+
+        switch (object)
+        {
+            case Object::panel:  element.size = { 600.f, 400.f }; add_background ({ 0.16f, 0.12f, 0.32f }, { 0.08f, 0.06f, 0.18f }, 0.85f, 28.f); break;
+            case Object::image:  element.size = { 200.f, 200.f }; registry.add< Ui_Image >(entity); break;
+            case Object::text:   element.size = { 300.f,  60.f }; registry.add< Ui_Text  >(entity); break;
+
+            case Object::button:
+                element.size = { 320.f, 80.f };
+                add_background ({ 0.98f, 0.42f, 0.55f }, { 0.78f, 0.22f, 0.62f }, 1.f, 24.f);
+                registry.add< Ui_Button >(entity);
+                registry.add< Ui_Text   >(entity).text = "Button";
+                break;
+
+            case Object::bar:
+            {
+                element.size = { 400.f, 36.f };
+                add_background ({ 0.06f, 0.05f, 0.14f }, { 0.06f, 0.05f, 0.14f }, 0.75f, 18.f);
+
+                Ui_Bar & bar  = registry.add< Ui_Bar >(entity);
+                bar.value     = 0.7f;
+                bar.color     = { 0.45f, 0.95f, 0.60f };
+                bar.color_end = { 0.15f, 0.70f, 0.55f };
+                bar.rounding  = 14.f;
+                break;
+            }
+
+            case Object::list:
+                element.size = { 420.f, 100.f };
+                add_background ({ 0.16f, 0.12f, 0.32f }, { 0.08f, 0.06f, 0.18f }, 0.85f, 28.f);
+                registry.add< Ui_List >(entity);
+                break;
+
+            default: break;
+        }
+
+        return finish (entity);
+    }
+
     Entity Editor::place (const Asset & asset) { return place (asset, find_place_ahead ()); }
 
     Entity Editor::place (const Asset & asset, const glm::vec3 & point)
@@ -684,6 +835,16 @@ namespace engine
 
                 if (Transform * transform = registry.try_get< Transform >(root)) transform->position = point;
                 return root;
+            }
+
+            if (asset.type == Asset_Type::texture)
+            {
+                const Entity image = create_ui (Object::image, null_entity);
+
+                registry.get< Name     >(image).value       = asset.get_name ();
+                registry.get< Ui_Image >(image).texture     = resources.texture (asset.path);
+                registry.get< Ui_Image >(image).keep_aspect = true;
+                return image;
             }
 
             if (asset.type == Asset_Type::sound)
@@ -737,8 +898,34 @@ namespace engine
         }
     }
 
+    Entity Editor::find_ui_under_mouse () const
+    {
+        const ImVec2    mouse = ImGui::GetIO ().MousePos;
+        const glm::vec2 point = glm::vec2(mouse.x, mouse.y) - area.position;
+
+        const auto & items = ui_system.get_screen ().items;
+
+        // The last ones are on top. The ones that cannot be seen are selected in the hierarchy.
+
+        const auto found = std::find_if (items.rbegin (), items.rend (), [&] (const Ui_Item & item)
+        {
+            return item.rect.contains (point) && registry.valid (item.entity)
+                && (registry.has< Ui_Image >(item.entity) || registry.has< Ui_Text >(item.entity) || registry.has< Ui_Bar >(item.entity) || registry.has< Ui_Button >(item.entity));
+        });
+
+        return found != items.rend () ? found->entity : null_entity;
+    }
+
     void Editor::pick ()
     {
+        if (const Entity element = find_ui_under_mouse (); element != null_entity)
+        {
+            debug_ui.set_selected (element);
+
+            if (ImGui::IsMouseDown (ImGuiMouseButton_Left)) ui_handles.grab (element, ui_system.get_screen ());
+            return;
+        }
+
         const Entity found = find_under_mouse ().first;
 
         // First click on a group selects its root; the next ones go down towards the part under the mouse.
@@ -762,7 +949,7 @@ namespace engine
 
     void Editor::draw_selection ()
     {
-        if (!debug_ui.is_visible () || !registry.has< Transform >(debug_ui.get_selected ())) return;
+        if (!debug_ui.is_visible () || !registry.has< Transform >(debug_ui.get_selected ()) || is_ui (registry, debug_ui.get_selected ())) return;
 
         const Oriented_Box box = box_of (registry, debug_ui.get_selected ());
 
@@ -783,7 +970,7 @@ namespace engine
 
         registry.view< Transform, Name >().each ([&] (Entity entity, const Transform & transform, const Name & name)
         {
-            if (registry.has< Mesh_Renderer >(entity) || !children_of (registry, entity).empty ()) return;
+            if (registry.has< Mesh_Renderer >(entity) || is_ui (registry, entity) || !children_of (registry, entity).empty ()) return;
 
             const glm::vec4 clip = frame.projection * frame.view * glm::vec4(transform.get_world_position (), 1.f);
             if (clip.w < 0.1f) return;

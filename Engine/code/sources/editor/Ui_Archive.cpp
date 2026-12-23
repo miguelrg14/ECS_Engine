@@ -221,6 +221,13 @@ namespace engine
         if (choose (name, Asset_Type::sound, current, resources->sound_names ())) assign (value, current, [&] (const std::string & path) { return resources->sound (path); });
     }
 
+    void Ui_Archive::field (const char * name, std::shared_ptr< Font > & value)
+    {
+        if (!resources) return;
+        std::string current = value ? resources->name_of (*value) : "";
+        if (choose (name, Asset_Type::font, current, resources->font_names ())) assign (value, current, [&] (const std::string & path) { return resources->font (path); });
+    }
+
     void Ui_Archive::field (const char * , std::shared_ptr< Shader > & ) {}          // chosen in the material library
 
     void Ui_Archive::field (const char * name, std::shared_ptr< Texture > & value, Texture_Use use)

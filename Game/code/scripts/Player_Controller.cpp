@@ -16,7 +16,8 @@ void Player_Controller::on_update (float delta_time)
 
     const bool has_control = registry ().valid (camera)
                           && registry ().has< Camera_Component >(camera)
-                          && registry ().get< Camera_Component >(camera).active;
+                          && registry ().get< Camera_Component >(camera).active
+                          && !input ().is_menu_open ();                      // the same keys choose a button
 
     // What the collisions of the last frame say about where the player stands.
 

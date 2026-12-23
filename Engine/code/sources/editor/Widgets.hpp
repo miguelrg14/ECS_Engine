@@ -85,6 +85,9 @@ namespace engine::ui
     /// The same without a label, over the whole width.
     bool edit_text   (const char * id, std::string & value, const char * placeholder = "");
 
+    /// Text of several lines.
+    bool edit_lines  (const char * id, std::string & value, int lines = 3);
+
     // ---- Groups
 
     /// A block with a coloured title that folds. Always call end_card. `more` becomes true when its

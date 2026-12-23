@@ -22,6 +22,8 @@
 namespace engine
 {
 
+    class Font;
+
     /// Loads assets from disk the first time they are asked for and returns the
     /// same object afterwards, so ten entities with one model share one mesh.
     /// Paths are relative to the assets folder next to the executable.
@@ -37,6 +39,7 @@ namespace engine
         std::unordered_map< std::string, std::shared_ptr< Material > > materials;
         std::unordered_map< std::string, std::shared_ptr< Model    > > models;
         std::unordered_map< std::string, std::shared_ptr< Sound    > > sounds;
+        std::unordered_map< std::string, std::shared_ptr< Font     > > fonts;
 
         /// A texture that is still blank, and its image on the way.
         struct Load
@@ -90,6 +93,9 @@ namespace engine
         /// "sounds/jump.wav"
         std::shared_ptr< Sound   > sound   (const std::string & path);
 
+        /// A TrueType font: "fonts/Title.ttf"
+        std::shared_ptr< Font    > font    (const std::string & path);
+
         /// A material of the library, or added with add_material. Throws if there is none.
         std::shared_ptr< Material > material (const std::string & name);
 
@@ -115,11 +121,13 @@ namespace engine
         std::string name_of (const Material & material) const;
         std::string name_of (const Model    & model   ) const;
         std::string name_of (const Sound    & sound   ) const;
+        std::string name_of (const Font     & font    ) const;
 
         std::vector< std::string > material_names () const;       // sorted
         std::vector< std::string > mesh_names     () const;
         std::vector< std::string > model_names    () const;
         std::vector< std::string > sound_names    () const;
+        std::vector< std::string > font_names     () const;
         std::vector< std::string > texture_names  (Texture_Use use) const;
 
         /// Releases every cached asset. Objects still held elsewhere stay alive.

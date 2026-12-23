@@ -9,7 +9,7 @@ The order follows two rules: first what a finished game cannot do without, and n
 | Phase | Goal | Why here |
 |---|---|---|
 | 19 · Projects and export ✅ | A project is a folder with its settings, scenes and assets. The editor creates and opens projects, and *Build game* writes a folder with the game, which starts without the editor. Input as named actions (`jump`, `move`) whose keys are data and not code. | Without it the engine only makes its own demo. |
-| 20 · Game interface | Text, images, buttons and bars as components, with anchors for any screen size, edited in the scene window and usable with a gamepad. | The HUD of the demo is written in Dear ImGui, which is for tools. |
+| 20 · Game interface ✅ | Text, images, buttons and bars as components, with anchors for any screen size, edited in the scene window and usable with a gamepad. | The HUD of the demo was written in Dear ImGui, which is for tools. |
 | 21 · Editor for large scenes | Several objects selected at once, prefabs whose copies keep their differences, folders, renaming and moving assets without breaking what uses them (each asset gets a permanent identifier). | Later phases add content; it has to be manageable before. |
 | 22 · Physics and characters | Spheres, capsules and meshes as colliders, joints, layers, a character that climbs steps and slopes, queries by shape. | |
 | 23 · Animation | State machine with blending, layers by body part, events in the clips, inverse kinematics for feet and hands, a window to edit it. | |

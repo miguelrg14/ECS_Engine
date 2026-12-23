@@ -137,6 +137,84 @@ namespace engine
         archive.color ("clear_color",        clear_color                   );
     }
 
+    static void reflect (Archive & archive, Ui_Canvas & canvas)
+    {
+        archive.field ("reference", canvas.reference);
+        archive.field ("order",     canvas.order    );
+        archive.field ("visible",   canvas.visible  );
+        archive.field ("menu",      canvas.menu     );
+    }
+
+    static void reflect (Archive & archive, Ui_Element & element)
+    {
+        archive.field ("anchor_min", element.anchor_min);
+        archive.field ("anchor_max", element.anchor_max);
+        archive.field ("pivot",      element.pivot     );
+        archive.field ("position",   element.position  );
+        archive.field ("size",       element.size      );
+        archive.field ("opacity",    element.opacity   );
+        archive.field ("order",      element.order     );
+        archive.field ("visible",    element.visible   );
+    }
+
+    static void reflect (Archive & archive, Ui_Image & image)
+    {
+        archive.field ("texture",      image.texture, Texture_Use::color);
+        archive.color ("color",        image.color       );
+        archive.field ("gradient",     image.gradient    );
+        archive.color ("color_end",    image.color_end   );
+        archive.field ("opacity",      image.opacity     );
+        archive.field ("rounding",     image.rounding    );
+        archive.field ("border",       image.border      );
+        archive.color ("border_color", image.border_color);
+        archive.field ("keep_aspect",  image.keep_aspect );
+        archive.field ("slice",        image.slice       );
+    }
+
+    static void reflect (Archive & archive, Ui_Text & text)
+    {
+        archive.field ("text",          text.text         );
+        archive.field ("font",          text.font         );
+        archive.field ("size",          text.size         );
+        archive.color ("color",         text.color        );
+        archive.field ("alignment",     text.alignment    );
+        archive.field ("wrap",          text.wrap         );
+        archive.field ("outline",       text.outline      );
+        archive.color ("outline_color", text.outline_color);
+    }
+
+    static void reflect (Archive & archive, Ui_Bar & bar)
+    {
+        archive.field ("value",     bar.value    );
+        archive.color ("color",     bar.color    );
+        archive.color ("color_end", bar.color_end);
+        archive.field ("padding",   bar.padding  );
+        archive.field ("rounding",  bar.rounding );
+        archive.field ("vertical",  bar.vertical );
+    }
+
+    static void reflect (Archive & archive, Ui_Button & button)
+    {
+        archive.field ("action",  button.action );
+        archive.field ("sound",   button.sound  );
+        archive.field ("enabled", button.enabled);
+    }
+
+    static void reflect (Archive & archive, Ui_List & list)
+    {
+        archive.field ("vertical", list.vertical);
+        archive.field ("stretch",  list.stretch );
+        archive.field ("fit",      list.fit     );
+        archive.field ("spacing",  list.spacing );
+        archive.field ("padding",  list.padding );
+    }
+
+    static void reflect (Archive & archive, Ui_Follow & follow)
+    {
+        archive.entity ("target", follow.target);
+        archive.field  ("offset", follow.offset);
+    }
+
     void reflect (Archive & archive, Material & material)
     {
         archive.field ("shader",          material.shader         );
@@ -167,6 +245,14 @@ namespace engine
         types.component< Environment_Component >("Environment");
         types.component< Box_Collider     >("Box_Collider");
         types.component< Rigid_Body       >("Rigid_Body");
+        types.component< Ui_Canvas        >("Ui_Canvas");
+        types.component< Ui_Element       >("Ui_Element");
+        types.component< Ui_Image         >("Ui_Image");
+        types.component< Ui_Text          >("Ui_Text");
+        types.component< Ui_Bar           >("Ui_Bar");
+        types.component< Ui_Button        >("Ui_Button");
+        types.component< Ui_List          >("Ui_List");
+        types.component< Ui_Follow        >("Ui_Follow");
     }
 
     const Type_Registry::Component_Type * Type_Registry::find_component (const std::string & name) const

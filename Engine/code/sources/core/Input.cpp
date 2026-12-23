@@ -94,25 +94,30 @@ namespace engine
         return length > 1.f ? direction / length : direction;
     }
 
+    static bool contains (const std::vector< std::string > & actions, std::string_view name)
+    {
+        return std::ranges::find (actions, name) != actions.end ();
+    }
+
     bool Input::is_down (std::string_view name) const
     {
         const Input_Action * action = find_action (name);
 
-        return action && is_active (*action, false);
+        return action && (is_active (*action, false) || contains (actions_current, name));
     }
 
     bool Input::was_pressed (std::string_view name) const
     {
         const Input_Action * action = find_action (name);
 
-        return action && is_active (*action, false) && !is_active (*action, true);
+        return action && ((is_active (*action, false) && !is_active (*action, true)) || contains (actions_current, name));
     }
 
     bool Input::was_released (std::string_view name) const
     {
         const Input_Action * action = find_action (name);
 
-        return action && !is_active (*action, false) && is_active (*action, true);
+        return action && ((!is_active (*action, false) && is_active (*action, true)) || contains (actions_previous, name));
     }
 
     glm::vec2 Input::get_direction (std::string_view name) const

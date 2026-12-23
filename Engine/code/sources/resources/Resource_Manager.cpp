@@ -6,6 +6,7 @@
 #include "../scene/Json_Archive.hpp"
 #include "core/Log.hpp"
 #include "renderer/Model_Loader.hpp"
+#include "ui/Font.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -188,6 +189,13 @@ namespace engine
         return sounds.emplace (path, Sound::from_file (root + path)).first->second;
     }
 
+    std::shared_ptr< Font > Resource_Manager::font (const std::string & path)
+    {
+        if (auto found = fonts.find (path); found != fonts.end ()) return found->second;
+
+        return fonts.emplace (path, Font::from_file (root + path)).first->second;
+    }
+
     std::shared_ptr< Material > Resource_Manager::material (const std::string & name)
     {
         if (auto found = materials.find (name); found != materials.end ()) return found->second;
@@ -311,11 +319,13 @@ namespace engine
     std::string Resource_Manager::name_of (const Mesh     & mesh    ) const { return key_of (meshes,    mesh    ); }
     std::string Resource_Manager::name_of (const Model    & model   ) const { return key_of (models,    model   ); }
     std::string Resource_Manager::name_of (const Sound    & sound   ) const { return key_of (sounds,    sound   ); }
+    std::string Resource_Manager::name_of (const Font     & font    ) const { return key_of (fonts,     font    ); }
     std::string Resource_Manager::name_of (const Material & material) const { return key_of (materials, material); }
 
     std::vector< std::string > Resource_Manager::material_names () const { return sorted_keys (materials); }
     std::vector< std::string > Resource_Manager::model_names    () const { return sorted_keys (models);    }
     std::vector< std::string > Resource_Manager::sound_names    () const { return sorted_keys (sounds);    }
+    std::vector< std::string > Resource_Manager::font_names     () const { return sorted_keys (fonts);     }
     std::vector< std::string > Resource_Manager::mesh_names     () const { return sorted_keys (meshes);    }
     std::vector< std::string > Resource_Manager::texture_names  (Texture_Use use) const { return sorted_keys (textures[std::size_t(use)]); }
 
@@ -325,6 +335,7 @@ namespace engine
         materials.clear ();
         models   .clear ();
         sounds   .clear ();
+        fonts    .clear ();
         shaders  .clear ();
         for (auto & cache : textures) cache.clear ();
         meshes   .clear ();

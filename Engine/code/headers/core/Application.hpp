@@ -33,6 +33,7 @@
 #include "systems/Render_System.hpp"
 #include "systems/Script_System.hpp"
 #include "systems/Transform_System.hpp"
+#include "systems/Ui_System.hpp"
 
 namespace engine
 {
@@ -77,6 +78,7 @@ namespace engine
         Event_System     event_system;
         Render_System    render_system;
         Particle_System  particle_system;
+        Ui_System        ui_system;
         Debug_UI_System  debug_ui_system;
         Editor           editor;
         Console          console;
@@ -111,6 +113,7 @@ namespace engine
         Console          & get_console   ()       { return console; }
         Log_History      & get_log       ()       { return log; }
         Workspace        & get_workspace ()       { return workspace; }
+        Ui_System        & get_ui        ()       { return ui_system; }
         Physics_System   & get_physics_system   () { return physics_system;   }
         Collision_System & get_collision_system () { return collision_system; }
         const Input  & get_input  () const { return input;  }

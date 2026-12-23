@@ -9,7 +9,6 @@
 
 #include <imgui.h>
 
-#include <algorithm>
 #include <cstdio>
 #include <random>
 
@@ -238,9 +237,6 @@ void Demo_Scene::add_debug_ui ()
         application.get_registry ().get< Transform >(sun).rotation = glm::quat (glm::radians (glm::vec3(-height, direction, 0.f)));
     }, {} });
 
-    // The HUD is an overlay: drawn every frame, also with the debug tools hidden.
-    debug_ui.add_overlay ([this] { draw_hud (); });
-
     // The game's own component appears in the inspector like the engine's.
     debug_ui.add_inspector< Game_State >("Game State", [] (Game_State & state)
     {
@@ -250,65 +246,4 @@ void Demo_Scene::add_debug_ui ()
         ImGui::Text ("Elapsed  %.1f s", double(state.elapsed));
         ImGui::Text ("Round  %s", state.round == Round::playing ? "playing" : state.round == Round::won ? "won" : "lost");
     });
-}
-
-void Demo_Scene::draw_hud ()
-{
-    if (application.get_editor ().get_mode () == Editor::Mode::editing || !application.get_registry ().valid (game)) return;
-
-    if (!application.get_registry ().has< Game_State >(game)) return;
-
-    const Game_State & state = application.get_registry ().get< Game_State >(game);
-
-    // Centred with the width that it had in the last frame: it changes with the text.
-
-    ImGui::SetCursorPos ({ std::max ((ImGui::GetWindowWidth () - hud_width) * 0.5f, 0.f), 12.f });
-
-    ImGui::PushStyleColor (ImGuiCol_ChildBg, { 0.03f, 0.02f, 0.08f, 0.62f });
-    ImGui::PushStyleColor (ImGuiCol_Text,    { 1.f, 1.f, 1.f, 1.f });               // the theme of the editor can be a light one
-    ImGui::PushStyleVar   (ImGuiStyleVar_WindowPadding, { 16.f, 10.f });
-
-    if (ImGui::BeginChild ("HUD", { 0.f, 0.f }, ImGuiChildFlags_AutoResizeX | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysAutoResize | ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoInputs))
-    {
-        ImGui::PushFont (nullptr, ImGui::GetStyle ().FontSizeBase * 1.6f);
-
-        switch (state.round)
-        {
-            case Round::playing:
-            {
-                const float left = std::max (state.time_limit - state.elapsed, 0.f);
-
-                ImGui::Text ("Orbs  %d / %d", state.collected, state.total);
-                ImGui::SameLine (0.f, 40.f);
-                ImGui::TextColored (left < 15.f ? ImVec4(1.f, 0.4f, 0.3f, 1.f) : ImVec4(1.f, 1.f, 1.f, 1.f), "%.0f s", double(left));
-
-                if (state.invulnerable > 0.f)
-                {
-                    ImGui::TextColored ({ 1.f, 0.45f, 0.35f, 1.f }, "Caught by a drone!");
-                }
-                break;
-            }
-
-            case Round::won:
-                ImGui::TextColored ({ 0.5f, 1.f, 0.5f, 1.f }, "All orbs in %.1f s!", double(state.elapsed));
-                ImGui::TextUnformatted ("Press R to play again");
-                break;
-
-            case Round::lost:
-                ImGui::TextColored ({ 1.f, 0.5f, 0.4f, 1.f }, "Time is up  (%d / %d orbs)", state.collected, state.total);
-                ImGui::TextUnformatted ("Press R to try again");
-                break;
-        }
-
-        ImGui::PopFont ();
-
-        if (application.get_input ().has_gamepad ()) ImGui::TextColored ({ 0.75f, 0.75f, 0.85f, 1.f }, "Left stick move  A jump  Right stick orbit  Start restart");
-        else                                         ImGui::TextColored ({ 0.75f, 0.75f, 0.85f, 1.f }, "WASD move  Space jump  Right mouse orbit  R restart%s", application.get_debug_ui ().is_locked () ? "" : "  F1 editor");
-    }
-
-    hud_width = ImGui::GetWindowWidth ();
-
-    ImGui::EndChild      ();
-    ImGui::PopStyleVar   ();
-    ImGui::PopStyleColor (2);
 }

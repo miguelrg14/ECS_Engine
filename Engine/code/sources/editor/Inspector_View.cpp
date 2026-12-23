@@ -13,7 +13,9 @@
 #include "renderer/Mesh.hpp"
 #include "scene/Scene.hpp"
 #include "scene/Type_Registry.hpp"
+#include "core/Project.hpp"
 #include "systems/Debug_UI_System.hpp"
+#include "systems/Ui_System.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -152,6 +154,9 @@ namespace engine
         for (const Type_Registry::Component_Type & type : services.types.components ())
         {
             if (!type.has (registry, entity) || type.name == "Name") continue;          // the name is at the top
+
+            // In the interface it only says which is the parent.
+            if (type.name == "Transform" && (registry.has< Ui_Element >(entity) || registry.has< Ui_Canvas >(entity))) continue;
 
             const Look look = look_of_component (type.name);
 
@@ -316,6 +321,216 @@ namespace engine
             ui::slider ("Friction",    body.friction,    0.f, 1.f);
             ui::slider ("Restitution", body.restitution, 0.f, 1.f);
             ui::toggle ("Kinematic",   body.is_kinematic);
+            return true;
+        }
+
+        return type.starts_with ("Ui_") && draw_ui_editor (entity, type);
+    }
+
+    namespace
+    {
+
+        /// The places where an element can be held: the nine points of its parent, and stretched in a
+        /// direction or in both. A click puts it there; with Shift, it only changes the anchors.
+        void draw_anchors (Ui_Element & element, const Ui_Item * item)
+        {
+            const float  side   = ui::em () * 1.75f, gap = ui::em () * 0.25f;
+            const ImVec2 corner = ImGui::GetCursorScreenPos ();
+
+            ImDrawList & list = *ImGui::GetWindowDrawList ();
+
+            struct Choice { float low, high; };
+
+            static constexpr Choice      choices[] { { 0.f, 0.f }, { 0.5f, 0.5f }, { 1.f, 1.f }, { 0.f, 1.f } };
+            static constexpr const char * rows   [] { "Top", "Middle", "Bottom", "Full height" };
+            static constexpr const char * columns[] { "left", "center", "right", "full width" };
+
+            for (int row = 0; row < 4; ++row)
+            {
+                for (int column = 0; column < 4; ++column)
+                {
+                    const glm::vec2 low  (choices[column].low,  choices[row].low );
+                    const glm::vec2 high (choices[column].high, choices[row].high);
+
+                    // The ones that stretch, a little apart.
+                    const ImVec2 from (corner.x + float(column) * (side + gap) + (column == 3 ? gap * 2.f : 0.f), corner.y + float(row) * (side + gap) + (row == 3 ? gap * 2.f : 0.f));
+                    const ImVec2 to   (from.x + side, from.y + side);
+
+                    ImGui::SetCursorScreenPos (from);
+                    ImGui::PushID (row * 4 + column);
+
+                    const bool pressed = ImGui::InvisibleButton ("anchor", { side, side });
+                    const bool hovered = ImGui::IsItemHovered ();
+                    const bool chosen  = element.anchor_min == low && element.anchor_max == high;
+
+                    ImGui::PopID ();
+
+                    list.AddRectFilled (from, to, ui::color (chosen ? ui::theme ().get (Tint::orange) : ui::theme ().text, chosen ? 0.35f : hovered ? 0.2f : 0.08f), ui::em () * 0.3f);
+
+                    // A small screen with the element in it.
+                    const float  margin = side * 0.2f, room = side - margin * 2.f, part = room * 0.4f;
+                    const ImVec2 inner (from.x + margin, from.y + margin);
+
+                    list.AddRect (inner, { inner.x + room, inner.y + room }, ui::color (ui::theme ().text, 0.45f));
+
+                    const auto start = [&] (int axis) { return high[axis] > low[axis] ? 0.f : low[axis] * (room - part); };
+                    const auto size  = [&] (int axis) { return high[axis] > low[axis] ? room : part; };
+
+                    list.AddRectFilled ({ inner.x + start (0), inner.y + start (1) }, { inner.x + start (0) + size (0), inner.y + start (1) + size (1) }, ui::color (Tint::orange));
+
+                    if (hovered) ImGui::SetTooltip ("%s, %s\nShift: keep it where it is", rows[row], columns[column]);
+
+                    if (!pressed) continue;
+
+                    element.anchor_min = low;
+                    element.anchor_max = high;
+
+                    if (ImGui::GetIO ().KeyShift) { if (item) fit_element (element, item->rect, item->parent, item->scale); continue; }
+
+                    element.pivot = (low + high) * 0.5f;
+
+                    for (int axis = 0; axis < 2; ++axis)
+                    {
+                        const bool stretched = high[axis] > low[axis];
+
+                        // From filling its parent to having a size of its own, the one that it has now.
+                        if (stretched)                                  element.size[axis] = 0.f;
+                        else if (element.size[axis] <= 0.f && item)     element.size[axis] = std::max (item->rect.size[axis] / item->scale, 20.f);
+
+                        element.position[axis] = 0.f;
+                    }
+                }
+            }
+
+            ImGui::SetCursorScreenPos (corner);
+            ImGui::Dummy ({ side * 4.f + gap * 5.f, side * 4.f + gap * 5.f });
+        }
+
+    }
+
+    bool Inspector_View::draw_ui_editor (Entity entity, const std::string & type)
+    {
+        Registry & registry = services.registry;
+
+        Ui_Archive archive (registry, &services.resources, &thumbnails);
+
+        if (type == "Ui_Canvas")
+        {
+            Ui_Canvas & canvas = registry.get< Ui_Canvas >(entity);
+
+            ui::toggle ("Visible", canvas.visible);
+            ui::toggle ("Menu",    canvas.menu);
+            if (canvas.menu) ui::hint ("The keyboard and the gamepad move through its buttons.");
+            ui::drag   ("Order",   canvas.order);
+            ui::edit   ("Units",   canvas.reference, 1.f);
+            ui::hint   ("The size of the screen that everything is measured with. It grows or shrinks to fill any other.");
+            return true;
+        }
+
+        if (type == "Ui_Element")
+        {
+            Ui_Element    & element = registry.get< Ui_Element >(entity);
+            const Ui_Item * item    = services.ui_system.get_screen ().find (entity);
+
+            ui::toggle ("Visible", element.visible);
+
+            const Transform & transform = registry.get< Transform >(entity);
+
+            if (registry.has< Ui_List >(transform.parent)) ui::hint ("Its place is given by the list where it is.");
+            else
+            {
+                draw_anchors (element, item);
+                ui::edit ("Position", element.position, 1.f);
+            }
+
+            ui::edit   ("Size",    element.size, 1.f);
+            ui::slider ("Opacity", element.opacity, 0.f, 1.f);
+            ui::drag   ("Order",   element.order);
+
+            if (ImGui::TreeNodeEx ("More", ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_NoTreePushOnOpen))
+            {
+                ui::edit ("Anchor min", element.anchor_min, 0.01f);
+                ui::edit ("Anchor max", element.anchor_max, 0.01f);
+                ui::edit ("Pivot",      element.pivot,      0.01f);
+            }
+            return true;
+        }
+
+        if (type == "Ui_Image")
+        {
+            Ui_Image & image = registry.get< Ui_Image >(entity);
+
+            archive.field  ("texture", image.texture, Texture_Use::color);
+            ui::edit_color ("Color",    image.color);
+            ui::toggle     ("Gradient", image.gradient);
+            if (image.gradient) ui::edit_color ("Bottom", image.color_end);
+            ui::slider     ("Opacity",  image.opacity,  0.f, 1.f);
+            ui::slider     ("Rounding", image.rounding, 0.f, 100.f, "%.0f");
+            ui::slider     ("Border",   image.border,   0.f, 20.f,  "%.1f");
+            if (image.border > 0.f) ui::edit_color ("Border color", image.border_color);
+
+            if (image.texture)
+            {
+                ui::toggle ("Keep aspect", image.keep_aspect);
+                ui::slider ("Slice",       image.slice, 0.f, float(image.texture->get_width ()) * 0.5f, "%.0f px");
+                if (image.slice > 0.f) ui::hint ("The corners of the texture are not stretched.");
+            }
+            return true;
+        }
+
+        if (type == "Ui_Text")
+        {
+            Ui_Text & text = registry.get< Ui_Text >(entity);
+
+            ui::edit_lines ("##text", text.text);
+            archive.field  ("font",  text.font);
+            ui::drag       ("Size",  text.size, 0.5f, 1.f, 400.f, "%.0f");
+            ui::edit_color ("Color", text.color);
+
+            ui::slider ("Across", text.alignment.x, 0.f, 1.f, text.alignment.x == 0.f ? "left" : text.alignment.x == 0.5f ? "center" : text.alignment.x == 1.f ? "right" : "%.2f");
+            ui::slider ("Down",   text.alignment.y, 0.f, 1.f, text.alignment.y == 0.f ? "top"  : text.alignment.y == 0.5f ? "middle" : text.alignment.y == 1.f ? "bottom" : "%.2f");
+            ui::toggle ("Wrap",   text.wrap);
+
+            ui::slider ("Outline", text.outline, 0.f, 8.f, "%.1f");
+            if (text.outline > 0.f) ui::edit_color ("Outline color", text.outline_color);
+            return true;
+        }
+
+        if (type == "Ui_Bar")
+        {
+            Ui_Bar & bar = registry.get< Ui_Bar >(entity);
+
+            ui::slider     ("Value",    bar.value, 0.f, 1.f);
+            ui::edit_color ("Color",    bar.color);
+            ui::edit_color ("Bottom",   bar.color_end);
+            ui::slider     ("Margin",   bar.padding,  0.f, 40.f,  "%.0f");
+            ui::slider     ("Rounding", bar.rounding, 0.f, 100.f, "%.0f");
+            ui::toggle     ("Vertical", bar.vertical);
+            if (!registry.has< Ui_Button >(entity)) ui::hint ("With a Button too, the player can move it.");
+            return true;
+        }
+
+        if (type == "Ui_Button")
+        {
+            Ui_Button & button = registry.get< Ui_Button >(entity);
+
+            ui::property ("Action");
+
+            if (ImGui::BeginCombo ("##action", button.action.empty () ? "None" : button.action.c_str (), ImGuiComboFlags_HeightLarge))
+            {
+                if (ImGui::Selectable ("None", button.action.empty ())) button.action.clear ();
+
+                for (const Input_Action & action : services.project.input.get_actions ())
+                {
+                    if (ImGui::Selectable (action.name.c_str (), action.name == button.action)) button.action = action.name;
+                }
+
+                ImGui::EndCombo ();
+            }
+
+            archive.field ("sound",   button.sound);
+            ui::toggle    ("Enabled", button.enabled);
+            ui::hint      ("It does the same as the keys of the action. Scripts also receive Ui_Clicked.");
             return true;
         }
 

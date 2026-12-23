@@ -642,6 +642,25 @@ namespace engine::ui
         return true;
     }
 
+    bool edit_lines (const char * id, std::string & value, int lines)
+    {
+        // The text of ImGui is an array: the string grows when it asks for more room.
+        const auto grow = [] (ImGuiInputTextCallbackData * data)
+        {
+            if (data->EventFlag == ImGuiInputTextFlags_CallbackResize)
+            {
+                std::string & text = *static_cast< std::string * >(data->UserData);
+                text.resize (std::size_t(data->BufTextLen));
+                data->Buf = text.data ();
+            }
+            return 0;
+        };
+
+        const ImVec2 size (-FLT_MIN, ImGui::GetTextLineHeight () * float(lines) + ImGui::GetStyle ().FramePadding.y * 2.f);
+
+        return ImGui::InputTextMultiline (id, value.data (), value.capacity () + 1, size, ImGuiInputTextFlags_CallbackResize, grow, &value);
+    }
+
     bool edit (const char * label, std::string & value)
     {
         property (label);
@@ -742,6 +761,9 @@ namespace engine::ui
         ImGui::PopFont  ();
 
         ImGui::SetCursorPos ({ em () * 0.6f, height + (open ? em () * 0.45f : 0.f) });
+
+        // Folded there is nothing after the title, and ImGui wants something where the cursor is moved.
+        if (!open) ImGui::Dummy ({ 0.f, 0.f });
 
         // The same names in two components are different widgets.
         ImGui::PushID (label);

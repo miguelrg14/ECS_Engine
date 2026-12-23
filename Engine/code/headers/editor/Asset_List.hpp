@@ -9,7 +9,7 @@
 namespace engine
 {
 
-    enum class Asset_Type { texture, model, material, prefab, scene, sound, shader, other };
+    enum class Asset_Type { texture, model, material, prefab, scene, sound, shader, font, other };
 
     /// Something in the assets folder. A material is not a file: its path is its name in the library.
     struct Asset

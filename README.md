@@ -28,6 +28,7 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Animation** | glTF models with skeleton and clips, cross-fades, skinning on the GPU. |
 | **Scenes** | Levels, prefabs and materials are JSON files. One `reflect` function per type is enough to save it, load it and edit it. |
 | **Editor** | Windows that dock, resize, stack as tabs or leave the main window; five layouts, six colour themes and any text size. Create, select, move, group and undo; play inside the editor and stop to get the scene back; inspector for any component or script; hot reload of shaders and textures. |
+| **Game interface** | Text, images, buttons, bars and lists as components, with anchors for any screen size, moved with the mouse in the scene. Menus work with mouse, keyboard and gamepad; a button can do the same as any input action. |
 | **Sound and particles** | Own mixer with volume, pitch and position over SDL audio; instanced particles with emitters in the scene. |
 | **Projects** | A game is a folder with its assets and a `project.json`. *Build game* writes a folder with the finished game, which starts without the editor. |
 | **Input** | Keyboard, mouse and gamepad, as actions with a name (`jump`, `move`) whose keys are changed in the editor. |
@@ -39,7 +40,7 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Profiler** | What each thread and the graphics card did in each of the last 300 frames, with a pause at the first slow one. Traces open in Perfetto. |
 | **Console** | Log and commands with completion: open scenes, spawn prefabs, read and change any field of an entity. The game adds its own. |
 | **Asset browser** | Thumbnails of models, materials and textures, dragged to the scene or to a field. |
-| **Tests and CI** | 146 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Tests and CI** | 165 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
   <img src="docs/images/editor.png" alt="The editor: a bar with a gradient from violet to orange, the hierarchy at the left, the arena in the middle with the handles of the selected object, the inspector at the right with a coloured card for each component, and the materials as spheres at the bottom" width="900">
@@ -49,6 +50,11 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 <p align="center">
   <img src="docs/images/themes.png" alt="Four themes of the editor, each with a different layout: blue and green, red and orange, green, and a light one in pink" width="900">
   <br><em>Lagoon, Ember, Jungle and Candy, each with a different layout</em>
+</p>
+
+<p align="center">
+  <img src="docs/images/interface.png" alt="The menu of the end of a round while it is edited: a violet panel with a title and two buttons, one pink and selected, over the darkened arena; its components are in the inspector" width="900">
+  <br><em>The interface of a game is edited in the scene. What is hidden, like this menu, appears when it is selected</em>
 </p>
 
 <p align="center">
@@ -86,7 +92,7 @@ Collect the 5 orbs in the arena within 90 seconds. Patrolling drones send you ba
 
 With a gamepad: left stick to move, `X` to run, right stick to orbit, `A` to jump and `Start` for a new round.
 
-The program starts in the editor; `--play` starts the game directly. In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (in steps with `Ctrl` or the magnet), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save, `Ctrl+N` for a new scene. Models, prefabs, materials and sounds are dragged from the assets to the scene or to the hierarchy; windows are dragged by their tab. *Help > Keys and mouse* has the whole list.
+The program starts in the editor; `--play` starts the game directly. In the editor: click to select, `W` `E` `R` for the move, rotate and scale gizmos (in steps with `Ctrl` or the magnet), right mouse + `W` `A` `S` `D` `Q` `E` to fly, `F` to focus, `Ctrl+D` to duplicate, `Delete` to delete, `Ctrl+Z` / `Ctrl+Y` to undo and redo, `Ctrl+S` to save, `Ctrl+N` for a new scene. Models, prefabs, materials, sounds and textures are dragged from the assets to the scene or to the hierarchy; windows are dragged by their tab. *Help > Keys and mouse* has the whole list.
 
 In the console, `help` lists the commands. For example, `set Player Transform.position 0 5 0`, `spawn prefabs/drone.json`, or `sun 5` for a sunset.
 
@@ -97,7 +103,8 @@ In the console, `help` lists the commands. For example, `set Player Transform.po
 ```mermaid
 flowchart LR
     L["Loading_System<br/>5"] --> A["Input_System<br/>10"]
-    A --> B["Script_System<br/>20"]
+    A --> U["Ui_System<br/>15"]
+    U --> B["Script_System<br/>20"]
     B --> C["Movement_System 30<br/>Animation_System 40"]
     C --> D["Transform_System<br/>50"]
     D --> P["Physics_System<br/>52"]
@@ -222,7 +229,7 @@ Genesis_Engine/
 | [tinyobjloader](https://github.com/tinyobjloader/tinyobjloader) 2.0.0rc13 | .obj loading (header-only) |
 | [cgltf](https://github.com/jkuhlmann/cgltf) 1.15 | glTF parsing (header-only) |
 | [nlohmann/json](https://github.com/nlohmann/json) 3.12.0 | Scene, prefab and material files (header-only) |
-| [Dear ImGui](https://github.com/ocornut/imgui) 1.93.0, docking branch | Editor and HUD |
+| [Dear ImGui](https://github.com/ocornut/imgui) 1.93.0, docking branch | Editor. Its copy of [stb_truetype](https://github.com/nothings/stb) reads the fonts of the game |
 | [Bullet](https://github.com/bulletphysics/bullet3) 3.25 | Rigid-body simulation (compiled from source) |
 
 ---
@@ -250,7 +257,8 @@ Genesis_Engine/
 | 17 · Tools | Profiler of threads and graphics card, console, asset browser | ✅ |
 | 18 · Editor interface | Docked windows, layouts, themes, scene inside a window, menus to create anything | ✅ |
 | 19 · Projects and export | A folder per game, *Build game*, input as actions | ✅ |
-| 20 · Game interface | Text, images and buttons as components, edited in the scene | Next |
+| 20 · Game interface | Text, images, buttons and bars as components, edited in the scene, for mouse, keyboard and gamepad | ✅ |
+| 21 · Editor for large scenes | Several objects at once, prefabs with differences, assets with permanent identifiers | Next |
 
 Later come a scripting language, and a graphics layer with Vulkan, DirectX 12, ray tracing and path tracing. The whole plan is in **[docs/roadmap.md](docs/roadmap.md)**.
 

@@ -39,6 +39,7 @@ namespace engine
     class Stats_View;
     class Thumbnails;
     class Type_Registry;
+    class Ui_System;
     class Window;
     class World_View;
 
@@ -56,6 +57,7 @@ namespace engine
         Render_System       & render_system;
         Physics_System      & physics_system;
         Collision_System    & collision_system;
+        Ui_System           & ui_system;
         Debug_UI_System     & debug_ui;
         Editor              & editor;
         Console             & console;

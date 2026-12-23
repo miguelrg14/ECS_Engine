@@ -44,6 +44,7 @@ namespace engine
         void draw_add_menu     (Entity entity);
 
         /// False if the type has no editor of its own.
+        bool draw_ui_editor  (Entity entity, const std::string & type);
         bool draw_own_editor   (Entity entity, const std::string & type);
     };
 

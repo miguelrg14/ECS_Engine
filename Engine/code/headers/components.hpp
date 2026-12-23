@@ -17,5 +17,6 @@
 #include "components/Rigid_Body.hpp"
 #include "components/Scene_Tags.hpp"
 #include "components/Transform.hpp"
+#include "components/Ui_Components.hpp"
 #include "components/Velocity.hpp"
 #include "scripting/Script_Component.hpp"

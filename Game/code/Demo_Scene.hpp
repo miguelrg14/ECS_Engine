@@ -37,7 +37,6 @@ class Demo_Scene final : public engine::Task
     engine::Subscription loaded_subscription;
 
     float title_timer = 0.f;
-    float hud_width   = 0.f;
 
 public:
 
@@ -54,6 +53,5 @@ private:
     void toggle_crowd  ();
     void handle_input  (float delta_time);
     void update_title  ();
-    void draw_hud      ();
     void add_debug_ui  ();
 };

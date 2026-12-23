@@ -75,6 +75,12 @@ namespace engine
             case Icon::prefab:    return "F 8 1.6 14 4.8 8 8 2 4.8 F 2 4.8 8 8 8 14.4 2 11.2 P 8 1.6 14 4.8 14 11.2 8 14.4 2 11.2 2 4.8 p 2 4.8 8 8 14 4.8 p 8 8 8 14.4 d 11 9.6 1.3";
             case Icon::shader:    return "f 9 1.4 3.4 9 7.6 9 f 8.4 7 12.6 7 7 14.6";
 
+            // The interface of the game
+            case Icon::text:      return "p 3 5 3 2.6 13 2.6 13 5 p 8 2.6 8 13.4 p 5.8 13.4 10.2 13.4";
+            case Icon::button:    return "B 1.5 4 14.5 11 r 1.5 4 14.5 11 p 5 7.5 9 7.5 f 9.5 8.5 9.5 15 11.2 13.2 13.8 13";
+            case Icon::bar:       return "r 1.5 5.5 14.5 10.5 b 3 7 9.5 9";
+            case Icon::list:      return "r 2 2 14 5 B 2 2 14 5 r 2 6.5 14 9.5 B 2 6.5 14 9.5 r 2 11 14 14 B 2 11 14 14";
+
             // Messages
             case Icon::info:      return "D 8 8 6.2 c 8 8 6.2 p 8 7.2 8 11.4 d 8 4.8 0.9";
             case Icon::warning:   return "F 8 2 14.6 13.6 1.4 13.6 P 8 2 14.6 13.6 1.4 13.6 p 8 6.4 8 9.8 d 8 11.8 0.85";

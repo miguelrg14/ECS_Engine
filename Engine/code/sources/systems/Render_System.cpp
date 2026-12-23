@@ -45,6 +45,7 @@ namespace engine
             Render_Command::set_output (place.framebuffer, place.width, place.height);
             Render_Command::set_clear_color (glm::vec4(get_environment ().clear_color, 1.f));
             Render_Command::clear ();
+            for (auto & pass : screen_passes) pass (place);
             Render_Command::set_output (0, int(window.get_width ()), int(window.get_height ()));
             return;
         }
@@ -79,6 +80,8 @@ namespace engine
         for (auto & pass : passes) pass ();
 
         renderer.end_frame ();
+
+        for (auto & pass : screen_passes) pass (place);
     }
 
     Environment_Component & Render_System::get_environment ()

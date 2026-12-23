@@ -44,7 +44,8 @@ namespace engine
 
         Environment_Component own_environment;              // for scenes without one
 
-        std::vector< std::function< void () > > passes;
+        std::vector< std::function< void () > >               passes;
+        std::vector< std::function< void (const Output &) > > screen_passes;
 
         bool       warned_no_camera = false;
         bool       wireframe        = false;
@@ -69,6 +70,9 @@ namespace engine
 
         /// Called every frame after the objects are drawn and before tone mapping.
         void add_pass (std::function< void () > pass) { passes.push_back (std::move(pass)); }
+
+        /// Called when the image is finished, to draw over it. Also when there is no camera.
+        void add_screen_pass (std::function< void (const Output &) > pass) { screen_passes.push_back (std::move(pass)); }
 
         /// Looks from here instead of from a camera of the scene (editor), or from the camera again.
         void set_free_view (const std::optional< glm::mat4 > & view) { free_view = view; }

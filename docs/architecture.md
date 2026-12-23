@@ -51,6 +51,7 @@ When `stop()` is called the loop ends and every task is finalized in reverse ord
 | Priority | Task | Phase |
 |---|---|---|
 | 10 | `Input_System` — SDL events → `Input`, resize, window close | 2 |
+| 15 | `Ui_System` — what the player does with the interface | 20 |
 | 20 | `Script_System`, then the game's `Demo_Scene` task | 6 |
 | 30 | `Movement_System` | 5 |
 | 50 | `Transform_System` | 5 |
@@ -242,7 +243,7 @@ Dear ImGui is compiled into `Engine` with its SDL2 and OpenGL 3 backends. `Debug
 Two extension points let the game use the same tools without the engine knowing about it:
 
 ```cpp
-debug_ui.add_overlay ([this] { draw_hud (); });                          // always drawn, over the scene: the game's HUD
+debug_ui.add_overlay ([this] { draw_measurements (); });                 // always drawn, over the scene
 
 debug_ui.add_inspector< Game_State >("Game State", [] (Game_State & state)
 {
@@ -492,6 +493,31 @@ Until here the engine opened one game, its demo. Now a game is a folder with `as
 
 Limits: the code of the editor is still inside the program, although it cannot be opened. All the assets are copied, also the ones that no scene uses. A new project has the C++ scripts that were compiled into the program, which are those of the demo, until there is a scripting language (phase 24). The folder dialogs are the ones of Windows.
 
+## Game interface (phase 20)
+
+Dear ImGui is made for tools: it has the look of a tool, and what it draws is in the code. The interface of a game is now made of entities, like the rest of the scene, so saving, prefabs, undo, the hierarchy and scripts already work with it.
+
+| Component | What it is |
+|---|---|
+| `Ui_Canvas` | Root of a group. Its lengths are the ones of a screen of 1920 x 1080 units, or any other, and everything is scaled by one factor to fit the real one. With `menu`, it has the keyboard and the gamepad. |
+| `Ui_Element` | A rectangle inside the one of its parent: anchors, pivot, position, size, opacity and order. |
+| `Ui_Image`, `Ui_Text`, `Ui_Bar` | What is seen. |
+| `Ui_Button` | Makes it react. In a `Ui_Bar`, the player can move it. |
+| `Ui_List` | Places its children one after another, and can be as long as them. |
+| `Ui_Follow` | Keeps an element over something of the world. |
+
+**Where things are.** `lay_out_ui` goes through the tree from the parents to the children and returns a flat list of rectangles, sorted from back to front. It is a function without a window or OpenGL: the tests, the drawing, the mouse and the editor use the same list. The parent is the one of `Transform`, whose position is not used; having two hierarchies would be worse than a component with fields that do nothing.
+
+**Drawing.** Everything is an instance of one square: the shader rounds the corners, draws the border and the gradient. Rectangles in a row with the same texture go in one call. It happens after tone mapping (`Render_System::add_screen_pass`), so exposure and bloom do not change the colours that were chosen. The HUD of the demo is 121 rectangles in 5 calls, and about 0.03 ms of processor.
+
+**Text.** `Font` turns each character into an image with the distance to its edge, once, at 48 pixels. With it the text is sharp at any size and has an outline without another image. The letters of the western languages are prepared when the font is first used, shared between threads (about 20 ms); any other is made when it appears, in about 0.5 ms. Texts are UTF-8. Without a font of its own, a text uses Segoe UI from the computer of the player: its license does not allow copying it with the game.
+
+**Using it.** `Ui_System` runs after the input and before the scripts, with the rectangles of the last frame, which are the ones that the player sees. A click needs the button to be pressed and released over the same element. It publishes `Ui_Clicked`, and it can also press an action of the project: the button *Play again* has the action `restart`, and `Game_Rules` does not know that there is a button. While a menu is open, `input ().is_menu_open ()` says it, so the player of the game can stay still; what is under it is not clicked. During its first quarter of a second a menu does not take keys, because the last jump would choose its first button.
+
+**Editing it.** The frame over an element moves it and changes its size, and stops at the sides and the middle of its parent and its siblings (`Alt` avoids it). A grid of sixteen places sets the anchors. What is hidden is shown while it is selected, so a menu that only appears at the end can be edited without leaving it visible by mistake.
+
+Limits: text goes from left to right and without ligatures; there are no fields to write in, no scrolling areas, and nothing is cut by its parent.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
@@ -547,5 +573,9 @@ Limits: the code of the editor is still inside the program, although it cannot b
 | `systems/Animation_System` | `Animation_System.hpp/.cpp` | Poses of every `Animator`. |
 | `audio/*` | `Mixer`, `Audio` | Mixing, and the sound card. |
 | `systems/Audio_System` | `Audio_System.hpp/.cpp` | Listener and `Audio_Source` components. |
+| `ui/*` | `Ui_Layout`, `Ui_Renderer`, `Font` | Place, drawing and letters of the interface of the game. |
+| `systems/Ui_System` | `Ui_System.hpp/.cpp` | Mouse, keyboard and gamepad on it. |
+| `components/Ui_Components`, `events/Ui_Events` | | Canvas, elements, buttons, and what they publish. |
+| `editor/Ui_Handles` | `Ui_Handles.hpp/.cpp` | Frame to move an element and change its size. |
 | `systems/Particle_System` | `Particle_System.hpp/.cpp` | Moves and draws the particles of every `Particle_Emitter`. |
 | `Game` | `main.cpp`, `Demo_Scene`, `Game_Events.hpp`, `Game_Components.hpp`, `scripts/` | Builds the level and handles global keys; the game itself is scripts, components and events. |

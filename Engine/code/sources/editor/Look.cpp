@@ -29,6 +29,14 @@ namespace engine
             { "Environment",       { Icon::world,     Tint::teal   } },
             { "Box_Collider",      { Icon::collider,  Tint::green  } },
             { "Rigid_Body",        { Icon::body,      Tint::red    } },
+            { "Ui_Canvas",         { Icon::layout,    Tint::violet } },
+            { "Ui_Element",        { Icon::expand,    Tint::orange } },
+            { "Ui_Image",          { Icon::texture,   Tint::green  } },
+            { "Ui_Text",           { Icon::text,      Tint::yellow } },
+            { "Ui_Bar",            { Icon::bar,       Tint::teal   } },
+            { "Ui_Button",         { Icon::button,    Tint::pink   } },
+            { "Ui_List",           { Icon::list,      Tint::blue   } },
+            { "Ui_Follow",         { Icon::target,    Tint::red    } },
         };
 
     }
@@ -51,6 +59,13 @@ namespace engine
     Look look_of (const Registry & registry, Entity entity)
     {
         if (registry.has< Environment_Component >(entity)) return look_of_component ("Environment");
+        if (registry.has< Ui_Canvas             >(entity)) return look_of_component ("Ui_Canvas");
+        if (registry.has< Ui_Button             >(entity)) return look_of_component ("Ui_Button");
+        if (registry.has< Ui_Bar                >(entity)) return look_of_component ("Ui_Bar");
+        if (registry.has< Ui_List               >(entity)) return look_of_component ("Ui_List");
+        if (registry.has< Ui_Text               >(entity)) return look_of_component ("Ui_Text");
+        if (registry.has< Ui_Image              >(entity)) return look_of_component ("Ui_Image");
+        if (registry.has< Ui_Element            >(entity)) return look_of_component ("Ui_Element");
         if (registry.has< Directional_Light     >(entity)) return look_of_component ("Directional_Light");
         if (registry.has< Camera_Component      >(entity)) return look_of_component ("Camera");
         if (registry.has< Particle_Emitter      >(entity)) return look_of_component ("Particle_Emitter");
@@ -77,6 +92,7 @@ namespace engine
             case Asset_Type::scene:    return { Icon::scene,    Tint::orange };
             case Asset_Type::sound:    return { Icon::sound,    Tint::yellow };
             case Asset_Type::shader:   return { Icon::shader,   Tint::violet };
+            case Asset_Type::font:     return { Icon::text,     Tint::yellow };
             case Asset_Type::other:    break;
         }
 
@@ -85,6 +101,9 @@ namespace engine
 
     std::string to_label (std::string_view name)
     {
+        // The prefix is for the code: an Ui_Image is an image.
+        if (name.starts_with ("Ui_")) name.remove_prefix (3);
+
         std::string text (name);
 
         for (std::size_t i = 0; i < text.size (); ++i)

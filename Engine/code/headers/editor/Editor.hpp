@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Gizmo.hpp"
+#include "Ui_Handles.hpp"
 #include "View_Area.hpp"
 #include "ecs/Registry.hpp"
 
@@ -27,6 +28,7 @@ namespace engine
     class Renderer;
     class Resource_Manager;
     class Scene;
+    class Ui_System;
     class Window;
 
     struct Asset;
@@ -47,7 +49,7 @@ namespace engine
         enum class Mode { playing, paused, editing };
 
         /// What the menus can create.
-        enum class Object { empty, cube, sphere, plane, light, sun, camera, sound, particles, environment };
+        enum class Object { empty, cube, sphere, plane, light, sun, camera, sound, particles, environment, canvas, panel, image, text, button, bar, list };
 
     private:
 
@@ -75,6 +77,7 @@ namespace engine
         Resource_Manager & resources;
         Renderer         & renderer;
         Render_System    & render_system;
+        Ui_System        & ui_system;
         Debug_UI_System  & debug_ui;
 
         Mode        mode = Mode::playing;
@@ -87,10 +90,12 @@ namespace engine
 
         std::optional< Free_Camera > camera_goal;               // the camera is on its way there
 
-        Gizmo     gizmo;
-        View_Area area;
-        bool      was_busy    = false;          // a widget or the gizmo was being used in the last frame
-        bool      show_labels = true;
+        Gizmo      gizmo;
+        Ui_Handles ui_handles;                  // the same for the interface of the game
+        View_Area  area;
+        bool       was_busy    = false;         // a widget or the gizmo was being used in the last frame
+        bool       show_labels = true;
+        bool       show_ui     = true;          // while editing
 
         Snapshot                current;
         Snapshot                saved;          // as it is in the files; empty while it is not known
@@ -108,7 +113,7 @@ namespace engine
         Editor
         (
             Registry & registry, Kernel & kernel, Window & window, Scene & scene, Resource_Manager & resources,
-            Renderer & renderer, Render_System & render_system, Debug_UI_System & debug_ui
+            Renderer & renderer, Render_System & render_system, Ui_System & ui_system, Debug_UI_System & debug_ui
         );
 
         /// Called by Debug_UI_System once ImGui is ready.
@@ -181,6 +186,7 @@ namespace engine
         Gizmo & get_gizmo        ()       { return gizmo; }
         float & get_camera_speed ()       { return camera.speed; }
         bool  & get_show_labels  ()       { return show_labels; }
+        bool  & get_show_ui      ()       { return show_ui; }
 
         std::size_t get_undo_count () const { return undo_steps.size (); }
 
@@ -195,6 +201,11 @@ namespace engine
         void record_changes   ();
         void draw_compass     ();
         void go_to            (const Free_Camera & goal);
+
+        Entity create_ui      (Object object, Entity parent);
+
+        /// The element of the interface under the mouse, or null_entity.
+        Entity find_ui_under_mouse () const;
 
         /// The point where something new is put.
         glm::vec3 find_place_ahead () const;

@@ -11,6 +11,7 @@
 #include "scripts/Fly_Camera.hpp"
 #include "scripts/Follow_Camera.hpp"
 #include "scripts/Game_Rules.hpp"
+#include "scripts/Hud.hpp"
 #include "scripts/Patrol.hpp"
 #include "scripts/Player_Controller.hpp"
 #include "scripts/Squash_And_Stretch.hpp"
@@ -33,6 +34,7 @@ void register_game_types (engine::Type_Registry & types)
     types.script< Fly_Camera         >("Fly_Camera");
     types.script< Follow_Camera      >("Follow_Camera");
     types.script< Game_Rules         >("Game_Rules");
+    types.script< Hud                >("Hud");
     types.script< Patrol             >("Patrol");
     types.script< Player_Controller  >("Player_Controller");
     types.script< Squash_And_Stretch >("Squash_And_Stretch");

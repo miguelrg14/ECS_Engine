@@ -9,6 +9,7 @@
         "Environment": {
           "physical_sky": true,
           "sky_brightness": 1.6,
+          "sky_color": [0.47,0.56,0.7],
           "ground_color": [0.5,0.42,0.34],
           "ambient": 1.0,
           "exposure": 1.0,
@@ -20,7 +21,9 @@
           "occlusion_strength": 1.4,
           "fog": true,
           "fog_start": 25.0,
-          "fog_end": 65.0
+          "fog_end": 65.0,
+          "fog_color": [0.75,0.8,0.88],
+          "clear_color": [0.08,0.1,0.14]
         }
       }
     },
@@ -804,6 +807,580 @@
           "pitch": 1.0,
           "in_world": false,
           "radius": 12.0
+        }
+      }
+    },
+    {
+      "id": 34,
+      "components": {
+        "Name": {
+          "value": "HUD"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0]
+        },
+        "Ui_Canvas": {
+          "reference": [1920.0,1080.0],
+          "order": 0,
+          "visible": true,
+          "menu": false
+        },
+        "Scripts": [
+          {
+            "type": "Hud",
+            "game": 32,
+            "orbs": 37,
+            "time": 38,
+            "time_bar": 39,
+            "message": 40,
+            "hint": 41,
+            "result": 43,
+            "title": 46,
+            "detail": 47
+          }
+        ]
+      }
+    },
+    {
+      "id": 35,
+      "components": {
+        "Name": {
+          "value": "Score"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 34
+        },
+        "Ui_Element": {
+          "anchor_min": [0.5,0.0],
+          "anchor_max": [0.5,0.0],
+          "pivot": [0.5,0.0],
+          "position": [0.0,28.0],
+          "size": [560.0,132.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Image": {
+          "color": [0.2,0.13,0.42],
+          "gradient": true,
+          "color_end": [0.08,0.06,0.2],
+          "opacity": 0.82,
+          "rounding": 36.0,
+          "border": 2.5,
+          "border_color": [0.62,0.45,1.0],
+          "keep_aspect": false,
+          "slice": 0.0
+        }
+      }
+    },
+    {
+      "id": 36,
+      "components": {
+        "Name": {
+          "value": "Orb icon"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 35
+        },
+        "Ui_Element": {
+          "anchor_min": [0.0,0.0],
+          "anchor_max": [0.0,0.0],
+          "pivot": [0.5,0.5],
+          "position": [62.0,50.0],
+          "size": [46.0,46.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Image": {
+          "color": [1.0,0.93,0.45],
+          "gradient": true,
+          "color_end": [1.0,0.6,0.15],
+          "opacity": 1.0,
+          "rounding": 23.0,
+          "border": 3.0,
+          "border_color": [1.0,0.98,0.8],
+          "keep_aspect": false,
+          "slice": 0.0
+        }
+      }
+    },
+    {
+      "id": 37,
+      "components": {
+        "Name": {
+          "value": "Orbs"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 35
+        },
+        "Ui_Element": {
+          "anchor_min": [0.0,0.0],
+          "anchor_max": [0.0,0.0],
+          "pivot": [0.0,0.5],
+          "position": [102.0,50.0],
+          "size": [200.0,70.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Text": {
+          "text": "0 / 5",
+          "size": 50.0,
+          "color": [1.0,1.0,1.0],
+          "alignment": [0.0,0.5],
+          "wrap": false,
+          "outline": 0.0,
+          "outline_color": [0.05,0.03,0.12]
+        }
+      }
+    },
+    {
+      "id": 38,
+      "components": {
+        "Name": {
+          "value": "Time"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 35
+        },
+        "Ui_Element": {
+          "anchor_min": [1.0,0.0],
+          "anchor_max": [1.0,0.0],
+          "pivot": [1.0,0.5],
+          "position": [-40.0,50.0],
+          "size": [200.0,70.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Text": {
+          "text": "90",
+          "size": 50.0,
+          "color": [1.0,1.0,1.0],
+          "alignment": [1.0,0.5],
+          "wrap": false,
+          "outline": 0.0,
+          "outline_color": [0.05,0.03,0.12]
+        }
+      }
+    },
+    {
+      "id": 39,
+      "components": {
+        "Name": {
+          "value": "Time bar"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 35
+        },
+        "Ui_Element": {
+          "anchor_min": [0.0,1.0],
+          "anchor_max": [1.0,1.0],
+          "pivot": [0.5,1.0],
+          "position": [0.0,-20.0],
+          "size": [-72.0,20.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Image": {
+          "color": [0.04,0.03,0.1],
+          "gradient": false,
+          "color_end": [0.04,0.03,0.1],
+          "opacity": 0.8,
+          "rounding": 10.0,
+          "border": 0.0,
+          "border_color": [1.0,1.0,1.0],
+          "keep_aspect": false,
+          "slice": 0.0
+        },
+        "Ui_Bar": {
+          "value": 1.0,
+          "color": [0.45,0.95,1.0],
+          "color_end": [0.35,0.5,1.0],
+          "padding": 3.0,
+          "rounding": 7.0,
+          "vertical": false
+        }
+      }
+    },
+    {
+      "id": 40,
+      "components": {
+        "Name": {
+          "value": "Caught"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 34
+        },
+        "Ui_Element": {
+          "anchor_min": [0.5,0.32],
+          "anchor_max": [0.5,0.32],
+          "pivot": [0.5,0.5],
+          "position": [0.0,0.0],
+          "size": [900.0,100.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": false
+        },
+        "Ui_Text": {
+          "text": "Caught by a drone!",
+          "size": 64.0,
+          "color": [1.0,0.45,0.38],
+          "alignment": [0.5,0.5],
+          "wrap": false,
+          "outline": 5.0,
+          "outline_color": [0.05,0.03,0.12]
+        }
+      }
+    },
+    {
+      "id": 41,
+      "components": {
+        "Name": {
+          "value": "Controls"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 34
+        },
+        "Ui_Element": {
+          "anchor_min": [0.0,1.0],
+          "anchor_max": [1.0,1.0],
+          "pivot": [0.5,1.0],
+          "position": [0.0,-22.0],
+          "size": [0.0,40.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Text": {
+          "text": "WASD  move     Space  jump     Shift  run     Right mouse  look around     R  restart",
+          "size": 25.0,
+          "color": [1.0,1.0,1.0],
+          "alignment": [0.5,0.5],
+          "wrap": false,
+          "outline": 3.0,
+          "outline_color": [0.05,0.03,0.12]
+        }
+      }
+    },
+    {
+      "id": 42,
+      "components": {
+        "Name": {
+          "value": "Fox name"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 34
+        },
+        "Ui_Element": {
+          "anchor_min": [0.5,0.5],
+          "anchor_max": [0.5,0.5],
+          "pivot": [0.5,1.0],
+          "position": [0.0,0.0],
+          "size": [160.0,40.0],
+          "opacity": 1.0,
+          "order": -1,
+          "visible": true
+        },
+        "Ui_Text": {
+          "text": "Fox",
+          "size": 28.0,
+          "color": [1.0,0.82,0.55],
+          "alignment": [0.5,0.5],
+          "wrap": false,
+          "outline": 3.0,
+          "outline_color": [0.05,0.03,0.12]
+        },
+        "Ui_Follow": {
+          "target": 30,
+          "offset": [0.0,1.5,0.0]
+        }
+      }
+    },
+    {
+      "id": 43,
+      "components": {
+        "Name": {
+          "value": "Result"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0]
+        },
+        "Ui_Canvas": {
+          "reference": [1920.0,1080.0],
+          "order": 10,
+          "visible": false,
+          "menu": true
+        }
+      }
+    },
+    {
+      "id": 44,
+      "components": {
+        "Name": {
+          "value": "Shade"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 43
+        },
+        "Ui_Element": {
+          "anchor_min": [0.0,0.0],
+          "anchor_max": [1.0,1.0],
+          "pivot": [0.5,0.5],
+          "position": [0.0,0.0],
+          "size": [0.0,0.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Image": {
+          "color": [0.05,0.03,0.14],
+          "gradient": true,
+          "color_end": [0.02,0.02,0.06],
+          "opacity": 0.55,
+          "rounding": 0.0,
+          "border": 0.0,
+          "border_color": [1.0,1.0,1.0],
+          "keep_aspect": false,
+          "slice": 0.0
+        }
+      }
+    },
+    {
+      "id": 45,
+      "components": {
+        "Name": {
+          "value": "Result panel"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 43
+        },
+        "Ui_Element": {
+          "anchor_min": [0.5,0.5],
+          "anchor_max": [0.5,0.5],
+          "pivot": [0.5,0.5],
+          "position": [0.0,0.0],
+          "size": [620.0,300.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Image": {
+          "color": [0.24,0.15,0.48],
+          "gradient": true,
+          "color_end": [0.09,0.07,0.22],
+          "opacity": 0.95,
+          "rounding": 44.0,
+          "border": 3.0,
+          "border_color": [0.7,0.52,1.0],
+          "keep_aspect": false,
+          "slice": 0.0
+        },
+        "Ui_List": {
+          "vertical": true,
+          "stretch": true,
+          "fit": true,
+          "spacing": 18.0,
+          "padding": 44.0
+        }
+      }
+    },
+    {
+      "id": 46,
+      "components": {
+        "Name": {
+          "value": "Title"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 45
+        },
+        "Ui_Element": {
+          "anchor_min": [0.5,0.5],
+          "anchor_max": [0.5,0.5],
+          "pivot": [0.5,0.5],
+          "position": [0.0,0.0],
+          "size": [500.0,96.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Text": {
+          "text": "You did it!",
+          "size": 80.0,
+          "color": [1.0,1.0,1.0],
+          "alignment": [0.5,0.5],
+          "wrap": false,
+          "outline": 4.0,
+          "outline_color": [0.05,0.03,0.12]
+        }
+      }
+    },
+    {
+      "id": 47,
+      "components": {
+        "Name": {
+          "value": "Detail"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 45
+        },
+        "Ui_Element": {
+          "anchor_min": [0.5,0.5],
+          "anchor_max": [0.5,0.5],
+          "pivot": [0.5,0.5],
+          "position": [0.0,0.0],
+          "size": [500.0,70.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Text": {
+          "text": "5 orbs in 40.0 seconds",
+          "size": 36.0,
+          "color": [1.0,1.0,1.0],
+          "alignment": [0.5,0.0],
+          "wrap": false,
+          "outline": 0.0,
+          "outline_color": [0.05,0.03,0.12]
+        }
+      }
+    },
+    {
+      "id": 48,
+      "components": {
+        "Name": {
+          "value": "Play again"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 45
+        },
+        "Ui_Element": {
+          "anchor_min": [0.5,0.5],
+          "anchor_max": [0.5,0.5],
+          "pivot": [0.5,0.5],
+          "position": [0.0,0.0],
+          "size": [500.0,92.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Image": {
+          "color": [1.0,0.45,0.55],
+          "gradient": true,
+          "color_end": [0.82,0.22,0.62],
+          "opacity": 1.0,
+          "rounding": 28.0,
+          "border": 0.0,
+          "border_color": [1.0,1.0,1.0],
+          "keep_aspect": false,
+          "slice": 0.0
+        },
+        "Ui_Text": {
+          "text": "Play again",
+          "size": 42.0,
+          "color": [1.0,1.0,1.0],
+          "alignment": [0.5,0.5],
+          "wrap": false,
+          "outline": 0.0,
+          "outline_color": [0.05,0.03,0.12]
+        },
+        "Ui_Button": {
+          "action": "restart",
+          "sound": "sounds/orb.wav",
+          "enabled": true
+        }
+      }
+    },
+    {
+      "id": 49,
+      "components": {
+        "Name": {
+          "value": "Leave"
+        },
+        "Transform": {
+          "position": [0.0,0.0,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0],
+          "parent": 45
+        },
+        "Ui_Element": {
+          "anchor_min": [0.5,0.5],
+          "anchor_max": [0.5,0.5],
+          "pivot": [0.5,0.5],
+          "position": [0.0,0.0],
+          "size": [500.0,92.0],
+          "opacity": 1.0,
+          "order": 0,
+          "visible": true
+        },
+        "Ui_Image": {
+          "color": [0.36,0.45,0.95],
+          "gradient": true,
+          "color_end": [0.24,0.28,0.72],
+          "opacity": 1.0,
+          "rounding": 28.0,
+          "border": 0.0,
+          "border_color": [1.0,1.0,1.0],
+          "keep_aspect": false,
+          "slice": 0.0
+        },
+        "Ui_Text": {
+          "text": "Leave",
+          "size": 42.0,
+          "color": [1.0,1.0,1.0],
+          "alignment": [0.5,0.5],
+          "wrap": false,
+          "outline": 0.0,
+          "outline_color": [0.05,0.03,0.12]
+        },
+        "Ui_Button": {
+          "action": "leave",
+          "enabled": true
         }
       }
     }
