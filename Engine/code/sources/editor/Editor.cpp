@@ -1065,7 +1065,7 @@ namespace engine
     {
         if (object >= Object::canvas) return create_ui (object, parent);
 
-        static constexpr const char * names[] = { "Entity", "Cube", "Sphere", "Plane", "Light", "Sun", "Camera", "Sound", "Particles", "Environment" };
+        static constexpr const char * names[] = { "Entity", "Cube", "Sphere", "Capsule", "Cylinder", "Plane", "Character", "Light", "Sun", "Camera", "Sound", "Particles", "Environment" };
 
         const Entity entity = registry.create ();
 
@@ -1084,13 +1084,42 @@ namespace engine
 
             const auto draws = [&] (const char * mesh) { registry.add< Mesh_Renderer >(entity, resources.mesh (mesh), plain_material (resources)); };
 
+            const auto rounded = [&] (Shape shape, float height)
+            {
+                Shape_Collider & collider = registry.add< Shape_Collider >(entity);
+                collider.shape  = shape;
+                collider.height = height;
+            };
+
             // Resting on the floor.
             const bool on_floor = transform.parent == null_entity;
 
             switch (object)
             {
                 case Object::cube:      draws ("cube");   if (on_floor) transform.position.y += 0.5f; registry.add< Box_Collider >(entity); break;
-                case Object::sphere:    draws ("sphere"); if (on_floor) transform.position.y += 0.5f; registry.add< Box_Collider >(entity); break;
+                case Object::sphere:    draws ("sphere");   if (on_floor) transform.position.y += 0.5f; rounded (Shape::sphere,   1.f); break;
+                case Object::capsule:   draws ("capsule");  if (on_floor) transform.position.y += 1.f;  rounded (Shape::capsule,  2.f); break;
+                case Object::cylinder:  draws ("cylinder"); if (on_floor) transform.position.y += 0.5f; rounded (Shape::cylinder, 1.f); break;
+
+                case Object::character:
+                {
+                    // It moves by itself: a root, with what is seen apart.
+                    transform.parent = null_entity;
+                    if (!on_floor) transform.position = find_place_ahead ();
+
+                    const Character & character = registry.add< Character >(entity);
+                    const Entity      body      = registry.create ();
+
+                    registry.add< Name          >(body, "Body");
+                    registry.add< Mesh_Renderer >(body, resources.mesh ("capsule"), plain_material (resources));
+
+                    Transform & place = registry.add< Transform >(body);
+                    place.parent   = entity;
+                    place.position = { 0.f, character.height * 0.5f, 0.f };
+                    place.scale    = { character.radius * 2.f, character.height * 0.5f, character.radius * 2.f };
+                    break;
+                }
+
                 case Object::plane:     draws ("plane");  transform.scale = glm::vec3(5.f, 1.f, 5.f); break;
                 case Object::light:     registry.add< Light_Component   >(entity); if (on_floor) transform.position.y += 2.5f; break;
                 case Object::sun:       registry.add< Directional_Light >(entity); transform.rotation = glm::quat (glm::radians (glm::vec3(-45.f, 35.f, 0.f))); break;

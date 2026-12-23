@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Collision_Layers.hpp"
 #include "Input_Map.hpp"
 
 #include <filesystem>
@@ -24,6 +25,7 @@ namespace engine
         bool        vsync       = true;
         bool        is_exported = false;                // a finished game: it starts without the editor
         Input_Map   input;
+        Collision_Layers layers;
 
         std::string to_text   () const;
 

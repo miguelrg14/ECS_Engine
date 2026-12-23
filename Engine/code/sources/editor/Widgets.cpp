@@ -629,12 +629,12 @@ namespace engine::ui
     bool edit (const char * label, glm::vec2 & value, float speed) { return edit_axes (label, glm::value_ptr (value), 2, speed); }
     bool edit (const char * label, glm::vec3 & value, float speed) { return edit_axes (label, glm::value_ptr (value), 3, speed); }
 
-    bool edit_text (const char * id, std::string & value, const char * placeholder)
+    bool edit_text (const char * id, std::string & value, const char * placeholder, float width)
     {
         char buffer[256];
         std::snprintf (buffer, sizeof(buffer), "%s", value.c_str ());
 
-        ImGui::SetNextItemWidth (-FLT_MIN);
+        ImGui::SetNextItemWidth (width > 0.f ? width : -FLT_MIN);
 
         if (!ImGui::InputTextWithHint (id, placeholder, buffer, sizeof(buffer))) return false;
 

@@ -5,7 +5,10 @@
 
 #include "Widgets.hpp"
 #include "components/Box_Collider.hpp"
+#include "components/Character.hpp"
+#include "components/Joint.hpp"
 #include "components/Rigid_Body.hpp"
+#include "components/Shape_Collider.hpp"
 #include "core/Kernel.hpp"
 #include "ecs/Registry.hpp"
 #include "renderer/Renderer.hpp"
@@ -116,7 +119,7 @@ namespace engine
 
         // While the game is stopped those systems do not run, and what they know can be of another scene.
         const bool        runs      = services.kernel.is_simulation_running ();
-        const std::size_t colliders = services.registry.count< Box_Collider > ();
+        const std::size_t colliders = services.registry.count< Box_Collider > () + services.registry.count< Shape_Collider > () + services.registry.count< Character > ();
         const std::size_t bodies    = runs ? services.physics_system.get_body_count () : services.registry.count< Rigid_Body > ();
 
         std::snprintf (value, sizeof(value), "%zu", services.registry.alive_count ());
@@ -129,6 +132,8 @@ namespace engine
         tile (Icon::cube, Tint::green, "Objects seen", "The ones that the camera does not see are not drawn.");
         std::snprintf (value, sizeof(value), "%zu / %zu", runs ? services.physics_system.get_awake_count () : std::size_t(0), bodies);
         tile (Icon::body, Tint::red, "Bodies awake");
+        std::snprintf (value, sizeof(value), "%zu", runs ? services.physics_system.get_joint_count () : services.registry.count< Joint > ());
+        tile (Icon::link, Tint::violet, "Joints");
         std::snprintf (value, sizeof(value), "%zu", colliders);
         tile (Icon::collider, Tint::orange, "Colliders");
         std::snprintf (value, sizeof(value), "%zu", runs ? services.collision_system.get_pair_tests () : std::size_t(0));

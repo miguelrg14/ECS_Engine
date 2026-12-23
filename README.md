@@ -34,13 +34,14 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Input** | Keyboard, mouse and gamepad, as actions with a name (`jump`, `move`) whose keys are changed in the editor. |
 | **Scripts** | Gameplay logic as C++ classes attached to entities (`on_create`, `on_update`, `on_destroy`), several per entity, deferred destruction. |
 | **Events** | Typed publish/subscribe: any struct is an event, delivered once per frame; subscribing and unsubscribing from inside a handler is safe. |
-| **Collisions** | Axis-aligned box colliders (static, dynamic, trigger), sweep-and-prune broad phase, separation along the least-penetration axis, enter/exit events. |
-| **Physics** | Optional rigid bodies simulated with Bullet: add a `Rigid_Body` to an entity with a box collider and it falls, stacks and gets pushed. Fixed time step, same components and events as the collision system. |
+| **Collisions** | Boxes, spheres, capsules, cylinders, hulls and meshes, solid or as triggers with enter and exit events; 16 named layers that say which ones touch; rays, sweeps and overlaps for the scripts. |
+| **Physics** | Optional rigid bodies simulated with Bullet, with a fixed time step: they fall, roll, stack and get pushed. Joints of five types (fixed, ball, hinge, slider, spring) with limits, motors and a force that breaks them. |
+| **Characters** | A capsule that goes up steps and slopes, slides along walls, rides what moves under it and pushes bodies. A script only says at which speed it wants to go. |
 | **Stats** | Frame-time graph, what is drawn and simulated, and the time of each system. |
 | **Profiler** | What each thread and the graphics card did in each of the last 300 frames, with a pause at the first slow one. Traces open in Perfetto. |
 | **Console** | Log and commands with completion: open scenes, spawn prefabs, read and change any field of an entity. The game adds its own. |
 | **Asset browser** | Thumbnails of models, materials and textures, dragged to the scene or to a field. Folders; what is moved or renamed is changed in everything that uses it. |
-| **Tests and CI** | 185 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Tests and CI** | 207 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
   <img src="docs/images/editor.png" alt="The editor: a bar with a gradient from violet to orange, the hierarchy at the left, the arena in the middle with the handles of the selected object, the inspector at the right with a coloured card for each component, and the materials as spheres at the bottom" width="900">
@@ -260,7 +261,8 @@ Genesis_Engine/
 | 19 · Projects and export | A folder per game, *Build game*, input as actions | ✅ |
 | 20 · Game interface | Text, images, buttons and bars as components, edited in the scene, for mouse, keyboard and gamepad | ✅ |
 | 21 · Editor for large scenes | Several objects at once, prefabs with differences in any part, folders and assets that can be moved | ✅ |
-| 22 · Physics and characters | More shapes, joints, layers, a character that climbs steps and slopes | Next |
+| 22 · Physics and characters | More shapes, joints, layers, a character that climbs steps and slopes | ✅ |
+| 23 · Interface of the editor | Themes and layouts of the user, keys that can be changed, a palette of commands, visual editors | Next |
 
 Later come a scripting language, and a graphics layer with Vulkan, DirectX 12, ray tracing and path tracing. The whole plan is in **[docs/roadmap.md](docs/roadmap.md)**.
 

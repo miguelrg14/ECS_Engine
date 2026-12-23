@@ -67,6 +67,46 @@ namespace engine
         archive.field ("offset",       collider.offset      );
         archive.field ("is_trigger",   collider.is_trigger  );
         archive.field ("is_static",    collider.is_static   );
+        archive.field ("layer",        collider.layer       );
+    }
+
+    static void reflect (Archive & archive, Shape_Collider & collider)
+    {
+        choose (archive, "shape", collider.shape, { "sphere", "capsule", "cylinder", "hull", "mesh" });
+        archive.field ("radius",     collider.radius    );
+        archive.field ("height",     collider.height    );
+        archive.field ("offset",     collider.offset    );
+        archive.field ("mesh",       collider.mesh      );
+        archive.field ("is_trigger", collider.is_trigger);
+        archive.field ("layer",      collider.layer     );
+    }
+
+    static void reflect (Archive & archive, Character & character)
+    {
+        archive.field ("radius",      character.radius     );
+        archive.field ("height",      character.height     );
+        archive.field ("step_height", character.step_height);
+        archive.field ("max_slope",   character.max_slope  );
+        archive.field ("gravity",     character.gravity    );
+        archive.field ("push_force",  character.push_force );
+        archive.field ("layer",       character.layer      );
+    }
+
+    static void reflect (Archive & archive, Joint & joint)
+    {
+        choose (archive, "type", joint.type, { "fixed", "ball", "hinge", "slider", "spring" });
+        archive.entity ("other",      joint.other      );
+        archive.field ("anchor",      joint.anchor     );
+        archive.field ("axis",        joint.axis       );
+        archive.field ("has_limits",  joint.has_limits );
+        archive.field ("min",         joint.min        );
+        archive.field ("max",         joint.max        );
+        archive.field ("motor_speed", joint.motor_speed);
+        archive.field ("motor_force", joint.motor_force);
+        archive.field ("stiffness",   joint.stiffness  );
+        archive.field ("damping",     joint.damping    );
+        archive.field ("break_force", joint.break_force);
+        archive.field ("collide",     joint.collide    );
     }
 
     static void reflect (Archive & archive, Rigid_Body & body)
@@ -75,6 +115,9 @@ namespace engine
         archive.field ("friction",     body.friction    );
         archive.field ("restitution",  body.restitution );
         archive.field ("is_kinematic", body.is_kinematic);
+        archive.field ("damping",      body.damping     );
+        archive.field ("is_upright",   body.is_upright  );
+        archive.field ("is_fast",      body.is_fast     );
     }
 
     static void reflect (Archive & archive, Animator & animator)
@@ -244,7 +287,10 @@ namespace engine
         types.component< Directional_Light >("Directional_Light");
         types.component< Environment_Component >("Environment");
         types.component< Box_Collider     >("Box_Collider");
+        types.component< Shape_Collider   >("Shape_Collider");
         types.component< Rigid_Body       >("Rigid_Body");
+        types.component< Joint            >("Joint");
+        types.component< Character        >("Character");
         types.component< Ui_Canvas        >("Ui_Canvas");
         types.component< Ui_Element       >("Ui_Element");
         types.component< Ui_Image         >("Ui_Image");

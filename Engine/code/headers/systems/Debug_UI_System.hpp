@@ -73,10 +73,13 @@ namespace engine
         std::vector< std::function< void () > > overlays;
 
         std::shared_ptr< Mesh     > box_mesh;
+        std::shared_ptr< Mesh     > half_ball_mesh;         // the wires of the round shapes
+        std::shared_ptr< Mesh     > tube_mesh;
         std::shared_ptr< Material > static_box_material;
         std::shared_ptr< Material > dynamic_box_material;
         std::shared_ptr< Material > trigger_box_material;
         std::shared_ptr< Material > rigid_box_material;
+        std::shared_ptr< Material > joint_material;
 
     public:
 
@@ -162,6 +165,8 @@ namespace engine
 
         void draw_game      ();
         void draw_colliders ();
+        void draw_solid  (Entity entity, const Material & material);
+        void draw_joints ();
     };
 
 }

@@ -15,6 +15,7 @@ namespace engine
 {
 
     class Input;
+    class Physics_System;
     class Resource_Manager;
     class Scene;
     class Script_System;
@@ -84,6 +85,9 @@ namespace engine
 
         template< typename T >
         void publish (T event) const { events ().publish (std::move(event)); }
+
+        /// Rays, shapes, pushes and speeds. Null when the engine runs without it (unit tests).
+        Physics_System * physics () const;
 
         /// Subscribes for as long as this script lives.
         template< typename T, typename Function >

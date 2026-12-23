@@ -40,6 +40,7 @@ namespace engine
         void draw_game     ();
         void draw_window   ();
         void draw_controls ();
+        void draw_layers   ();
         void draw_bindings (Input_Action & action, const char * label, Bindings Input_Action::* list);
         void draw_listener ();
 

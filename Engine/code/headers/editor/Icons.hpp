@@ -14,7 +14,7 @@ namespace engine
         play, pause, stop, step, expand, undo, redo, save,
         move, rotate, scale, globe, axes, magnet, target,
         plus, search, eye, eye_off, trash, copy, more, down, right, close, palette, layout, record, pencil, folder,
-        empty, cube, camera, light, sun, sound, particles, animation, script, body, collider, velocity, tag, texture, material, prefab, shader, text, button, bar, list,
+        empty, cube, camera, light, sun, sound, particles, animation, script, body, collider, person, link, velocity, tag, texture, material, prefab, shader, text, button, bar, list,
         info, warning, error,
         count
     };

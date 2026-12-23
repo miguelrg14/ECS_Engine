@@ -28,6 +28,9 @@ namespace engine
             { "Directional_Light", { Icon::sun,       Tint::orange } },
             { "Environment",       { Icon::world,     Tint::teal   } },
             { "Box_Collider",      { Icon::collider,  Tint::green  } },
+            { "Shape_Collider",    { Icon::collider,  Tint::teal   } },
+            { "Character",         { Icon::person,    Tint::orange } },
+            { "Joint",             { Icon::link,      Tint::violet } },
             { "Rigid_Body",        { Icon::body,      Tint::red    } },
             { "Ui_Canvas",         { Icon::layout,    Tint::violet } },
             { "Ui_Element",        { Icon::expand,    Tint::orange } },
@@ -73,10 +76,12 @@ namespace engine
         if (registry.has< Audio_Source          >(entity)) return look_of_component ("Audio_Source");
         if (registry.has< Prefab_Instance       >(entity)) return look_of (Asset_Type::prefab);
         if (registry.has< Animator              >(entity)) return look_of_component ("Animator");
+        if (registry.has< Character             >(entity)) return look_of_component ("Character");
         if (registry.has< Rigid_Body            >(entity)) return look_of_component ("Rigid_Body");
         if (registry.has< Mesh_Renderer         >(entity)) return look_of_component ("Mesh_Renderer");
         if (registry.has< Script_Component      >(entity)) return { Icon::script,   Tint::violet };
         if (registry.has< Box_Collider          >(entity)) return look_of_component ("Box_Collider");
+        if (registry.has< Shape_Collider        >(entity)) return look_of_component ("Shape_Collider");
 
         return { Icon::empty, Tint::violet };
     }

@@ -58,6 +58,10 @@ namespace engine
         register_engine_types (types);
         script_system.set_scene (scene);
         script_system.set_audio (audio);
+        script_system.set_physics (physics_system);
+
+        physics_system  .set_layers (&project.layers);
+        collision_system.set_layers (&project.layers);
         debug_ui_system.set_editor (editor, workspace);
 
         ui_system.attach   (render_system, renderer);

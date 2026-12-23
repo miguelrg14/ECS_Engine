@@ -26,6 +26,7 @@ namespace engine
         glm::vec3 offset       { 0.f };
         bool      is_trigger   = false;
         bool      is_static    = true;
+        int       layer        = 0;                 // one of Collision_Layers
 
         /// Total push applied by Collision_System in the last frame (written by it).
         /// last_push.y > 0 means something below held the entity up.

@@ -52,9 +52,10 @@ void Follow_Camera::on_update (float delta_time)
         if (back[axis] < -0.0001f) reach = std::min (reach, (-bounds_half - focus[axis]) / back[axis]);
     }
 
-    // The same with anything solid that does not move between the target and the camera.
+    // The same with anything solid that does not move between the target and the camera. A ball
+    // instead of a ray keeps the corners of the image out of the walls too.
 
-    if (const auto hit = raycast (registry (), { focus, back }, reach, target, true)) reach = hit->distance - 0.25f;
+    if (const auto hit = physics ()->sweep (Query_Shape::sphere (0.25f), { focus, back }, reach, { .ignored = target, .only_static = true })) reach = hit->distance;
 
     glm::vec3 desired = focus + back * std::max (reach, 1.f);
     desired.y = std::max (desired.y, 0.3f);                  // never below the floor

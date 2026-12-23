@@ -213,9 +213,9 @@ It runs after `Transform_System` because it needs this frame's world matrices.
 
 Limitations, by design for this scope: axis-aligned boxes only, no continuous detection (a very fast object can cross a thin wall in one frame). Rigid bodies are in phase 9.
 
-### How the player uses it
+### How the player used it
 
-`Player_Controller` moves the player without knowing about walls; `Collision_System` pushes it back out. Gravity always pulls, so on a crate the system pushes the player up every frame, and `last_push.y > 0` is how the controller knows it is standing. A downward push means it hit its head.
+Until phase 22, which gave it a `Character`, `Player_Controller` moved the player without knowing about walls and `Collision_System` pushed it back out. Gravity always pulled, so on a crate the system pushed the player up every frame, and `last_push.y > 0` was how the controller knew it was standing. A dynamic `Box_Collider` still works like that.
 
 ### The game
 
@@ -351,7 +351,7 @@ F2 stops the game and turns the debug tools into a level editor. F2 again plays 
 - **Inspector for any type.** `Ui_Archive` draws a widget for every field that `reflect` visits, so scripts and game components are editable without writing an editor for them. Components and scripts can be added and removed.
 - **Hot reload.** Shaders and textures are loaded again when their file changes. A shader that does not compile logs the error and the old one stays.
 
-`raycast` is also available to the game: the follow camera uses it to come closer when something solid is in the way.
+`raycast` is also available to the game: it only knows boxes. Since phase 22 the follow camera sweeps a ball with `Physics_System`, which knows every shape.
 
 Loading a scene destroys every entity, so undo, redo and stop wait for the start of the next frame of the editor instead of acting in the middle of a window.
 
@@ -553,6 +553,34 @@ The frame was lost in the labels of the scene, which looked for the children of 
 
 Limits: shaders and the folders `scenes`, `prefabs` and `shaders` keep their names. Moving an asset cannot be undone with `Ctrl+Z`; it is moved back. A path built in the code from pieces is only found through `moved.json`.
 
+## Physics and characters (phase 22)
+
+**Shapes.** `Shape_Collider` is a sphere, a capsule, a cylinder, the hull of a mesh or its triangles. `Box_Collider` stays as it was, and is the one used if an entity has both. `Physics_Shapes` turns any of them, with the scale of the entity, into what Bullet needs, and is also what the debug wires and the triggers read, so what is drawn is what collides. The triangles of a mesh are sorted once for all its copies with the same mesh. A mesh that the simulation moves becomes a hull, because Bullet cannot simulate loose triangles.
+
+`Collision_System` still moves dynamic boxes and answers for all triggers. The other shapes only enter there when the scene has a trigger: first their boxes, then a close look with the real shape. What it moves goes through the new shapes; a `Character` does not.
+
+**Layers.** `Collision_Layers` has 16 names and which ones touch, kept in `project.json` and edited in a table of the *Project* window. The two systems and the queries ask the same object. In Bullet it is an `btOverlapFilterCallback`: a pair needs a simulated body and two layers that touch. When a rule changes while the game runs, the pairs are looked for again.
+
+**Queries.** `physics ()` in a script gives `raycast`, `sweep` and `overlap`, with a filter of layers, an entity to ignore and *only what does not move*. The world of Bullet is only made when there is a body or a character, or when somebody asks; then it stays for 120 frames. `push`, `set_velocity` and `set_turn` are kept until the next step, so they also work on a body made in the same frame.
+
+**Joints.** `Joint` ties a body to another one or to a point of the world, as they are when the game starts. The ball is a `btPoint2PointConstraint`; the other four are the same constraint of six axes with some of them locked. A joint is made again if its type, its place or one of its bodies changes; limits and motor change on the go. With more than `break_force` it breaks: the component is removed and `Joint_Broken` is published.
+
+**Characters.** `Character` is a capsule that is not simulated: it is moved with sweeps, before the step of the world.
+
+1. It goes with what is under it, by how much the matrix of the ground has changed.
+2. It leaves what has moved into it.
+3. It walks: the sweep stops at a wall and goes on along it. If something is in the way, it also tries from `step_height` higher, and keeps the way that goes further. A step counts by where its edge is, because the round end of a capsule rests on edges that are too high.
+4. If it was on the ground, it looks for the ground down to the height of a step: that is how it goes down stairs without jumping. If not, it falls.
+5. It pushes the bodies it walked against, never faster than it goes.
+
+For the bodies it is a kinematic capsule. The script reads `is_grounded`, `ground`, `ground_normal` and `landing_speed`, and writes `velocity`.
+
+**In the demo:** stairs, a terrace and a ramp, balls, a weight that hangs from a chain and a turnstile.
+
+A query from a script can arrive before the first frame has placed anything. The bodies were born at the origin and the joints with them; now the matrices are computed before making the world.
+
+Limits: a `Character` has no parent and is always upright; two characters do not push each other; a trigger with the triangles of a mesh counts as its box; `is_fast` is needed for a small body that crosses thin walls.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
@@ -579,6 +607,10 @@ Limits: shaders and the folders `scenes`, `prefabs` and `shaders` keep their nam
 | `systems/Collision_System` | `Collision_System.hpp/.cpp` | Sweep and prune, separation, collision events. |
 | `components/Rigid_Body` | `Rigid_Body.hpp` | Mass, friction, restitution, kinematic flag. |
 | `systems/Physics_System` | `Physics_System.hpp/.cpp` | Bullet world, fixed step, transforms and contact events. |
+| `components/Shape_Collider`, `Joint`, `Character` | | Other shapes, what ties two bodies, and somebody who walks. |
+| `core/Collision_Layers` | `Collision_Layers.hpp` | Names of the layers and which ones touch. |
+| `systems/Physics_Shapes` | private | Colliders as shapes of Bullet. |
+| `systems/Character_Mover` | private | Walks, steps, falls and slides with sweeps. |
 | `systems/Debug_UI_System` | `Debug_UI_System.hpp/.cpp` | Frame of Dear ImGui: who gets each event, overlays, inspectors of the game. |
 | `core/Job_System` | `Job_System.hpp/.cpp` | Worker threads, parallel loops and background tasks. |
 | `core/Task` | `Task.hpp` | Base class of every per-frame task: name, priority, access, `initialize` / `execute(dt)` / `complete` / `finalize`. Priority constants. |

@@ -71,8 +71,11 @@ namespace engine
         ImGui::Separator ();
         show ({ Object::cube,   "Cube",   "Mesh_Renderer" });
         if (ui::menu_item (Icon::material, Tint::blue, "Sphere")) services.editor.create (Object::sphere, parent);
-        if (ui::menu_item (Icon::layout,   Tint::blue, "Plane"))  services.editor.create (Object::plane,  parent);
+        if (ui::menu_item (Icon::body,     Tint::blue, "Capsule"))  services.editor.create (Object::capsule,  parent);
+        if (ui::menu_item (Icon::bar,      Tint::blue, "Cylinder")) services.editor.create (Object::cylinder, parent);
+        if (ui::menu_item (Icon::layout,   Tint::blue, "Plane"))    services.editor.create (Object::plane,    parent);
         ImGui::Separator ();
+        show ({ Object::character,   "Character",   "Character"         });
         show ({ Object::light,       "Light",       "Light"             });
         show ({ Object::sun,         "Sun",         "Directional_Light" });
         show ({ Object::camera,      "Camera",      "Camera"            });

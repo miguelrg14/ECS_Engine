@@ -37,4 +37,11 @@ namespace engine
         float     impact_speed = 0.f;      // units/s; only between bodies moved by Physics_System
     };
 
+    /// A joint could not stand the force. The component is not there any more.
+    struct Joint_Broken
+    {
+        Entity entity;
+        Entity other;
+    };
+
 }

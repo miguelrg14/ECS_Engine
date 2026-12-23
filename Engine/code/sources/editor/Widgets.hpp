@@ -82,8 +82,8 @@ namespace engine::ui
     bool edit        (const char * label, std::string & value);
     bool edit_color  (const char * label, glm::vec3 & value);
 
-    /// The same without a label, over the whole width.
-    bool edit_text   (const char * id, std::string & value, const char * placeholder = "");
+    /// The same without a label, over the whole width if there is none.
+    bool edit_text   (const char * id, std::string & value, const char * placeholder = "", float width = 0.f);
 
     /// Text of several lines.
     bool edit_lines  (const char * id, std::string & value, int lines = 3);

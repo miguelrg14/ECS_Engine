@@ -144,6 +144,15 @@
     <ClInclude Include="..\code\headers\components\Ui_Components.hpp">
       <Filter>code\headers\components</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\components\Character.hpp">
+      <Filter>code\headers\components</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\components\Joint.hpp">
+      <Filter>code\headers\components</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\components\Shape_Collider.hpp">
+      <Filter>code\headers\components</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\core\Application.hpp">
       <Filter>code\headers\core</Filter>
     </ClInclude>
@@ -187,6 +196,9 @@
       <Filter>code\headers\core</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\core\Project.hpp">
+      <Filter>code\headers\core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\core\Collision_Layers.hpp">
       <Filter>code\headers\core</Filter>
     </ClInclude>
     <ClInclude Include="..\code\headers\ecs\Component_Pool.hpp">
@@ -426,6 +438,12 @@
     <ClInclude Include="..\code\headers\ui\Ui_Renderer.hpp">
       <Filter>code\headers\ui</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\sources\systems\Character_Mover.hpp">
+      <Filter>code\sources\systems</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\systems\Physics_Shapes.hpp">
+      <Filter>code\sources\systems</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp">
@@ -555,6 +573,12 @@
       <Filter>code\sources\systems</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\systems\Ui_System.cpp">
+      <Filter>code\sources\systems</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\systems\Character_Mover.cpp">
+      <Filter>code\sources\systems</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\systems\Physics_Shapes.cpp">
       <Filter>code\sources\systems</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\third_party\third_party.cpp">

@@ -31,6 +31,7 @@ namespace engine
         {
             draw_game     ();
             draw_window   ();
+            draw_layers   ();
             draw_controls ();
 
             ImGui::Spacing ();
@@ -106,8 +107,7 @@ namespace engine
 
                 std::string name = action.name;
 
-                ImGui::SetNextItemWidth (ImGui::GetContentRegionAvail ().x - ui::em () * 2.2f);
-                ui::edit_text           ("##name", name, "Name");
+                ui::edit_text ("##name", name, "Name", ImGui::GetContentRegionAvail ().x - ui::em () * 2.2f);
 
                 const bool is_free = !name.empty () && std::ranges::none_of (actions, [&] (const Input_Action & other) { return &other != &action && other.name == name; });
                 if (is_free) action.name = name;
@@ -143,6 +143,91 @@ namespace engine
             if (ui::big_button ("Button", Icon::plus, Tint::violet, { width, 0.f })) add ("action", false);
             ImGui::SameLine ();
             if (ui::big_button ("Direction", Icon::plus, Tint::teal, { width, 0.f })) add ("direction", true);
+        }
+        ui::end_card ();
+    }
+
+    void Project_View::draw_layers ()
+    {
+        Collision_Layers & layers = services.project.layers;
+
+        if (ui::begin_card ("Layers", Icon::collider, Tint::green))
+        {
+            ui::hint ("A collider is in one of them. The squares say which ones touch.");
+
+            std::vector< int > used;
+            int                unused = -1;
+
+            for (int i = 0; i < Collision_Layers::count; ++i)
+            {
+                if (!layers.names[std::size_t(i)].empty ()) used.push_back (i);
+                else if (unused < 0)                        unused = i;
+            }
+
+            const float side = ui::em () * 1.35f, gap = ui::em () * 0.2f;
+
+            int to_remove = -1;
+
+            for (std::size_t row = 0; row < used.size (); ++row)
+            {
+                const int     layer = used[row];
+                std::string & name  = layers.names[std::size_t(layer)];
+
+                ImGui::PushID (layer);
+
+                // Its colour is the one of its row and of its column.
+                const Tint tint = Tint(std::size_t(layer) % tint_count);
+
+                std::string text = name;
+                ui::edit_text ("##name", text, "Name", std::max (ImGui::GetContentRegionAvail ().x - ui::em () * 2.4f - float(used.size ()) * (side + gap), ui::em () * 5.f));
+                if (!text.empty () && layers.find (text) < 0) name = text;
+
+                // Half of the table: the other half would say the same.
+
+                for (std::size_t column = 0; column <= row; ++column)
+                {
+                    const int  other   = used[column];
+                    const bool touches = layers.collide (layer, other);
+
+                    ImGui::SameLine (0.f, gap * (column == 0 ? 2.f : 1.f));
+                    ImGui::PushID   (other);
+
+                    const ImVec2 corner = ImGui::GetCursorScreenPos ();
+                    if (ImGui::InvisibleButton ("touches", { side, side })) layers.set_collide (layer, other, !touches);
+
+                    const bool    is_hovered = ImGui::IsItemHovered ();
+                    ImDrawList  & list       = *ImGui::GetWindowDrawList ();
+                    const ImVec2  end        { corner.x + side, corner.y + side };
+
+                    list.AddRectFilled (corner, end, touches ? ui::color (Tint(std::size_t(other) % tint_count), is_hovered ? 1.f : 0.8f) : ui::color (ui::theme ().deep), ui::em () * 0.3f);
+                    list.AddRect       (corner, end, ui::color (tint, is_hovered ? 1.f : 0.35f), ui::em () * 0.3f);
+
+                    if (is_hovered) ImGui::SetTooltip ("%s and %s %s", name.c_str (), layer == other ? "itself" : layers.names[std::size_t(other)].c_str (), touches ? "touch" : "do not touch");
+
+                    ImGui::PopID ();
+                }
+
+                if (layer != 0)
+                {
+                    ImGui::SameLine ();
+                    if (ui::icon_button ("remove", Icon::close, Tint::red, "Remove the layer")) to_remove = layer;
+                }
+
+                ImGui::PopID ();
+            }
+
+            if (to_remove > 0)
+            {
+                layers.names[std::size_t(to_remove)].clear ();
+                for (int i = 0; i < Collision_Layers::count; ++i) layers.set_collide (to_remove, i, true);
+            }
+
+            if (unused >= 0 && ui::big_button ("Layer", Icon::plus, Tint::green, { -1.f, 0.f }))
+            {
+                std::string name = "Layer " + std::to_string (unused);
+                while (layers.find (name) >= 0) name += "'";
+                layers.names[std::size_t(unused)] = name;
+            }
         }
         ui::end_card ();
     }

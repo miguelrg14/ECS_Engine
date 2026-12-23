@@ -5,7 +5,6 @@
 #include "Camera_Math.hpp"
 #include "../Game_Events.hpp"
 
-#include <algorithm>
 #include <cmath>
 
 using namespace engine;
@@ -13,34 +12,20 @@ using namespace engine;
 void Player_Controller::on_update (float delta_time)
 {
     Transform & transform = get< Transform >();
+    Character & character = get< Character >();
 
     const bool has_control = registry ().valid (camera)
                           && registry ().has< Camera_Component >(camera)
                           && registry ().get< Camera_Component >(camera).active
                           && !input ().is_menu_open ();                      // the same keys choose a button
 
-    // What the collisions of the last frame say about where the player stands.
+    if (character.is_grounded && !was_grounded) publish (Landed{ entity (), character.landing_speed });
 
-    const Box_Collider * collider = try_get< Box_Collider >();
-    const glm::vec3      push     = collider ? collider->last_push : glm::vec3(0.f);
-
-    const bool supported = transform.position.y <= 0.f || push.y > 0.f;
-
-    if (supported)
-    {
-        if (!grounded) publish (Landed{ entity (), std::max (-vertical_velocity, 0.f) });
-
-        grounded = true;
-        vertical_velocity = std::max (vertical_velocity, 0.f);
-    }
-    else
-    {
-        grounded = false;
-    }
-
-    if (push.y < 0.f && vertical_velocity > 0.f) vertical_velocity = 0.f;       // hit its head
+    was_grounded = character.is_grounded;
 
     // Walking and turning.
+
+    character.velocity.x = character.velocity.z = 0.f;
 
     const glm::vec3 direction = has_control ? read_direction () : glm::vec3(0.f);
 
@@ -50,7 +35,8 @@ void Player_Controller::on_update (float delta_time)
         const float push_amount = glm::length (input ().get_direction ("move"));
         const float speed       = (input ().is_down ("run") ? run_speed : walk_speed) * push_amount;
 
-        transform.position += direction * speed * delta_time;
+        character.velocity.x = direction.x * speed;
+        character.velocity.z = direction.z * speed;
 
         float target_yaw, unused_pitch;
         camera_math::yaw_pitch_from_direction (direction, target_yaw, unused_pitch);
@@ -60,23 +46,12 @@ void Player_Controller::on_update (float delta_time)
         transform.rotation = glm::slerp (transform.rotation, target_rotation, 1.f - std::exp (-turn_speed * delta_time));
     }
 
-    // Jumping and falling. Gravity always pulls: on a platform the collision
-    // pushes back up every frame, and that push is what tells us we stand on it.
-
-    if (has_control && grounded && input ().was_pressed ("jump"))
+    if (has_control && character.is_grounded && input ().was_pressed ("jump"))
     {
-        vertical_velocity = jump_speed;
-        grounded          = false;
+        character.velocity.y = jump_speed;
+        was_grounded         = false;
 
         publish (Jumped{ entity () });
-    }
-
-    vertical_velocity    -= gravity * delta_time;
-    transform.position.y += vertical_velocity * delta_time;
-
-    if (transform.position.y < 0.f)
-    {
-        transform.position.y = 0.f;                                         // the floor
     }
 }
 

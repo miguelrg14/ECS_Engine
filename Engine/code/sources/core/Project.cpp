@@ -122,6 +122,21 @@ namespace engine
             for (const auto & [side, list] : sides) object[side] = to_json (action.*list);
         }
 
+        // Each one with the others it goes through.
+
+        Json & list = json["layers"] = Json::array ();
+
+        for (int i = 0; i < Collision_Layers::count; ++i)
+        {
+            if (layers.names[std::size_t(i)].empty ()) continue;
+
+            Json layer = { { "number", i }, { "name", layers.names[std::size_t(i)] } };
+
+            for (int other = i; other < Collision_Layers::count; ++other) if (!layers.names[std::size_t(other)].empty () && !layers.collide (i, other)) layer["ignores"].push_back (other);
+
+            list.push_back (std::move(layer));
+        }
+
         return json.dump (2) + "\n";
     }
 
@@ -157,6 +172,19 @@ namespace engine
                 {
                     if (value.contains (side)) action.*list = to_bindings (value[side], action_name);
                 }
+            }
+        }
+
+        if (const auto list = json.find ("layers"); list != json.end ())
+        {
+            for (const Json & layer : *list)
+            {
+                const int number = layer.value ("number", -1);
+                if (number < 0 || number >= Collision_Layers::count) continue;
+
+                project.layers.names[std::size_t(number)] = layer.value ("name", "Layer");
+
+                if (const auto ignored = layer.find ("ignores"); ignored != layer.end ()) for (const Json & other : *ignored) project.layers.set_collide (number, other.get< int >(), false);
             }
         }
 

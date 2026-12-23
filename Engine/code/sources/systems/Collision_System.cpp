@@ -3,9 +3,14 @@
 
 #include "systems/Collision_System.hpp"
 
+#include "Physics_Shapes.hpp"
+
 #include "components/Box_Collider.hpp"
+#include "components/Character.hpp"
 #include "components/Rigid_Body.hpp"
+#include "components/Shape_Collider.hpp"
 #include "components/Transform.hpp"
+#include "core/Collision_Layers.hpp"
 #include "events/Collision_Events.hpp"
 #include "systems/Transform_System.hpp"
 
@@ -154,13 +159,18 @@ namespace engine
             // Boxes move while pairs are resolved: check again with the current ones.
             if (!a.box.overlaps (b.box)) continue;
 
-            const bool a_trigger = a.collider->is_trigger;
-            const bool b_trigger = b.collider->is_trigger;
+            const bool a_trigger = a.is_trigger;
+            const bool b_trigger = b.is_trigger;
 
             if (a_trigger && b_trigger) continue;                       // triggers ignore each other
 
+            if (layers && !layers->collide (a.layer, b.layer)) continue;
+
             if (a_trigger || b_trigger)
             {
+                // Two boxes touch if the ones around them do. The other shapes are looked at closely.
+                if ((!a.collider || !b.collider) && !are_really_touching (a, b)) continue;
+
                 const Entity trigger = a_trigger ? a.entity : b.entity;
                 const Entity other   = a_trigger ? b.entity : a.entity;
 
@@ -168,6 +178,8 @@ namespace engine
                 trigger_pairs.emplace_back (trigger, other);
                 continue;
             }
+
+            if (!a.collider || !b.collider) continue;                       // of Physics_System
 
             if (a.collider->is_static && b.collider->is_static) continue;   // walls touching walls
 
@@ -198,11 +210,44 @@ namespace engine
         registry.view< Transform, Box_Collider >().each ([this] (Entity entity, Transform & transform, Box_Collider & collider)
         {
             collider.last_push = glm::vec3(0.f);
-            bodies.push_back ({ entity, compute_world_box (transform, collider), &collider, registry.has< Rigid_Body >(entity) });
+
+            if (registry.has< Character >(entity)) return;
+
+            bodies.push_back ({ entity, compute_world_box (transform, collider), &collider, registry.has< Rigid_Body >(entity), collider.is_trigger, collider.layer });
         });
+
+        // Without a trigger, nobody would ask for the others.
+
+        bool has_triggers = std::ranges::any_of (bodies, &Body::is_trigger);
+
+        registry.view< Transform, Shape_Collider >().each ([&] (Entity , const Transform & , const Shape_Collider & collider) { has_triggers = has_triggers || collider.is_trigger; });
+
+        if (has_triggers)
+        {
+            const auto add = [this] (Entity entity, const std::optional< Collider_View > & view)
+            {
+                if (view) bodies.push_back ({ entity, box_around (*view), nullptr, registry.has< Rigid_Body >(entity), view->is_trigger, view->layer });
+            };
+
+            registry.view< Transform, Shape_Collider >().each ([&] (Entity entity, const Transform & , const Shape_Collider & )
+            {
+                if (!registry.has< Box_Collider >(entity) && !registry.has< Character >(entity)) add (entity, view_collider (registry, entity));
+            });
+
+            registry.view< Transform, Character >().each ([&] (Entity entity, const Transform & , const Character & ) { add (entity, view_character (registry, entity)); });
+        }
 
         // The view walks pools backwards; sort for a stable, creation-ordered result.
         std::sort (bodies.begin (), bodies.end (), [] (const Body & a, const Body & b) { return a.entity < b.entity; });
+    }
+
+    bool Collision_System::are_really_touching (const Body & a, const Body & b) const
+    {
+        const auto view = [this] (Entity entity) { return registry.has< Character >(entity) ? view_character (registry, entity) : view_collider (registry, entity); };
+
+        const auto first = view (a.entity), second = view (b.entity);
+
+        return first && second && are_overlapping (*first, *second);
     }
 
     std::vector< std::pair< std::size_t, std::size_t > > Collision_System::find_overlaps (const std::vector< Aabb > & boxes, std::size_t * tests)

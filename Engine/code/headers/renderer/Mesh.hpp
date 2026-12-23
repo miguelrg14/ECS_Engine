@@ -37,6 +37,14 @@ namespace engine
         glm::vec3 get_center () const { return (min + max) * 0.5f; }
     };
 
+    /// The triangles without anything else, for the physics.
+    struct Mesh_Geometry
+    {
+        std::vector< glm::vec3     > points;
+        std::vector< std::uint32_t > indices;
+        Bounds                       bounds;
+    };
+
     /// Indexed triangle mesh on the GPU: one VAO with an interleaved vertex buffer
     /// (position, normal, uv at attribute locations 0, 1, 2) and an index buffer. A mesh
     /// moved by a skeleton has a second one (joints and weights at locations 7 and 8).
@@ -49,10 +57,16 @@ namespace engine
         std::int32_t  index_count = 0;
         Bounds        bounds;
 
+        std::shared_ptr< const Mesh_Geometry > geometry;
+
     public:
 
         Mesh (const std::vector< Vertex > & vertices, const std::vector< std::uint32_t > & indices,
               const std::vector< Skin_Vertex > & skin = {});
+
+        /// Only the triangles, without the graphics card: it cannot be drawn.
+        explicit Mesh (Mesh_Geometry geometry);
+
        ~Mesh ();
 
         Mesh (const Mesh & ) = delete;
@@ -68,6 +82,7 @@ namespace engine
 
         bool           is_skinned         () const { return skin_vbo_id != 0; }
         const Bounds & get_bounds         () const { return bounds;      }
+        const std::shared_ptr< const Mesh_Geometry > & get_geometry () const { return geometry; }
         std::int32_t   get_index_count    () const { return index_count; }
 
     public:
@@ -80,6 +95,10 @@ namespace engine
 
         /// Diameter 1, centred on the origin.
         static std::shared_ptr< Mesh > create_sphere ();
+
+        /// Upright, with a diameter of 1. The capsule is 2 high, and the cylinder 1.
+        static std::shared_ptr< Mesh > create_capsule  ();
+        static std::shared_ptr< Mesh > create_cylinder ();
     };
 
 }

@@ -20,6 +20,8 @@ namespace engine
         }
     }
 
+    Physics_System * Script::physics () const { return owner ? owner->physics : nullptr; }
+
     Entity Script::spawn (const std::string & prefab) const
     {
         if (!owner || !owner->scene) return null_entity;

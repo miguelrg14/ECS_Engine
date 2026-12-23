@@ -10,9 +10,8 @@
 ///
 /// - W A S D: move, Shift: run, Space: jump. Gamepad: left stick and A.
 ///
-/// Walls and platforms are handled by Collision_System: this script moves
-/// freely and reads Box_Collider::last_push to learn whether something held
-/// it up (it is standing) or pushed it down (it hit its head).
+/// Its Character does the rest: walls, steps, slopes, gravity and what moves under it.
+/// This script only says at which speed it wants to go.
 ///
 /// Publishes Jumped and Landed; it does not know who listens.
 class Player_Controller final : public engine::Script
@@ -22,11 +21,9 @@ class Player_Controller final : public engine::Script
     float walk_speed        =  4.f;
     float run_speed         =  7.5f;
     float jump_speed        =  8.f;
-    float gravity           = 22.f;
     float turn_speed        = 14.f;
 
-    float vertical_velocity = 0.f;
-    bool  grounded          = true;
+    bool  was_grounded      = true;
 
 public:
 
@@ -39,7 +36,6 @@ public:
         archive.field  ("walk_speed", walk_speed);
         archive.field  ("run_speed",  run_speed);
         archive.field  ("jump_speed", jump_speed);
-        archive.field  ("gravity",    gravity);
         archive.field  ("turn_speed", turn_speed);
     }
 

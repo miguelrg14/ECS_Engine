@@ -70,6 +70,8 @@ namespace engine
             case Icon::script:    return "p 5.4 4 1.6 8 5.4 12 p 10.6 4 14.4 8 10.6 12 p 9 2.8 7 13.2";
             case Icon::body:      return "D 8 5.4 3.6 c 8 5.4 3.6 p 2 13.6 14 13.6 p 4.4 11.4 3.4 9.8 p 8 11.6 8 10 p 11.6 11.4 12.6 9.8";
             case Icon::collider:  return "p 2 5 2 2 5 2 p 11 2 14 2 14 5 p 14 11 14 14 11 14 p 5 14 2 14 2 11 B 4.8 4.8 11.2 11.2";
+            case Icon::person:    return "D 8 4 2.2 P 4.6 14 4.6 10 6 8 10 8 11.4 10 11.4 14 F 4.6 14 4.6 10 6 8 10 8 11.4 10 11.4 14";
+            case Icon::link:      return "c 4.6 11.4 2.8 c 11.4 4.6 2.8 p 6.6 9.4 9.4 6.6";
             case Icon::velocity:  return "p 6 4 14 4 p 2 8 11.6 8 p 5 12 13 12 p 9.4 5.8 11.8 8 9.4 10.2";
             case Icon::tag:       return "F 2 2 8.4 2 14 7.6 7.6 14 2 8.4 P 2 2 8.4 2 14 7.6 7.6 14 2 8.4 d 5.2 5.2 1.1";
             case Icon::texture:   return "r 2 2 14 14 B 2 2 8 8 B 8 8 14 14 p 8 2 8 14 p 2 8 14 8";

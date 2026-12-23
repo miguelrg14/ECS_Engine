@@ -3,6 +3,8 @@
 
 #include "systems/Debug_UI_System.hpp"
 
+#include "Physics_Shapes.hpp"
+
 #include "components.hpp"
 #include "core/Window.hpp"
 #include "editor/Editor.hpp"
@@ -20,11 +22,51 @@
 #include <imgui_impl_opengl3.h>
 #include <imgui_impl_sdl2.h>
 
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/vec4.hpp>
 
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <vector>
+
 namespace engine
 {
+
+    namespace
+    {
+
+        /// A part of a ball or of a tube with a radius of 1, with few lines.
+        std::shared_ptr< Mesh > create_wires (int rows, const std::function< glm::vec2 (float) > & profile)
+        {
+            constexpr int columns = 16;
+
+            std::vector< Vertex >        vertices;
+            std::vector< std::uint32_t > indices;
+
+            for (int row = 0; row <= rows; ++row)
+            {
+                const glm::vec2 point = profile (float(row) / float(rows));             // how far from the axis, and how high
+
+                for (int column = 0; column <= columns; ++column)
+                {
+                    const float     around = glm::two_pi< float >() * float(column) / columns;
+                    const glm::vec3 place  = { std::sin (around) * point.x, point.y, std::cos (around) * point.x };
+
+                    vertices.push_back ({ place, { 0.f, 1.f, 0.f }, { 0.f, 0.f } });
+
+                    if (row == rows || column == columns) continue;
+
+                    const auto first = std::uint32_t(row * (columns + 1) + column), above = first + columns + 1;
+                    indices.insert (indices.end (), { first, first + 1, above, above, first + 1, above + 1 });
+                }
+            }
+
+            return std::make_shared< Mesh >(vertices, indices);
+        }
+
+    }
 
     namespace
     {
@@ -171,10 +213,13 @@ namespace engine
         };
 
         box_mesh             = Mesh::create_cube ();
+        half_ball_mesh       = create_wires (4, [] (float part) { return glm::vec2(std::cos (part * glm::half_pi< float >()), std::sin (part * glm::half_pi< float >())); });
+        tube_mesh            = create_wires (1, [] (float part) { return glm::vec2(1.f, part * 2.f - 1.f); });
         static_box_material  = make ({ 0.95f, 0.35f, 0.30f });
         dynamic_box_material = make ({ 0.35f, 0.90f, 0.40f });
         trigger_box_material = make ({ 1.00f, 0.85f, 0.20f });
         rigid_box_material   = make ({ 0.35f, 0.65f, 1.00f });
+        joint_material       = make ({ 1.00f, 0.45f, 0.90f });
 
         render_system.add_pass ([this] { if (show_colliders) draw_colliders (); });
 
@@ -301,10 +346,78 @@ namespace engine
         ImGui::EndChild ();
     }
 
+    void Debug_UI_System::draw_solid (Entity entity, const Material & material)
+    {
+        const auto view = registry.has< Character >(entity) ? view_character (registry, entity) : view_collider (registry, entity);
+        if (!view) return;
+
+        const Solid   & solid = view->solid;
+        const glm::mat4 place = glm::translate (glm::mat4(1.f), to_glm (view->pose.getOrigin ())) * glm::mat4_cast (to_glm (view->pose.getRotation ()));
+
+        if (solid.kind == Solid::Kind::hull || solid.kind == Solid::Kind::mesh)
+        {
+            const Shape_Collider & collider = registry.get< Shape_Collider >(entity);
+            const Mesh_Renderer  * renders  = registry.try_get< Mesh_Renderer >(entity);
+            const Mesh           * mesh     = collider.mesh ? collider.mesh.get () : renders ? renders->mesh.get () : nullptr;
+
+            // The centre of a hull is the one of its mesh.
+            const glm::vec3 center = solid.kind == Solid::Kind::hull ? solid.geometry->bounds.get_center () : glm::vec3(0.f);
+
+            if (mesh) renderer.submit (*mesh, material, glm::translate (glm::scale (place, solid.scale), -center));
+            return;
+        }
+
+        const bool  is_flat = solid.kind == Solid::Kind::cylinder;
+        const float half    = is_flat ? solid.height * 0.5f : solid.kind == Solid::Kind::capsule ? std::max (solid.height * 0.5f - solid.radius, 0.f) : 0.f;
+
+        for (const float side : { -1.f, 1.f })
+        {
+            const glm::mat4 end = glm::translate (place, { 0.f, half * side, 0.f });
+            renderer.submit (*half_ball_mesh, material, glm::scale (end, { solid.radius, is_flat ? 0.f : solid.radius * side, solid.radius }));
+        }
+
+        if (half > 0.f) renderer.submit (*tube_mesh, material, glm::scale (place, { solid.radius, half, solid.radius }));
+    }
+
+    void Debug_UI_System::draw_joints ()
+    {
+        const auto line = [this] (const glm::vec3 & from, const glm::vec3 & to)
+        {
+            const glm::vec3 way    = to - from;
+            const float     length = glm::length (way);
+            if (length < 0.001f) return;
+
+            const glm::vec3 up = way / length, side = glm::normalize (glm::cross (up, std::abs (up.y) < 0.9f ? glm::vec3(0.f, 1.f, 0.f) : glm::vec3(1.f, 0.f, 0.f)));
+
+            glm::mat4 model { glm::vec4(side, 0.f), glm::vec4(up, 0.f), glm::vec4(glm::cross (side, up), 0.f), glm::vec4((from + to) * 0.5f, 1.f) };
+            renderer.submit (*box_mesh, *joint_material, glm::scale (model, { 0.02f, length, 0.02f }));
+        };
+
+        registry.view< Transform, Joint >().each ([&] (Entity , const Transform & transform, const Joint & joint)
+        {
+            const glm::vec3 center = transform.world[3];
+            const glm::vec3 anchor = center + transform.rotation * joint.anchor;            // a body has no parent
+
+            line (center, anchor);
+            if (registry.valid (joint.other) && registry.has< Transform >(joint.other)) line (anchor, registry.get< Transform >(joint.other).world[3]);
+
+            if (joint.type == Joint_Type::hinge || joint.type == Joint_Type::slider)
+            {
+                const glm::vec3 axis = transform.rotation * (glm::length (joint.axis) > 0.f ? glm::normalize (joint.axis) : glm::vec3(0.f, 1.f, 0.f));
+                line (anchor - axis * 0.4f, anchor + axis * 0.4f);
+            }
+
+            renderer.submit (*half_ball_mesh, *joint_material, glm::scale (glm::translate (glm::mat4(1.f), anchor), glm::vec3( 0.06f)));
+            renderer.submit (*half_ball_mesh, *joint_material, glm::scale (glm::translate (glm::mat4(1.f), anchor), glm::vec3(-0.06f)));
+        });
+    }
+
     void Debug_UI_System::draw_colliders ()
     {
         registry.view< Transform, Box_Collider >().each ([this] (Entity entity, Transform & transform, Box_Collider & collider)
         {
+            if (registry.has< Character >(entity)) return;
+
             if (registry.has< Rigid_Body >(entity) && !collider.is_trigger)
             {
                 // Simulated with its rotation: drawn with it.
@@ -327,6 +440,17 @@ namespace engine
 
             renderer.submit (*box_mesh, material, model);
         });
+
+        registry.view< Transform, Shape_Collider >().each ([this] (Entity entity, const Transform & , const Shape_Collider & collider)
+        {
+            if (registry.has< Box_Collider >(entity) || registry.has< Character >(entity)) return;
+
+            draw_solid (entity, collider.is_trigger ? *trigger_box_material : registry.has< Rigid_Body >(entity) ? *rigid_box_material : *static_box_material);
+        });
+
+        registry.view< Transform, Character >().each ([this] (Entity entity, const Transform & , const Character & ) { draw_solid (entity, *dynamic_box_material); });
+
+        draw_joints ();
 
         renderer.flush (true);
     }

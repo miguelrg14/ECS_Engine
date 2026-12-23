@@ -49,6 +49,23 @@ namespace engine
     void Ui_Archive::field (const char * name, glm::vec3   & value) { ui::edit       (to_label (name).c_str (), value); }
     void Ui_Archive::color (const char * name, glm::vec3   & value) { ui::edit_color (to_label (name).c_str (), value); }
 
+    void Ui_Archive::choice (const char * name, int & value, const std::vector< const char * > & names)
+    {
+        // "sphere" in the files, "Sphere" here.
+        const auto text = [&] (int index) { return index >= 0 && index < int(names.size ()) ? to_label (names[std::size_t(index)]) : std::string("?"); };
+
+        ui::property  (to_label (name).c_str ());
+        ImGui::PushID (name);
+
+        if (ImGui::BeginCombo ("##choice", text (value).c_str ()))
+        {
+            for (int i = 0; i < int(names.size ()); ++i) if (ImGui::Selectable (text (i).c_str (), i == value)) value = i;
+            ImGui::EndCombo ();
+        }
+
+        ImGui::PopID ();
+    }
+
     void Ui_Archive::field (const char * name, glm::quat & value)
     {
         // Edited as angles; written back only when they change, so it does not drift.
@@ -145,7 +162,7 @@ namespace engine
                 // What is loaded, what the engine has inside, and the files that nobody has used yet.
                 options = names;
 
-                if (std::string_view(name) == "mesh") options.insert (options.end (), { "cube", "sphere", "plane" });
+                if (std::string_view(name) == "mesh") options.insert (options.end (), { "cube", "sphere", "capsule", "cylinder", "plane" });
                 for (const Asset & asset : list_assets (resources->get_root ())) if (asset.type == type) options.push_back (asset.path);
 
                 std::ranges::sort (options);

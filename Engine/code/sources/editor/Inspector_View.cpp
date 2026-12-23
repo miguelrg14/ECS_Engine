@@ -44,6 +44,35 @@ namespace engine
 
     }
 
+    namespace
+    {
+
+        /// The name of a layer, or its number if the project has no name for it.
+        std::string name_of_layer (const Collision_Layers & layers, int layer)
+        {
+            const bool has_name = layer >= 0 && layer < Collision_Layers::count && !layers.names[std::size_t(layer)].empty ();
+            return has_name ? layers.names[std::size_t(layer)] : "Layer " + std::to_string (layer);
+        }
+
+        void draw_layer (const Collision_Layers & layers, int & layer)
+        {
+            ui::property ("Layer");
+
+            if (!ImGui::BeginCombo ("##layer", name_of_layer (layers, layer).c_str ())) return;
+
+            for (int i = 0; i < Collision_Layers::count; ++i)
+            {
+                if (layers.names[std::size_t(i)].empty () && i != layer) continue;
+                if (ImGui::Selectable (name_of_layer (layers, i).c_str (), i == layer)) layer = i;
+            }
+
+            ImGui::Separator ();
+            ui::hint         ("Layers are made in the Project window.");
+            ImGui::EndCombo  ();
+        }
+
+    }
+
     void draw_material (Editor_Services & services, Thumbnails & thumbnails, Material & material)
     {
         Ui_Archive archive (services.registry, &services.resources, &thumbnails);
@@ -395,6 +424,99 @@ namespace engine
             ui::edit   ("Offset",    collider.offset,       0.01f);
             ui::toggle ("Trigger",   collider.is_trigger);
             ui::toggle ("Static",    collider.is_static);
+            draw_layer (services.project.layers, collider.layer);
+            return true;
+        }
+
+        if (type == "Shape_Collider")
+        {
+            Shape_Collider & collider = registry.get< Shape_Collider >(entity);
+            Ui_Archive       archive  (registry, &services.resources, &thumbnails);
+
+            choose (archive, "shape", collider.shape, { "sphere", "capsule", "cylinder", "hull", "mesh" });
+
+            const bool has_height = collider.shape == Shape::capsule || collider.shape == Shape::cylinder;
+
+            if (has_height || collider.shape == Shape::sphere)
+            {
+                ui::drag ("Radius", collider.radius, 0.01f, 0.01f, 1000.f);
+                if (has_height) ui::drag ("Height", collider.height, 0.01f, 0.01f, 1000.f);
+            }
+            else
+            {
+                archive.field ("mesh", collider.mesh);
+                if (!collider.mesh) ui::hint ("The one that the entity draws.");
+                if (collider.shape == Shape::mesh && registry.has< Rigid_Body >(entity) && !registry.get< Rigid_Body >(entity).is_kinematic) ui::hint ("What the simulation moves uses the hull of the mesh.");
+            }
+
+            ui::edit   ("Offset",  collider.offset, 0.01f);
+            ui::toggle ("Trigger", collider.is_trigger);
+            draw_layer (services.project.layers, collider.layer);
+
+            if (registry.has< Box_Collider >(entity)) ui::hint ("The Box Collider of this entity is used instead.");
+            return true;
+        }
+
+        if (type == "Character")
+        {
+            Character & character = registry.get< Character >(entity);
+
+            ui::drag   ("Radius",      character.radius,      0.01f, 0.05f, 100.f);
+            ui::drag   ("Height",      character.height,      0.01f, character.radius * 2.f, 100.f);
+            ui::drag   ("Step height", character.step_height, 0.01f, 0.f,   character.height);
+            ui::slider ("Max slope",   character.max_slope,   0.f,   89.f,  "%.0f deg");
+            ui::drag   ("Gravity",     character.gravity,     0.1f,  0.f,   200.f);
+            ui::drag   ("Push force",  character.push_force,  1.f,   0.f,   10000.f, "%.0f N");
+            draw_layer (services.project.layers, character.layer);
+
+            const Transform * transform = registry.try_get< Transform >(entity);
+            if (transform && transform->parent != null_entity) ui::hint ("It only works without a parent.");
+
+            if (services.editor.get_mode () != Editor::Mode::editing) ui::hint (character.is_grounded ? "It is on the ground." : "It is in the air.");
+            return true;
+        }
+
+        if (type == "Joint")
+        {
+            Joint    & joint   = registry.get< Joint >(entity);
+            Ui_Archive archive (registry, &services.resources, &thumbnails);
+
+            choose         (archive, "type", joint.type, { "fixed", "ball", "hinge", "slider", "spring" });
+            archive.entity ("joined to", joint.other);
+            if (joint.other == null_entity) ui::hint ("To a point of the world.");
+
+            ui::edit ("Anchor", joint.anchor, 0.01f);
+
+            const bool turns = joint.type == Joint_Type::hinge, slides = joint.type == Joint_Type::slider;
+
+            if (turns || slides)
+            {
+                const char * unit  = turns ? "%.0f deg"   : "%.2f";
+                const char * speed = turns ? "%.0f deg/s" : "%.2f /s";
+
+                ui::edit   ("Axis",   joint.axis, 0.01f);
+                ui::toggle ("Limits", joint.has_limits);
+
+                if (joint.has_limits)
+                {
+                    ui::drag ("Lowest",  joint.min, turns ? 1.f : 0.01f, 0.f, 0.f, unit);
+                    ui::drag ("Highest", joint.max, turns ? 1.f : 0.01f, 0.f, 0.f, unit);
+                }
+
+                ui::drag ("Motor force", joint.motor_force, 1.f, 0.f, 100000.f);
+                if (joint.motor_force > 0.f) ui::drag ("Motor speed", joint.motor_speed, turns ? 1.f : 0.01f, 0.f, 0.f, speed);
+            }
+
+            if (joint.type == Joint_Type::spring)
+            {
+                ui::drag ("Stiffness", joint.stiffness, 0.5f, 0.f, 100000.f);
+                ui::drag ("Damping",   joint.damping,   0.05f, 0.f, 1000.f);
+            }
+
+            ui::drag   ("Breaks with", joint.break_force, 1.f, 0.f, 1000000.f, joint.break_force > 0.f ? "%.0f N" : "Never");
+            ui::toggle ("They collide", joint.collide);
+
+            if (!registry.has< Rigid_Body >(entity)) ui::hint ("It needs a Rigid Body.");
             return true;
         }
 
@@ -405,7 +527,10 @@ namespace engine
             ui::drag   ("Mass",        body.mass, 0.1f, 0.01f, 1000.f);
             ui::slider ("Friction",    body.friction,    0.f, 1.f);
             ui::slider ("Restitution", body.restitution, 0.f, 1.f);
+            ui::slider ("Damping",     body.damping,     0.f, 1.f);
             ui::toggle ("Kinematic",   body.is_kinematic);
+            ui::toggle ("Upright",     body.is_upright);
+            ui::toggle ("Fast",        body.is_fast);
             return true;
         }
 

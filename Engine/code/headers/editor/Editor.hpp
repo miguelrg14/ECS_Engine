@@ -49,7 +49,7 @@ namespace engine
         enum class Mode { playing, paused, editing };
 
         /// What the menus can create.
-        enum class Object { empty, cube, sphere, plane, light, sun, camera, sound, particles, environment, canvas, panel, image, text, button, bar, list };
+        enum class Object { empty, cube, sphere, capsule, cylinder, plane, character, light, sun, camera, sound, particles, environment, canvas, panel, image, text, button, bar, list };
 
     private:
 

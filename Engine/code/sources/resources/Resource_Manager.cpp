@@ -181,7 +181,9 @@ namespace engine
 
         if (path == "cube" ) return meshes.emplace (path, Mesh::create_cube  ()   ).first->second;
         if (path == "plane") return meshes.emplace (path, Mesh::create_plane (1.f)).first->second;
-        if (path == "sphere") return meshes.emplace (path, Mesh::create_sphere ()).first->second;
+        if (path == "sphere")   return meshes.emplace (path, Mesh::create_sphere   ()).first->second;
+        if (path == "capsule")  return meshes.emplace (path, Mesh::create_capsule  ()).first->second;
+        if (path == "cylinder") return meshes.emplace (path, Mesh::create_cylinder ()).first->second;
 
         if (const std::string now = find_file (path); now != path) return mesh (now);
 

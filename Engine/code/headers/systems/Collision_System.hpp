@@ -18,6 +18,7 @@
 namespace engine
 {
 
+    class Collision_Layers;
     class Transform_System;
 
     struct Box_Collider;
@@ -56,6 +57,8 @@ namespace engine
     /// Entities with a Rigid_Body belong to Physics_System. Here they only touch triggers
     /// and characters (dynamic colliders without a Rigid_Body): the character is pushed
     /// out of the body's rotated box, and the body never moves.
+    ///
+    /// A Shape_Collider or a Character only takes part here to enter and leave triggers.
     class Collision_System final : public System
     {
     public:
@@ -68,12 +71,16 @@ namespace engine
         {
             Entity         entity;
             Aabb           box;
-            Box_Collider * collider;
+            Box_Collider * collider;        // null: another shape or a Character, which here only touch triggers
             bool           is_rigid;        // moved by Physics_System
+            bool           is_trigger;
+            int            layer;
         };
 
         Event_Bus        & events;
         Transform_System & transforms;
+
+        const Collision_Layers * layers = nullptr;       // null: everything touches everything
 
         std::vector< Body > bodies;
         std::vector< Pair > trigger_pairs,  previous_trigger_pairs;
@@ -87,6 +94,8 @@ namespace engine
         Collision_System (Registry & registry, Event_Bus & events, Transform_System & transforms);
 
         void execute (float delta_time) override;
+
+        void set_layers (const Collision_Layers * given_layers) { layers = given_layers; }
 
     public:
 
@@ -111,6 +120,7 @@ namespace engine
     private:
 
         void gather_bodies   ();
+        bool are_really_touching (const Body & a, const Body & b) const;
         void resolve         (Body & a, Body & b, bool & moved);
         void resolve_rigid   (Body & character, Body & rigid, bool & moved);
         void push            (Body & body, const glm::vec3 & delta, bool & moved);

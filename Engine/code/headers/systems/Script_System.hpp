@@ -14,6 +14,7 @@ namespace engine
     class Audio;
     class Input;
     class Resource_Manager;
+    class Physics_System;
     class Scene;
     class Window;
 
@@ -33,6 +34,7 @@ namespace engine
         Resource_Manager * resources;
         Scene            * scene = nullptr;
         Audio            * audio = nullptr;
+        Physics_System   * physics = nullptr;
 
         std::vector< Entity > snapshot;
         std::vector< Entity > to_destroy;
@@ -47,6 +49,9 @@ namespace engine
 
         /// Lets scripts play sounds.
         void set_audio (Audio & given_audio) { audio = &given_audio; }
+
+        /// Lets scripts ask what is around and push bodies.
+        void set_physics (Physics_System & given_physics) { physics = &given_physics; }
 
         void execute  (float delta_time) override;
 

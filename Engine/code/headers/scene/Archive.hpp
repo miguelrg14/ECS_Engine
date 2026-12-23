@@ -63,9 +63,26 @@ namespace engine
         /// identifier of the entity inside that file, not its handle.
         virtual void entity (const char * name, Entity & value) = 0;
 
+        /// One of several names, saved as text. A name that is not there leaves the value as it was.
+        virtual void choice (const char * name, int & value, const std::vector< const char * > & names)
+        {
+            std::string text = value >= 0 && value < int(names.size ()) ? names[std::size_t(value)] : "";
+            field (name, text);
+            for (std::size_t i = 0; i < names.size (); ++i) if (text == names[i]) value = int(i);
+        }
+
         /// Like `field` for a vec3, with the hint that it is a colour.
         virtual void color  (const char * name, glm::vec3 & value) { field (name, value); }
     };
+
+    /// The same for an enum whose values are 0, 1, 2...
+    template< typename Enum >
+    void choose (Archive & archive, const char * name, Enum & value, const std::vector< const char * > & names)
+    {
+        int number = int(value);
+        archive.choice (name, number, names);
+        value = Enum(number);
+    }
 
     void reflect (Archive & archive, Material & material);
 
