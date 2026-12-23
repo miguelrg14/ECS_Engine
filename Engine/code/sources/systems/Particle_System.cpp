@@ -5,6 +5,7 @@
 
 #include "components/Particle_Emitter.hpp"
 #include "components/Transform.hpp"
+#include "core/Color.hpp"
 #include "renderer/Renderer.hpp"
 #include "renderer/Shader.hpp"
 #include "scene/Scene.hpp"
@@ -18,6 +19,7 @@
 #include <glm/vec4.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <vector>
@@ -65,6 +67,21 @@ namespace engine
                 fragment_color = color * edge * edge;
             }
         )";
+
+        /// What a particle looks like at a time of its life.
+        struct Appearance
+        {
+            glm::vec4 color;            // linear, with the opacity of the gradient
+            float     size;
+        };
+
+        /// With more particles than this, an emitter works its curves out once and mixes between the results.
+        constexpr std::size_t table_pieces = 64;
+
+        Appearance appearance_of (const Particle_Emitter & emitter, float time)
+        {
+            return { emitter.color.evaluate (time), std::max (emitter.size.evaluate (time), 0.f) };      // a curve can go below zero
+        }
 
         /// 0 to 1. Small and repeatable (xorshift); each emitter has its own state.
         float random (std::uint32_t & state)
@@ -200,16 +217,33 @@ namespace engine
 
         registry.view< Particle_Emitter >().each ([] (const Particle_Emitter & emitter)
         {
-            const glm::vec3 start = to_linear (emitter.color_start) * emitter.brightness;
-            const glm::vec3 end   = to_linear (emitter.color_end  ) * emitter.brightness;
+            std::array< Appearance, table_pieces + 1 > table;
+
+            const bool baked = emitter.particles.size () > table_pieces;
+
+            if (baked) for (std::size_t i = 0; i < table.size (); ++i) table[i] = appearance_of (emitter, float(i) / float(table_pieces));
 
             for (const Particle & particle : emitter.particles)
             {
-                const float t       = particle.age / particle.life;
-                const float opacity = emitter.opacity * (1.f - t);
+                const float t = particle.age / particle.life;
 
-                instances.push_back ({ particle.position, glm::mix (emitter.size_start, emitter.size_end, t),
-                                       glm::vec4(glm::mix (start, end, t) * opacity, emitter.glow ? 0.f : opacity) });
+                Appearance look;
+
+                if (baked)
+                {
+                    const float       place = glm::clamp (t, 0.f, 1.f) * float(table_pieces);
+                    const std::size_t first = std::min (std::size_t(place), table_pieces - 1);
+                    const float       part  = place - float(first);
+
+                    look.color = glm::mix (table[first].color, table[first + 1].color, part);
+                    look.size  = glm::mix (table[first].size,  table[first + 1].size,  part);
+                }
+                else look = appearance_of (emitter, t);
+
+                const float opacity = emitter.opacity * look.color.a;
+
+                instances.push_back ({ particle.position, look.size,
+                                       glm::vec4(glm::vec3(look.color) * emitter.brightness * opacity, emitter.glow ? 0.f : opacity) });
             }
         });
 

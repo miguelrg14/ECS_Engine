@@ -282,6 +282,18 @@ namespace engine
         save_materials         ("materials.json");
     }
 
+    void Resource_Manager::remove_material (const std::string & name, const std::string & replacement)
+    {
+        if (!materials.contains (name)) throw std::runtime_error ("Resources: no material '" + name + "'");
+
+        if (name == replacement || !materials.contains (replacement)) throw std::runtime_error ("Resources: no other material '" + replacement + "'");
+
+        // The files, and the code that asks for it by name, receive the other one.
+        paths.rename_material (name, replacement);
+        materials.erase       (name);
+        save_materials        ("materials.json");
+    }
+
     void Resource_Manager::load_materials (const std::string & path)
     {
         materials_from_text (read_text_file (root + path));
@@ -299,10 +311,17 @@ namespace engine
         {
             // Fill the existing one if it is there: whoever holds it sees the change.
             auto & material = materials[name];
-            if (!material) material = std::make_shared< Material >();
+
+            // Read into a new one: a value that the text does not have goes back to its default, so that undo
+            // can take a texture away. The shader is not written by every library.
+            Material read;
+            if (material) read.shader = material->shader;
 
             Json_Reader reader (object, this);
-            reflect (reader, *material);
+            reflect (reader, read);
+
+            if (!material) material = std::make_shared< Material >();
+            *material = std::move(read);
         }
     }
 

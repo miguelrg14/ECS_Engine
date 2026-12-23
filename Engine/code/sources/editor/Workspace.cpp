@@ -7,6 +7,7 @@
 #include "Console_View.hpp"
 #include "Hierarchy_View.hpp"
 #include "Inspector_View.hpp"
+#include "Material_View.hpp"
 #include "Layout_Text.hpp"
 #include "Notices.hpp"
 #include "Palette_View.hpp"
@@ -72,6 +73,7 @@ namespace engine
             { "Profiler",  Icon::profiler,  Tint::violet },
             { "Stats",     Icon::stats,     Tint::red    },
             { "Project",   Icon::project,   Tint::orange },
+            { "Material",  Icon::material,  Tint::pink   },
         };
 
         constexpr Layout_Info layouts[layout_count]
@@ -121,6 +123,7 @@ namespace engine
     Workspace::Workspace (const Editor_Services & given_services) : services (given_services)
     {
         open.fill (true);
+        open[std::size_t(Panel::material)] = false;         // only when a material is edited
     }
 
     Workspace::~Workspace () { flush_preferences (); }
@@ -141,6 +144,7 @@ namespace engine
         profiler_view  = std::make_unique< Profiler_View  >();
         project_view   = std::make_unique< Project_View   >(services, *this);
         palette        = std::make_unique< Palette_View   >(services, *this);
+        material_view  = std::make_unique< Material_View  >(services, *this, *thumbnails);
 
         add_settings ();
 
@@ -249,6 +253,7 @@ namespace engine
                 case Panel::assets:    asset_browser ->draw (shown (panel)); break;
                 case Panel::stats:     stats_view    ->draw (shown (panel)); break;
                 case Panel::project:   project_view  ->draw (shown (panel)); break;
+                case Panel::material:  material_view ->draw (shown (panel)); break;
 
                 case Panel::console:
                     if (ui::begin_panel (panels[i].name, panels[i].icon, panels[i].tint, &open[i]))
@@ -273,6 +278,7 @@ namespace engine
 
         draw_dialogs ();
         draw_project_dialogs ();
+        material_view->draw_dialogs ();
         draw_keys    ();
         draw_about   ();
         if (preferences_view) preferences_view->draw ();
@@ -564,10 +570,14 @@ namespace engine
             case Asset_Type::sound:
             case Asset_Type::prefab:
             case Asset_Type::model:
-            case Asset_Type::texture: asset_browser->activate (asset); break;
+            case Asset_Type::texture:
+            case Asset_Type::material: asset_browser->activate (asset); break;
             default:                  show_asset (asset);             break;
         }
     }
+
+    void Workspace::show_material        (const std::string & name)         { material_view->show (name); }
+    void Workspace::ask_material_removal (std::vector< std::string > names) { material_view->ask_removal (std::move(names)); }
 
     void Workspace::open_scene (const std::string & path) { protect_changes ("open another scene", [this, path] { services.editor.open (path); }); }
     void Workspace::new_scene  ()                         { protect_changes ("start a new scene",  [this]       { services.editor.create_scene (); }); }
@@ -1158,6 +1168,7 @@ namespace engine
         ImGuiID middle = dock;
 
         open.fill (true);
+        open[std::size_t(Panel::material)] = false;
 
         switch (layout)
         {
@@ -1167,6 +1178,7 @@ namespace engine
                 const ImGuiID top   = split (right,  ImGuiDir_Up,    0.38f);
 
                 put (Panel::hierarchy, top);   put (Panel::assets,  top);
+                put (Panel::material,  right);
                 put (Panel::inspector, right); put (Panel::world,   right);
                 put (Panel::console,   right); put (Panel::profiler, right); put (Panel::stats, right); put (Panel::project, right);
 
@@ -1181,7 +1193,7 @@ namespace engine
                 const ImGuiID below = split (right,  ImGuiDir_Down,  0.30f);
 
                 put (Panel::assets,    left);
-                put (Panel::world,     right); put (Panel::inspector, right);
+                put (Panel::world,     right); put (Panel::material, right); put (Panel::inspector, right);
                 put (Panel::hierarchy, below);
                 put (Panel::console,   left);  put (Panel::profiler, left); put (Panel::stats, left); put (Panel::project, left);
 
@@ -1198,7 +1210,7 @@ namespace engine
 
                 put (Panel::profiler,  below);  put (Panel::assets, below);
                 put (Panel::console,   corner);
-                put (Panel::stats,     right);  put (Panel::inspector, right); put (Panel::world, right); put (Panel::project, right);
+                put (Panel::stats,     right);  put (Panel::material, right); put (Panel::inspector, right); put (Panel::world, right); put (Panel::project, right);
                 put (Panel::hierarchy, left);
                 break;
             }
@@ -1210,7 +1222,7 @@ namespace engine
                 const ImGuiID left  = split (middle, ImGuiDir_Left,  0.23f);
 
                 put (Panel::hierarchy, left);
-                put (Panel::inspector, right); put (Panel::world,    right); put (Panel::project, right);
+                put (Panel::inspector, right); put (Panel::world,    right); put (Panel::project, right); put (Panel::material, right);
                 put (Panel::assets,    below); put (Panel::console,  below); put (Panel::profiler, below); put (Panel::stats, below);
 
                 if (layout == Layout::stage) show_only ({ Panel::scene });
@@ -1223,7 +1235,7 @@ namespace engine
 
         // Of the windows that share a place, the last one of these is the one that is seen.
 
-        for (const Panel panel : { Panel::project, Panel::stats, Panel::profiler, Panel::console, Panel::world, Panel::assets, Panel::inspector, Panel::hierarchy, Panel::scene })
+        for (const Panel panel : { Panel::project, Panel::stats, Panel::profiler, Panel::console, Panel::material, Panel::world, Panel::assets, Panel::inspector, Panel::hierarchy, Panel::scene })
         {
             if (layout == Layout::engineer && (panel == Panel::assets || panel == Panel::inspector)) continue;
             if (layout == Layout::artist   &&  panel == Panel::inspector) continue;

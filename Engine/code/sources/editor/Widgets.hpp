@@ -60,6 +60,14 @@ namespace engine::ui
     /// Docked windows keep their size in pixels: `factor` changes all of them.
     void rescale_docks (float factor);
 
+    // ---- Changes that no widget holds
+
+    /// Something was changed by a key, a menu or a button of a hand drawn editor: it is a step to undo.
+    void mark_touched ();
+
+    /// True once after mark_touched.
+    bool take_touched ();
+
     // ---- Drawing
 
     void draw_icon     (ImDrawList & list, Icon icon, const ImVec2 & corner, float size, ImU32 color);

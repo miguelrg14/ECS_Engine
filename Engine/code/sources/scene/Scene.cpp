@@ -19,6 +19,7 @@
 #include <glm/matrix.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <optional>
 #include <stdexcept>
@@ -501,11 +502,42 @@ namespace engine
             throw std::runtime_error ("there is no field '" + name + "'. There are: " + names);
         }
 
+        /// The console takes the quotes away: the words of a list or an object get them back.
+        std::string quote_words (const std::string & text)
+        {
+            std::string result;
+            bool        in_quotes = false;
+
+            for (std::size_t i = 0; i < text.size ();)
+            {
+                const auto is_letter = [&] (std::size_t at) { return at < text.size () && (std::isalpha (static_cast< unsigned char >(text[at])) || text[at] == '_'); };
+
+                const bool after_number = i > 0 && (std::isdigit (static_cast< unsigned char >(text[i - 1])) || text[i - 1] == '.');     // 1e-5
+
+                if (text[i] == '"') in_quotes = !in_quotes;
+
+                if (in_quotes || !is_letter (i) || after_number) { result += text[i++]; continue; }
+
+                std::size_t end = i;
+                while (is_letter (end)) ++end;
+
+                const std::string word = text.substr (i, end - i);
+
+                result += word == "true" || word == "false" || word == "null" ? word : '"' + word + '"';
+                i = end;
+            }
+
+            return result;
+        }
+
         /// The text as a value of the same kind as the current one.
         Json parse_like (const Json & current, const std::string & text)
         {
             if (current.is_string  ()) return text;
             if (current.is_boolean ()) return Console::to_bool (text);
+
+            // Curves and gradients are written as they are in the files.
+            if (current.is_object () || (current.is_array () && !current.empty () && current[0].is_array ())) return Json::parse (quote_words (text));
 
             std::string spaced = text;
             for (char & c : spaced) if (c == ',' || c == '[' || c == ']') c = ' ';

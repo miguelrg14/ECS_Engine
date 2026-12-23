@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <utility>
 
 namespace engine::ui
 {
@@ -62,6 +63,15 @@ namespace engine::ui
     // Style
 
     const Theme & theme () { return current_theme (); }
+
+    namespace
+    {
+        bool touched = false;
+    }
+
+    void mark_touched () { touched = true; }
+
+    bool take_touched () { return std::exchange (touched, false); }
 
     bool  has_less_motion () { return current_options.less_motion; }
     float roundness       () { return current_options.corners; }

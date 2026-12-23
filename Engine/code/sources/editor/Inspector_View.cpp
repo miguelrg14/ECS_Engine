@@ -74,21 +74,40 @@ namespace engine
 
     }
 
+    void draw_material_colour (Ui_Archive & archive, Material & material)
+    {
+        archive.field  ("color_map", material.albedo, Texture_Use::color);
+        ui::edit_color ("Color",     material.color);
+        ui::edit       ("Tiling",    material.uv_tiling);
+    }
+
+    void draw_material_relief (Ui_Archive & archive, Material & material)
+    {
+        archive.field ("normal_map", material.normal_map, Texture_Use::normal);
+        ui::slider    ("Relief",     material.normal_strength, 0.f, 3.f);
+    }
+
+    void draw_material_surface (Ui_Archive & archive, Material & material)
+    {
+        archive.field ("surface_map", material.surface_map, Texture_Use::surface);
+        ui::slider    ("Metallic",    material.metallic,  0.f, 1.f);
+        ui::slider    ("Roughness",   material.roughness, 0.f, 1.f);
+    }
+
+    void draw_material_light (Ui_Archive & archive, Material & material)
+    {
+        archive.field ("emission_map", material.emission_map, Texture_Use::emission);
+        ui::slider    ("Emission",     material.emission, 0.f, 10.f);
+    }
+
     void draw_material (Editor_Services & services, Thumbnails & thumbnails, Material & material)
     {
         Ui_Archive archive (services.registry, &services.resources, &thumbnails);
 
-        archive.field ("color_map",    material.albedo,       Texture_Use::color   );
-        archive.field ("normal_map",   material.normal_map,   Texture_Use::normal  );
-        archive.field ("surface_map",  material.surface_map,  Texture_Use::surface );
-        archive.field ("emission_map", material.emission_map, Texture_Use::emission);
-
-        ui::edit_color ("Color",     material.color);
-        ui::edit       ("Tiling",    material.uv_tiling);
-        ui::slider     ("Relief",    material.normal_strength, 0.f, 3.f);
-        ui::slider     ("Metallic",  material.metallic,        0.f, 1.f);
-        ui::slider     ("Roughness", material.roughness,       0.f, 1.f);
-        ui::slider     ("Emission",  material.emission,        0.f, 10.f);
+        draw_material_colour  (archive, material);
+        draw_material_relief  (archive, material);
+        draw_material_surface (archive, material);
+        draw_material_light   (archive, material);
     }
 
     void Inspector_View::draw (bool & open)
@@ -266,6 +285,15 @@ namespace engine
                 else if (!draw_own_editor (entity, type.name))
                 {
                     Ui_Archive archive (registry, &services.resources, &thumbnails);
+
+                    if (!others.empty ()) archive.share_with (others.size () + 1, [&] (const char * field)
+                    {
+                        const std::string path = type.name + "." + field;
+                        const std::string mine = services.scene.get_property (entity, path);
+
+                        return std::ranges::any_of (others, [&] (Entity other) { return services.scene.get_property (other, path) != mine; });
+                    });
+
                     type.visit (registry, entity, archive);
                 }
             }
@@ -371,6 +399,8 @@ namespace engine
 
             if (Material * material = mesh_renderer.material.get ())
             {
+                if (ui::big_button ("Edit the material", Icon::material, Tint::pink, { -1.f, 0.f })) services.actions.run_later ("material.edit");
+
                 if (ImGui::TreeNodeEx ("Material values", ImGuiTreeNodeFlags_SpanAvailWidth | ImGuiTreeNodeFlags_NoTreePushOnOpen | ImGuiTreeNodeFlags_DefaultOpen))
                 {
                     draw_material (services, thumbnails, *material);

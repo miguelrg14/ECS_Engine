@@ -12,6 +12,7 @@
 #include "Mesh.hpp"
 #include "Render_Target.hpp"
 #include "Sky.hpp"
+#include "core/Color.hpp"
 #include "core/Job_System.hpp"
 
 #include <array>
@@ -92,7 +93,7 @@ namespace engine
         std::uint32_t empty_vao       = 0;                      // the full-screen triangle has no vertices
 
         Hdr_Target        target;
-        Shadow_Map        shadow_map { 2048, int(cascade_count) };
+        Shadow_Map        shadow_map;
         Sky               sky;
         Ambient_Occlusion ambient_occlusion;
         Bloom             bloom;
@@ -119,10 +120,12 @@ namespace engine
         unsigned triangles  = 0;
         unsigned submitted  = 0;
         unsigned culled     = 0;
+        bool     measures   = true;                             // its work is in the profiler
 
     public:
 
-        Renderer ();
+        /// A second renderer, such as the one of a preview, has a small shadow map and does not measure.
+        explicit Renderer (int shadow_map_size = 2048, bool measures = true);
        ~Renderer ();
 
         Renderer (const Renderer & ) = delete;
@@ -168,9 +171,6 @@ namespace engine
         void        prepare_shader   (const Shader & shader);
         void        prepare_material (const Material & material);
     };
-
-    /// From the values of a colour picker to amounts of light.
-    glm::vec3 to_linear (const glm::vec3 & color);
 
     /// Matrix that takes world positions to the shadow map of a light with that direction
     /// (clip space). It moves in whole texels, so the edges do not shimmer with the camera.

@@ -18,7 +18,9 @@ namespace engine
 
     enum class Texture_Use;
 
+    class Curve;
     class Font;
+    class Gradient;
     class Mesh;
     class Shader;
     class Texture;
@@ -51,6 +53,8 @@ namespace engine
         virtual void field  (const char * name, glm::vec3                  & value) = 0;
         virtual void field  (const char * name, glm::quat                  & value) = 0;
         virtual void field  (const char * name, std::vector< glm::vec3 >   & value) = 0;
+        virtual void field  (const char * name, Curve                      & value) = 0;
+        virtual void field  (const char * name, Gradient                   & value) = 0;
         virtual void field  (const char * name, std::shared_ptr< Mesh     > & value) = 0;
         virtual void field  (const char * name, std::shared_ptr< Material > & value) = 0;
         virtual void field  (const char * name, std::shared_ptr< Model    > & value) = 0;
@@ -73,6 +77,10 @@ namespace engine
 
         /// Like `field` for a vec3, with the hint that it is a colour.
         virtual void color  (const char * name, glm::vec3 & value) { field (name, value); }
+
+        /// Fields that files had before. Only a reader looks for them. True if it was there.
+        virtual bool old_field (const char * , float     & ) { return false; }
+        virtual bool old_field (const char * , glm::vec3 & ) { return false; }
     };
 
     /// The same for an enum whose values are 0, 1, 2...

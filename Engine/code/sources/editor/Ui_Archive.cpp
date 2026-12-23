@@ -4,6 +4,7 @@
 #include "editor/Ui_Archive.hpp"
 
 #include "Asset_Drag.hpp"
+#include "Curve_Editor.hpp"
 #include "Look.hpp"
 #include "Thumbnails.hpp"
 #include "Widgets.hpp"
@@ -98,6 +99,16 @@ namespace engine
         }
 
         ImGui::PopID ();
+    }
+
+    void Ui_Archive::field (const char * name, Curve & value)
+    {
+        ui::edit_curve (to_label (name).c_str (), value, { objects, [this, name] { return is_different && is_different (name); } });
+    }
+
+    void Ui_Archive::field (const char * name, Gradient & value)
+    {
+        ui::edit_gradient (to_label (name).c_str (), value, { objects, [this, name] { return is_different && is_different (name); } });
     }
 
     bool Ui_Archive::choose (const char * name, Asset_Type type, std::string & current, const std::vector< std::string > & names) const

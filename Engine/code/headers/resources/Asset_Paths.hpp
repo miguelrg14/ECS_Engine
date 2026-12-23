@@ -53,6 +53,9 @@ namespace engine
         /// The JSON files that name an asset, or something inside a folder.
         std::vector< std::string > find_users (const std::string & path) const;
 
+        /// The JSON files with something that has that material.
+        std::vector< std::string > find_material_users (const std::string & name) const;
+
     private:
 
         std::vector< std::string > list_json_files () const;
@@ -72,6 +75,10 @@ namespace engine
 
     /// The same with the fields that have a material: the ones whose name contains "material".
     std::string change_material_name (const std::string & text, const std::string & from, const std::string & to);
+
+    /// The text of a material library without `name`. If it does not have `replacement`, it is taken from
+    /// `current`, another library: an old step of undo may be from before the replacement existed.
+    std::string remove_from_library (const std::string & library, const std::string & name, const std::string & replacement, const std::string & current);
 
     /// Every folder inside, sorted, with '/'.
     std::vector< std::string > list_folders (const std::string & assets_folder);

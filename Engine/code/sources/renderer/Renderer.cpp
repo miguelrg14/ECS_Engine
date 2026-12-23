@@ -103,11 +103,6 @@ namespace engine
 
     }
 
-    glm::vec3 to_linear (const glm::vec3 & color)
-    {
-        return glm::pow (glm::max (color, glm::vec3(0.f)), glm::vec3(2.2f));
-    }
-
     glm::mat4 compute_shadow_projection (const glm::vec3 & direction, const glm::vec3 & center, float half_side, int map_size)
     {
         const glm::vec3 forward = glm::normalize (direction);
@@ -169,15 +164,18 @@ namespace engine
 
     }
 
-    Renderer::Renderer ()
+    Renderer::Renderer (int shadow_map_size, bool given_measures)
     :
         empty_vao        (create_vertex_array ()),
+        shadow_map       (shadow_map_size, int(cascade_count)),
         sky              (empty_vao),
         ambient_occlusion(empty_vao),
         bloom            (empty_vao),
         depth_shader     (depth_vertex_shader,  depth_fragment_shader, "depth"),
         tone_shader      (screen_vertex_shader, tone_fragment_shader,  "tone_mapping")
     {
+        measures = given_measures;
+
         for (std::size_t i = 0; i < neutral_textures.size (); ++i) neutral_textures[i] = Texture::neutral (Texture_Use(i));
 
         glGenBuffers      (1, &instance_buffer);
@@ -248,7 +246,7 @@ namespace engine
             sun_light *= sun_light_through_air (sun.direction);
         }
 
-        gpu_timer.begin_frame ();
+        if (measures) gpu_timer.begin_frame ();
 
         {
             const Gpu_Scope scope (gpu_timer, "Update sky");

@@ -3,7 +3,9 @@
 
 #include "Test_Framework.hpp"
 
+#include <renderer/Material.hpp>
 #include <resources/Asset_Paths.hpp>
+#include <resources/Resource_Manager.hpp>
 
 #include <filesystem>
 #include <fstream>
@@ -169,4 +171,55 @@ TEST (asset_users_are_listed)
     CHECK (paths.find_users ("textures/wood.png").size () == 2);
     CHECK (paths.find_users ("textures").size () == 2);
     CHECK (paths.find_users ("models/box.obj").size () == 1);
+}
+
+TEST (the_files_with_a_material_are_found)
+{
+    const Assets_Folder folder;
+    const Asset_Paths   paths (folder.root);
+
+    CHECK (paths.find_material_users ("wood") == std::vector< std::string >{ "prefabs/crate.json" });    // not its name in the library
+    CHECK (paths.find_material_users ("stone").empty ());
+}
+
+TEST (what_had_a_deleted_material_has_the_other_one)
+{
+    const Assets_Folder folder;
+    Resource_Manager    resources (folder.root);
+
+    resources.materials_from_text (R"({ "wood": {}, "stone": {} })");
+    resources.remove_material ("wood", "stone");
+
+    CHECK (folder.read ("prefabs/crate.json") == R"({ "mesh": "models/box.obj", "material": "stone", "name": "wood" })");
+    CHECK (resources.material_names () == std::vector< std::string >{ "stone" });
+    CHECK (resources.material ("wood") == resources.material ("stone"));          // the code that asks for the old name
+    CHECK (!contains (folder.read ("materials.json"), "wood"));
+
+    bool refused = false;
+    try { resources.remove_material ("stone", "stone"); } catch (const std::runtime_error & ) { refused = true; }
+
+    CHECK (refused && resources.material_names ().size () == 1);                  // one is always left
+}
+
+TEST (an_old_step_receives_the_material_that_replaces_another)
+{
+    const std::string now = R"({ "stone": {}, "marble": { "roughness": 0.25 } })";
+
+    const std::string step = remove_from_library (R"({ "wood": {}, "stone": {} })", "wood", "marble", now);      // from before marble
+
+    CHECK (!contains (step, "wood") && contains (step, "stone") && contains (step, "marble") && contains (step, "0.25"));
+}
+
+TEST (a_material_goes_back_to_its_default_values_with_undo)
+{
+    Resource_Manager resources ("nowhere");
+
+    resources.materials_from_text (R"({ "wood": { "roughness": 0.1, "metallic": 1.0 } })");
+
+    const auto material = resources.material ("wood");
+
+    resources.materials_from_text (R"({ "wood": { "metallic": 1.0 } })");
+
+    CHECK (resources.material ("wood") == material);                              // whoever holds it sees it
+    CHECK (material->roughness == Material{}.roughness && material->metallic == 1.f);
 }

@@ -13,6 +13,8 @@
 namespace engine
 {
 
+    class Ui_Archive;
+
     struct Material;
 
     /// What is selected, with all its values: an entity with its components and scripts, or an asset.
@@ -60,5 +62,11 @@ namespace engine
 
     /// The values of a material. It is shared by everything that uses it.
     void draw_material (Editor_Services & services, Thumbnails & thumbnails, Material & material);
+
+    /// Its parts, which the window of the material puts in cards.
+    void draw_material_colour  (Ui_Archive & archive, Material & material);
+    void draw_material_relief  (Ui_Archive & archive, Material & material);
+    void draw_material_surface (Ui_Archive & archive, Material & material);
+    void draw_material_light   (Ui_Archive & archive, Material & material);
 
 }

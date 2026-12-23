@@ -4,12 +4,15 @@
 #include "Test_Framework.hpp"
 
 #include <components.hpp>
+#include <core/Color.hpp>
 #include <scene/Scene.hpp>
 #include <scene/Type_Registry.hpp>
 #include <scripting/Script_Component.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 
@@ -113,6 +116,40 @@ namespace
     };
 
     bool has (const std::vector< std::string > & list, const char * text) { return std::ranges::find (list, text) != list.end (); }
+
+    /// An emitter as it was written before there were curves.
+    const char * const old_emitter = "\"size_start\": 0.18, \"size_end\": 0.55, \"color_start\": [1.0, 0.8, 0.3], \"color_end\": [1.0, 0.3, 0.1], \"opacity\": 0.4";
+
+    const char * const spark_path = "test_spark.json";
+
+    /// A prefab with an emitter of that time.
+    struct Old_Spark_File
+    {
+        Old_Spark_File ()
+        {
+            std::ofstream (spark_path) << "{ \"entities\": [ { \"id\": 0, \"components\": { \"Name\": { \"value\": \"Spark\" }, \"Particle_Emitter\": {" << old_emitter << "} } } ] }";
+        }
+
+        ~Old_Spark_File () { std::remove (spark_path); }
+    };
+
+    /// The text of a scene with the list that follows that name replaced by another field.
+    std::string replace_list (std::string text, const std::string & name, const std::string & with)
+    {
+        const std::size_t from = text.find ('"' + name + "\": [");
+
+        if (from == std::string::npos) return {};
+
+        std::size_t at = text.find ('[', from);
+
+        for (int depth = 0; at < text.size (); ++at)
+        {
+            if (text[at] == '[') ++depth;
+            if (text[at] == ']' && --depth == 0) break;
+        }
+
+        return text.replace (from, at + 1 - from, with);
+    }
 
 }
 
@@ -395,4 +432,113 @@ TEST (prefab_copy_can_become_normal_entities)
     CHECK (world.registry.alive_count () == 18);
     CHECK (world.registry.get< Rigid_Body >(world.find ("Taken")).mass == text);
     CHECK (world.registry.has< Prefab_Instance >(world.find ("Taken")));
+}
+
+TEST (an_old_emitter_looks_the_same)
+{
+    World world;
+    world.scene.from_text (std::string("{ \"entities\": [ { \"id\": 0, \"components\": { \"Name\": { \"value\": \"Dust\" }, \"Particle_Emitter\": {") + old_emitter + "} } } ] }");
+
+    const Particle_Emitter & emitter = world.registry.get< Particle_Emitter >(world.find ("Dust"));
+
+    CHECK (emitter.opacity == 0.4f);
+
+    for (int i = 0; i <= 10; ++i)
+    {
+        const float     t     = float(i) / 10.f;
+        const glm::vec3 color = glm::mix (to_linear ({ 1.f, 0.8f, 0.3f }), to_linear ({ 1.f, 0.3f, 0.1f }), t);
+        const glm::vec4 found = emitter.color.evaluate (t);
+
+        CHECK (std::abs (emitter.size.evaluate (t) - glm::mix (0.18f, 0.55f, t)) < 1e-5f);
+        CHECK (glm::distance (glm::vec3(found), color) < 1e-5f);
+        CHECK (std::abs (found.w - (1.f - t)) < 1e-5f);
+    }
+}
+
+TEST (an_old_copy_that_changed_the_first_size_keeps_the_last_one)
+{
+    const Old_Spark_File file;
+
+    World source;
+    const Entity spark = source.scene.instantiate (spark_path);
+    source.registry.get< Particle_Emitter >(spark).size.set_ends (0.5f, 0.55f);
+
+    const std::string old = replace_list (source.scene.to_text (), "size", "\"size_start\": 0.5");
+
+    CHECK (!old.empty ());
+
+    World world;
+    world.scene.from_text (old);
+
+    const Particle_Emitter & emitter = world.registry.get< Particle_Emitter >(world.find ("Spark"));
+
+    CHECK (emitter.size == Curve::line (0.5f, 0.55f));
+}
+
+TEST (an_old_prefab_is_not_different_from_its_copy)
+{
+    const Old_Spark_File file;
+
+    World world;
+    const Entity spark = world.scene.instantiate (spark_path);
+
+    CHECK (world.scene.differences_of (spark).empty ());
+    CHECK (world.count ("Particle_Emitter") == 0);
+
+    world.reload ();
+
+    CHECK (world.scene.differences_of (world.find ("Spark")).empty ());
+}
+
+TEST (changing_a_curve_only_saves_that_field)
+{
+    const Old_Spark_File file;
+
+    World world;
+    const Entity spark = world.scene.instantiate (spark_path);
+    world.registry.get< Particle_Emitter >(spark).size = make_curve (Curve_Preset::bell, 0.f, 0.5f);
+
+    CHECK (world.count ("\"size\"") == 1);
+    CHECK (world.count ("\"color\"") == 0 && world.count ("\"opacity\"") == 0 && world.count ("\"rate\"") == 0);
+
+    world.reload ();
+
+    CHECK (world.registry.get< Particle_Emitter >(world.find ("Spark")).size == make_curve (Curve_Preset::bell, 0.f, 0.5f));
+}
+
+TEST (several_objects_receive_a_whole_curve)
+{
+    World world;
+
+    const Entity first = world.named ("First"), second = world.named ("Second");
+    world.registry.add< Particle_Emitter >(first);
+    world.registry.add< Particle_Emitter >(second).size  = Curve (0.3f);
+    world.registry.get< Particle_Emitter >(second).color = make_gradient (Gradient_Preset::ice);
+
+    const std::string before = world.scene.values_of (first);
+
+    world.registry.get< Particle_Emitter >(first).size = Curve::line (0.12f, 0.5f);
+    world.scene.share_changes (first, before, { first, second });
+
+    CHECK (world.registry.get< Particle_Emitter >(second).size  == Curve::line (0.12f, 0.5f));
+    CHECK (world.registry.get< Particle_Emitter >(second).color == make_gradient (Gradient_Preset::ice));
+}
+
+TEST (a_curve_can_be_set_from_the_console)
+{
+    World world;
+
+    const Entity spark = world.named ("Spark");
+    world.registry.add< Particle_Emitter >(spark);
+
+    // As the console gives it: without the quotes.
+    world.scene.set_property (spark, "Particle_Emitter.size",  "[[0, 1, straight], [1, 1e-3, step]]");
+    world.scene.set_property (spark, "Particle_Emitter.color", "{colors: [[0, 1, 0, 0]], opacity: [[0, 0.5]]}");
+
+    const Particle_Emitter & emitter = world.registry.get< Particle_Emitter >(spark);
+
+    CHECK (emitter.size.get_keys ().size () == 2);
+    CHECK (emitter.size.get_keys ().back ().shape == Curve::Shape::step);
+    CHECK (std::abs (emitter.size.get_keys ().back ().value - 0.001f) < 1e-6f);
+    CHECK (emitter.color == Gradient ({ { 0.f, { 1.f, 0.f, 0.f } } }, { { 0.f, 0.5f } }));
 }

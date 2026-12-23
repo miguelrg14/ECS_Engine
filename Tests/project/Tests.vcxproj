@@ -106,6 +106,7 @@
     <ClCompile Include="..\code\Test_Preferences.cpp" />
     <ClCompile Include="..\code\Test_Folders.cpp" />
     <ClCompile Include="..\code\Test_Asset_Files.cpp" />
+    <ClCompile Include="..\code\Test_Curves.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Engine\project\Engine.vcxproj">

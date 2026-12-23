@@ -93,6 +93,9 @@
     <ClInclude Include="..\code\headers\core\Project.hpp" />
     <ClInclude Include="..\code\headers\core\Collision_Layers.hpp" />
     <ClInclude Include="..\code\headers\core\User_Files.hpp" />
+    <ClInclude Include="..\code\headers\core\Color.hpp" />
+    <ClInclude Include="..\code\headers\core\Curve.hpp" />
+    <ClInclude Include="..\code\headers\core\Gradient.hpp" />
     <ClInclude Include="..\code\headers\ecs\Component_Pool.hpp" />
     <ClInclude Include="..\code\headers\ecs\Entity.hpp" />
     <ClInclude Include="..\code\headers\ecs\Registry.hpp" />
@@ -179,6 +182,9 @@
     <ClInclude Include="..\code\sources\editor\Layout_Text.hpp" />
     <ClInclude Include="..\code\sources\editor\Preferences_View.hpp" />
     <ClInclude Include="..\code\sources\editor\Notices.hpp" />
+    <ClInclude Include="..\code\sources\editor\Curve_Editor.hpp" />
+    <ClInclude Include="..\code\sources\editor\Material_Preview.hpp" />
+    <ClInclude Include="..\code\sources\editor\Material_View.hpp" />
     <ClInclude Include="..\code\headers\ui\Font.hpp" />
     <ClInclude Include="..\code\headers\ui\Ui_Layout.hpp" />
     <ClInclude Include="..\code\headers\ui\Ui_Renderer.hpp" />
@@ -200,6 +206,9 @@
     <ClCompile Include="..\code\sources\core\Platform.cpp" />
     <ClCompile Include="..\code\sources\core\Project.cpp" />
     <ClCompile Include="..\code\sources\core\User_Files.cpp" />
+    <ClCompile Include="..\code\sources\core\Color.cpp" />
+    <ClCompile Include="..\code\sources\core\Curve.cpp" />
+    <ClCompile Include="..\code\sources\core\Gradient.cpp" />
     <ClCompile Include="..\code\sources\ecs\Registry.cpp" />
     <ClCompile Include="..\code\sources\renderer\Camera.cpp" />
     <ClCompile Include="..\code\sources\renderer\Mesh.cpp" />
@@ -287,6 +296,9 @@
     <ClCompile Include="..\code\sources\editor\Layout_Text.cpp" />
     <ClCompile Include="..\code\sources\editor\Preferences_View.cpp" />
     <ClCompile Include="..\code\sources\editor\Notices.cpp" />
+    <ClCompile Include="..\code\sources\editor\Curve_Editor.cpp" />
+    <ClCompile Include="..\code\sources\editor\Material_Preview.cpp" />
+    <ClCompile Include="..\code\sources\editor\Material_View.cpp" />
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp" />
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp" />
     <ClCompile Include="..\code\sources\audio\Audio.cpp" />

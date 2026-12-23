@@ -205,11 +205,11 @@ namespace engine
     {
         const Asset asset { item.path, item.type };
 
-        const char * const action = item.type == Asset_Type::scene ? "Open" : item.type == Asset_Type::sound ? "Play" : item.type == Asset_Type::model || item.type == Asset_Type::prefab ? "Place in the scene" : item.type == Asset_Type::texture ? "Place in the interface" : nullptr;
+        const char * const action = item.type == Asset_Type::scene ? "Open" : item.type == Asset_Type::sound ? "Play" : item.type == Asset_Type::model || item.type == Asset_Type::prefab ? "Place in the scene" : item.type == Asset_Type::texture ? "Place in the interface" : item.type == Asset_Type::material ? "Edit" : nullptr;
 
         ImGui::TextDisabled ("%s", item.path.c_str ());
 
-        if (action && ui::menu_item (Icon::play, Tint::green, action)) activate (asset);
+        if (action && ui::menu_item (item.is_material () ? Icon::pencil : Icon::play, Tint::green, action)) activate (asset);
         if (ui::menu_item (Icon::inspector, Tint::pink, "Show in the inspector")) { select (asset); workspace.focus (Workspace::Panel::inspector); }
 
         const bool is_material = item.is_material ();
@@ -236,7 +236,12 @@ namespace engine
 
         if (ui::menu_item (Icon::copy, Tint::blue, "Copy its path")) ImGui::SetClipboardText (item.path.c_str ());
 
-        if (is_material) return;
+        if (is_material)
+        {
+            ImGui::Separator ();
+            if (ui::menu_item (Icon::trash, Tint::red, "Delete...", "Del")) start_removal ({ item });
+            return;
+        }
 
         if (ui::menu_item (Icon::folder, Tint::teal, "Show in Windows")) platform::show_file (platform::from_utf8 (get_root () + item.path));
 
@@ -607,13 +612,23 @@ namespace engine
     {
         if (!can_change ()) return;
 
+        // Materials are not files: something else takes their place, and a dialog of their own asks which.
+        if (std::ranges::all_of (items, [] (const Item & item) { return item.is_material (); }))
+        {
+            std::vector< std::string > names;
+            for (const Item & item : items) names.push_back (item.path);
+
+            workspace.ask_material_removal (std::move(names));
+            return;
+        }
+
         Removal made;
 
         const std::string scene = services.scene.get_path ();
 
         for (const Item & item : without_nested (items))
         {
-            if (item.is_material ())                         made.refused.push_back (item.path + ": materials are not files");
+            if (item.is_material ())                         made.refused.push_back (item.path + ": delete materials on their own");
             else if (item.is_folder && is_fixed (item.path)) made.refused.push_back (item.path + ": the engine needs that folder");
             else if (!scene.empty () && is_at (scene, item.path)) made.refused.push_back (item.path + ": the open scene is there");
             else made.items.push_back (item);

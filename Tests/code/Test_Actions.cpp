@@ -244,6 +244,36 @@ TEST (popups_stop_the_keys_and_modals_stop_all)
     CHECK (actions.find_pressed (moment).empty ());
 }
 
+TEST (undo_works_with_the_popup_of_a_value_open)
+{
+    Actions actions;
+
+    Action undo = action ("undo", "Ctrl+Z");
+    undo.in_values = true;
+    actions.add (undo);
+
+    Key_Moment moment = press ("Ctrl+Z");
+    moment.popup = true;
+    CHECK (actions.find_pressed (moment).empty ());                     // another popup
+
+    moment.value_popup = true;
+    CHECK (actions.find_pressed (moment) == Ids{ "undo" });
+
+    moment.playing = true;
+    CHECK (actions.find_pressed (moment).empty ());
+}
+
+TEST (deleting_does_not_work_with_the_popup_of_a_value_open)
+{
+    Actions actions;
+    actions.add (action ("delete", "Del"));
+
+    Key_Moment moment = press ("Del");
+    moment.popup = moment.value_popup = true;
+
+    CHECK (actions.find_pressed (moment).empty ());                     // it removes the key of the curve
+}
+
 TEST (nothing_runs_until_a_captured_key_is_released)
 {
     Actions actions;

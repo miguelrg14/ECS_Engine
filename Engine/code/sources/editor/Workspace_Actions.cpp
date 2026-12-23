@@ -6,15 +6,19 @@
 #include "editor/Workspace.hpp"
 
 #include "Asset_Browser.hpp"
+#include "Curve_Editor.hpp"
 #include "Hierarchy_View.hpp"
+#include "Material_View.hpp"
 #include "Notices.hpp"
 #include "Palette_View.hpp"
 #include "Theme_Library.hpp"
 #include "Widgets.hpp"
+#include "components/Mesh_Renderer.hpp"
 #include "core/Kernel.hpp"
 #include "ecs/Registry.hpp"
 #include "editor/Actions.hpp"
 #include "editor/Editor.hpp"
+#include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
 #include "systems/Debug_UI_System.hpp"
 #include "systems/Render_System.hpp"
@@ -75,6 +79,7 @@ namespace engine
             action.tint         = tint;
             action.default_keys = keys;
             action.repeats      = action.id == "edit.undo" || action.id == "edit.redo";
+            action.in_values    = action.repeats;
             action.always       = action.id == "view.full" || action.id == "game.play" || action.id == "game.pause";
             action.run          = std::move(run);
             action.can_run      = std::move(can_run);
@@ -118,6 +123,24 @@ namespace engine
         add ("edit.show_all",   "Edit", "Show and unlock every folder", Icon::eye, Tint::teal, "",    [&editor] { editor.show_all_folders (); });
         add ("edit.select_all", "Edit", "Select all",           Icon::expand, Tint::teal,   "Ctrl+A", [this, &editor, in_assets] { if (in_assets ()) asset_browser->choose_all (); else editor.select_all (); });
         add ("edit.delete",     "Edit", "Delete",               Icon::trash,  Tint::red,    "Del",    [this, &editor, in_assets] { if (in_assets ()) asset_browser->remove (); else editor.remove_selected (); }, can_remove);
+
+        // Materials.
+
+        const auto selected_material = [this]
+        {
+            const Entity selected = services.debug_ui.get_selected ();
+
+            const Mesh_Renderer * renderer = services.registry.valid (selected) ? services.registry.try_get< Mesh_Renderer >(selected) : nullptr;
+
+            return renderer && renderer->material ? services.resources.name_of (*renderer->material) : std::string{};
+        };
+
+        const auto has_shown = [this, editing] { return editing () && is_open (Panel::material) && !material_view->get_shown ().empty (); };
+
+        add ("material.edit",      "Material", "Edit the material of the selected", Icon::material, Tint::pink, "",
+             [this, selected_material] { show_material (selected_material ()); }, [selected_material] { return !selected_material ().empty (); });
+        add ("material.duplicate", "Material", "Duplicate the material",            Icon::copy,     Tint::blue, "", [this] { material_view->duplicate (); }, has_shown);
+        add ("material.delete",    "Material", "Delete the material...",            Icon::trash,    Tint::red,  "", [this] { material_view->ask_removal ({ material_view->get_shown () }); }, has_shown);
 
         // File explorer. The panel is opened if it is closed.
 
@@ -296,6 +319,7 @@ namespace engine
         moment.popup     = ImGui::IsPopupOpen (nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
         moment.modal     = ImGui::GetTopMostPopupModal () != nullptr;
         moment.any_down  = is_any_key_down ();
+        moment.value_popup = ui::is_value_popup_open () && !ImGui::IsAnyItemActive ();
 
         moment.is_pressed = [] (int key, bool repeats)
         {

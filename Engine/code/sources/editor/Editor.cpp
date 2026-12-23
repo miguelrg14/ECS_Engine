@@ -15,6 +15,7 @@
 #include "core/Window.hpp"
 #include "editor/Asset_List.hpp"
 #include "editor/Scene_Folders.hpp"
+#include "resources/Asset_Paths.hpp"
 #include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
 #include "systems/Debug_UI_System.hpp"
@@ -694,7 +695,7 @@ namespace engine
 
         // A change is recorded when it ends: dragging a slider is one step, not one per frame.
 
-        const bool busy = ImGui::IsAnyItemActive () || gizmo.is_dragging () || ui_handles.is_dragging ();
+        const bool busy = ui::take_touched () || ImGui::IsAnyItemActive () || gizmo.is_dragging () || ui_handles.is_dragging ();
 
         if (mode == Mode::editing && was_busy && !busy && !next_frame) record_changes ();
 
@@ -997,12 +998,12 @@ namespace engine
         mark_changed ();
     }
 
-    void Editor::change_texts (const std::function< std::string (const std::string &) > & change)
+    void Editor::change_texts (const Text_Change & change, const Text_Change & change_library)
     {
-        const auto apply = [&change] (Snapshot & snapshot)
+        const auto apply = [&] (Snapshot & snapshot)
         {
             snapshot.scene     = change (snapshot.scene);
-            snapshot.materials = change (snapshot.materials);
+            snapshot.materials = change_library ? change_library (snapshot.materials) : change (snapshot.materials);
         };
 
         for (Snapshot & step : undo_steps) apply (step);
@@ -1119,6 +1120,48 @@ namespace engine
                 if (const std::size_t at = changed.find (old_key); at != std::string::npos) changed.replace (at, old_key.size (), new_key);
                 return changed;
             });
+
+            if (then) then ();
+        };
+    }
+
+    void Editor::remove_materials (std::vector< std::string > names, const std::string & replacement, std::function< void () > then)
+    {
+        if (mode != Mode::editing) { log_warning ("Editor: stop the game before deleting materials"); return; }
+
+        next_frame = [this, names = std::move(names), replacement, then = std::move(then)]
+        {
+            record_changes ();
+
+            std::vector< std::string > removed;
+
+            for (const std::string & name : names)
+            {
+                try
+                {
+                    resources.remove_material (name, replacement);
+                    removed.push_back (name);
+                }
+                catch (const std::exception & exception) { log_error ("Editor: %s", exception.what ()); }
+            }
+
+            if (removed.empty ()) return;
+
+            const std::string library = resources.materials_to_text ();
+
+            change_texts
+            (
+                [&] (std::string text)
+                {
+                    for (const std::string & name : removed) text = change_material_name (text, name, replacement);
+                    return text;
+                },
+                [&] (std::string text)
+                {
+                    for (const std::string & name : removed) text = remove_from_library (text, name, replacement, library);
+                    return text;
+                }
+            );
 
             if (then) then ();
         };

@@ -152,6 +152,10 @@ namespace engine
         /// Gives another name to a material of the library, also in the files. The library is saved.
         void rename_material (const std::string & from, const std::string & to);
 
+        /// Takes it out of the library. What used it, also in the files, has `replacement` now. The
+        /// library is saved.
+        void remove_material (const std::string & name, const std::string & replacement);
+
     private:
 
         void finish (Load & load);

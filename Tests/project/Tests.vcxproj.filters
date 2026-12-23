@@ -80,5 +80,8 @@
     <ClCompile Include="..\code\Test_Asset_Files.cpp">
       <Filter>code</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\Test_Curves.cpp">
+      <Filter>code</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

@@ -46,6 +46,90 @@ namespace engine
 
     }
 
+    Json curve_to_json (const Curve & curve)
+    {
+        Json list = Json::array ();
+
+        for (const Curve::Key & key : curve.get_keys ())
+        {
+            Json item = Json::array ({ shortest (key.time), shortest (key.value) });
+
+            if (key.shape == Curve::Shape::straight) item.push_back ("straight");
+            if (key.shape == Curve::Shape::step    ) item.push_back ("step");
+
+            if (key.shape == Curve::Shape::free)
+            {
+                item.push_back ("free");
+                item.push_back (shortest (key.slope_in));
+                item.push_back (shortest (key.slope_out));
+            }
+
+            list.push_back (std::move(item));
+        }
+
+        return list;
+    }
+
+    Curve curve_from_json (const Json & json)
+    {
+        if (!json.is_array ()) throw std::runtime_error ("A curve is a list of keys, not " + json.dump ());
+
+        std::vector< Curve::Key > keys;
+
+        for (const Json & item : json)
+        {
+            Curve::Key key { item.at (0).get< float >(), item.at (1).get< float >() };
+
+            const std::string shape = item.size () > 2 ? item[2].get< std::string >() : "smooth";
+
+            if (shape == "straight") key.shape = Curve::Shape::straight;
+            if (shape == "step"    ) key.shape = Curve::Shape::step;
+
+            if (shape == "free")
+            {
+                key.shape     = Curve::Shape::free;
+                key.slope_in  = item.at (3).get< float >();
+                key.slope_out = item.at (4).get< float >();
+            }
+
+            keys.push_back (key);
+        }
+
+        return Curve (std::move(keys));
+    }
+
+    Json gradient_to_json (const Gradient & gradient)
+    {
+        Json colors = Json::array (), opacities = Json::array ();
+
+        for (const Gradient::Color_Stop & stop : gradient.get_colors ())
+        {
+            colors.push_back (Json::array ({ shortest (stop.place), shortest (stop.color.r), shortest (stop.color.g), shortest (stop.color.b) }));
+        }
+
+        for (const Gradient::Opacity_Stop & stop : gradient.get_opacities ())
+        {
+            opacities.push_back (Json::array ({ shortest (stop.place), shortest (stop.opacity) }));
+        }
+
+        return { { "colors", std::move(colors) }, { "opacity", std::move(opacities) } };
+    }
+
+    Gradient gradient_from_json (const Json & json)
+    {
+        std::vector< Gradient::Color_Stop   > colors;
+        std::vector< Gradient::Opacity_Stop > opacities;
+
+        for (const Json & item : json.at ("colors"))
+        {
+            colors.push_back ({ item.at (0).get< float >(), { item.at (1).get< float >(), item.at (2).get< float >(), item.at (3).get< float >() } });
+        }
+
+        for (const Json & item : json.at ("opacity")) opacities.push_back ({ item.at (0).get< float >(), item.at (1).get< float >() });
+
+        return Gradient (std::move(colors), std::move(opacities));
+    }
+
     Json_Writer::Json_Writer (Json & given_object, const Resource_Manager * given_resources, std::function< int (Entity) > given_id_of)
     :
         object   (given_object   ),
@@ -72,6 +156,9 @@ namespace engine
         for (const glm::vec3 & item : value) list.push_back (to_json (item));
         object[name] = std::move(list);
     }
+
+    void Json_Writer::field (const char * name, Curve    & value) { object[name] = curve_to_json    (value); }
+    void Json_Writer::field (const char * name, Gradient & value) { object[name] = gradient_to_json (value); }
 
     void Json_Writer::field (const char * name, std::shared_ptr< Mesh     > & value) { write_resource (object, name, value, resources); }
     void Json_Writer::field (const char * name, std::shared_ptr< Material > & value) { write_resource (object, name, value, resources); }
@@ -166,6 +253,9 @@ namespace engine
         for (std::size_t i = 0; same && i < value.size (); ++i) same = are_numbers ((*other)[i], &value[i].x, 3);
     }
 
+    void Json_Comparer::field (const char * name, Curve    & value) { if (const Json * other = find (name)) same = *other == curve_to_json    (value); }
+    void Json_Comparer::field (const char * name, Gradient & value) { if (const Json * other = find (name)) same = *other == gradient_to_json (value); }
+
     void Json_Comparer::field (const char * name, std::shared_ptr< Mesh     > & value) { compare_resource (name, value); }
     void Json_Comparer::field (const char * name, std::shared_ptr< Material > & value) { compare_resource (name, value); }
     void Json_Comparer::field (const char * name, std::shared_ptr< Model    > & value) { compare_resource (name, value); }
@@ -217,6 +307,23 @@ namespace engine
 
         value.clear ();
         for (const Json & item : object[name]) value.push_back (to_vec3 (item));
+    }
+
+    void Json_Reader::field (const char * name, Curve    & value) { if (object.contains (name)) value = curve_from_json    (object[name]); }
+    void Json_Reader::field (const char * name, Gradient & value) { if (object.contains (name)) value = gradient_from_json (object[name]); }
+
+    bool Json_Reader::old_field (const char * name, float & value)
+    {
+        const bool found = object.contains (name);
+        if (found) field (name, value);
+        return found;
+    }
+
+    bool Json_Reader::old_field (const char * name, glm::vec3 & value)
+    {
+        const bool found = object.contains (name);
+        if (found) field (name, value);
+        return found;
     }
 
     void Json_Reader::field (const char * name, std::shared_ptr< Mesh > & value)
@@ -280,7 +387,9 @@ namespace engine
 
         void print (std::string & text, const Json & json, std::size_t indent)
         {
-            const bool of_numbers = json.is_array () && std::ranges::all_of (json, [] (const Json & item) { return item.is_number (); });
+            // Numbers, maybe with a word among them, such as a key of a curve: in one line.
+            const bool of_numbers = json.is_array () && std::ranges::none_of (json, [] (const Json & item) { return item.is_structured (); })
+                                                     && std::ranges::any_of  (json, [] (const Json & item) { return item.is_number     (); });
 
             if (!json.is_structured () || json.empty () || of_numbers)
             {

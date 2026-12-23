@@ -35,6 +35,7 @@ namespace engine
     class Inspector_View;
     class Kernel;
     class Log_History;
+    class Material_View;
     class Notices;
     class Palette_View;
     class Physics_System;
@@ -92,7 +93,7 @@ namespace engine
     {
     public:
 
-        enum class Panel { scene, hierarchy, inspector, world, assets, console, profiler, stats, project, count };
+        enum class Panel { scene, hierarchy, inspector, world, assets, console, profiler, stats, project, material, count };
 
         /// Ready-made places for the windows.
         enum class Layout
@@ -116,6 +117,7 @@ namespace engine
         std::unique_ptr< World_View     > world_view;
         std::unique_ptr< Stats_View     > stats_view;
         std::unique_ptr< Asset_Browser  > asset_browser;
+        std::unique_ptr< Material_View  > material_view;
         std::unique_ptr< Console_View   > console_view;
         std::unique_ptr< Profiler_View  > profiler_view;
         std::unique_ptr< Project_View   > project_view;
@@ -267,6 +269,12 @@ namespace engine
 
         /// What a double click on it does; if it does nothing, it is shown.
         void use_asset  (const Asset & asset);
+
+        /// The window of the material, with that one.
+        void show_material (const std::string & name);
+
+        /// Asks what takes their place, and deletes them.
+        void ask_material_removal (std::vector< std::string > names);
 
         static const char * to_text (Panel panel);
         static const char * to_text (Layout layout);

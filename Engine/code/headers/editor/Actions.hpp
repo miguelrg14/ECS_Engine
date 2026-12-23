@@ -42,6 +42,7 @@ namespace engine
         std::string default_keys;
         bool        repeats = false;
         bool        always  = false;                    // also while playing, typing or with the tools hidden
+        bool        in_values = false;                  // also with the popup of a value open, such as a curve
         std::function< void () > run;
         std::function< bool () > can_run;               // empty: always
         std::function< bool () > is_on;                 // empty: it is not something that is on or off
@@ -54,6 +55,7 @@ namespace engine
         int  modifiers = 0;                             // ImGuiMod_...
         bool playing = false, hidden = false, typing = false, flying = false, popup = false, modal = false;
         bool any_down = false;                          // a key that is not a modifier
+        bool value_popup = false;                       // the popup of a value is open and nothing in it is held
         std::function< bool (int key, bool repeats) > is_pressed;
     };
 

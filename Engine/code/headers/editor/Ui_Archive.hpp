@@ -7,6 +7,9 @@
 #include "editor/Asset_List.hpp"
 #include "scene/Archive.hpp"
 
+#include <cstddef>
+#include <functional>
+
 namespace engine
 {
 
@@ -21,6 +24,9 @@ namespace engine
         Resource_Manager * resources;
         Thumbnails       * thumbnails;
 
+        std::size_t                               objects = 1;          // that are edited at once
+        std::function< bool (const char * field) > is_different;
+
     public:
 
         Ui_Archive (Registry & given_registry, Resource_Manager * given_resources, Thumbnails * given_thumbnails = nullptr)
@@ -31,6 +37,14 @@ namespace engine
         {
         }
 
+        /// With several objects: how many, and whether a field is not the same in all. The editors of
+        /// curves and gradients say so.
+        void share_with (std::size_t given_objects, std::function< bool (const char * field) > given_is_different)
+        {
+            objects      = given_objects;
+            is_different = std::move(given_is_different);
+        }
+
         void field  (const char * name, bool                       & value) override;
         void field  (const char * name, int                        & value) override;
         void field  (const char * name, float                      & value) override;
@@ -39,6 +53,8 @@ namespace engine
         void field  (const char * name, glm::vec3                  & value) override;
         void field  (const char * name, glm::quat                  & value) override;
         void field  (const char * name, std::vector< glm::vec3 >   & value) override;
+        void field  (const char * name, Curve                      & value) override;
+        void field  (const char * name, Gradient                   & value) override;
         void field  (const char * name, std::shared_ptr< Mesh     > & value) override;
         void field  (const char * name, std::shared_ptr< Material > & value) override;
         void field  (const char * name, std::shared_ptr< Model    > & value) override;

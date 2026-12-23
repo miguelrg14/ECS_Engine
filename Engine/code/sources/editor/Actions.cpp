@@ -360,7 +360,10 @@ namespace engine
         {
             if (!action.keys || (action.keys & ImGuiMod_Mask_) != moment.modifiers) continue;
 
-            if (!action.always && (moment.playing || moment.hidden || moment.typing || moment.popup)) continue;
+            // Undo and redo also work in the editor of a value, which is a popup.
+            const bool stopped = moment.popup && !(action.in_values && moment.value_popup);
+
+            if (!action.always && (moment.playing || moment.hidden || moment.typing || stopped)) continue;
 
             if (moment.typing && !works_while_typing (action.keys)) continue;
 

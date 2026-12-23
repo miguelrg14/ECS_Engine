@@ -119,6 +119,21 @@ namespace engine
         return result.append (text, done);
     }
 
+    std::string remove_from_library (const std::string & library, const std::string & name, const std::string & replacement, const std::string & current)
+    {
+        Json result = Json::parse (library);
+
+        result.erase (name);
+
+        if (!result.contains (replacement))
+        {
+            const Json other = Json::parse (current);
+            if (other.contains (replacement)) result[replacement] = other[replacement];
+        }
+
+        return to_pretty_text (result);
+    }
+
     std::vector< std::string > list_folders (const std::string & assets_folder)
     {
         std::vector< std::string > folders;
@@ -216,6 +231,20 @@ namespace engine
         for (const std::string & file : list_json_files ())
         {
             if (read_text (to_path (file)).find (part) != std::string::npos) users.push_back (file.starts_with (root) ? file.substr (root.size ()) : file);
+        }
+
+        return users;
+    }
+
+    std::vector< std::string > Asset_Paths::find_material_users (const std::string & name) const
+    {
+        std::vector< std::string > users;
+
+        for (const std::string & file : list_json_files ())
+        {
+            const std::string text = read_text (to_path (file));
+
+            if (change_material_name (text, name, "") != text) users.push_back (file.starts_with (root) ? file.substr (root.size ()) : file);
         }
 
         return users;

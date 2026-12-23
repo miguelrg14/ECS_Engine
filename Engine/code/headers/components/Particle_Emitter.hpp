@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include "core/Curve.hpp"
+#include "core/Gradient.hpp"
+
 #include <cstdint>
 #include <vector>
 
@@ -32,11 +35,9 @@ namespace engine
         float     gravity       = 0.f;              // downwards; negative rises
         float     drag          = 0.f;              // how fast the air stops them
 
-        float     size_start    = 0.12f;
-        float     size_end      = 0.f;
-        glm::vec3 color_start   { 1.f, 0.8f, 0.3f };
-        glm::vec3 color_end     { 1.f, 0.3f, 0.1f };
-        float     opacity       = 1.f;              // fades to 0 along its life
+        Curve     size          = Curve::line (0.12f, 0.f);     // along its life
+        Gradient  color         { { { 0.f, { 1.f, 0.8f, 0.3f } }, { 1.f, { 1.f, 0.3f, 0.1f } } }, { { 0.f, 1.f }, { 1.f, 0.f } } };
+        float     opacity       = 1.f;              // multiplies the one of the gradient
         float     brightness    = 2.f;
         bool      glow          = true;             // adds light (sparks); false covers what is behind (dust)
 

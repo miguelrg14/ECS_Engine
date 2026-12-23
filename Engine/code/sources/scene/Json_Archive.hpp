@@ -5,6 +5,8 @@
 
 // Private to the engine's sources: no public header depends on the JSON library.
 
+#include "core/Curve.hpp"
+#include "core/Gradient.hpp"
 #include "scene/Archive.hpp"
 
 #include <nlohmann/json.hpp>
@@ -17,6 +19,15 @@ namespace engine
     class Resource_Manager;
 
     using Json = nlohmann::ordered_json;            // keeps the fields in the order they are described
+
+    /// A curve is a list of keys, each one a list: [time, value], with the shape after them if it is not
+    /// smooth, and the slopes if it is free. Reading throws if it is not that.
+    Json  curve_to_json   (const Curve & curve);
+    Curve curve_from_json (const Json  & json);
+
+    /// { "colors": [ [place, r, g, b] ], "opacity": [ [place, opacity] ] }
+    Json     gradient_to_json   (const Gradient & gradient);
+    Gradient gradient_from_json (const Json     & json);
 
     /// Writes the visited fields to a JSON object.
     class Json_Writer final : public Archive
@@ -41,6 +52,8 @@ namespace engine
         void field  (const char * name, glm::vec3                  & value) override;
         void field  (const char * name, glm::quat                  & value) override;
         void field  (const char * name, std::vector< glm::vec3 >   & value) override;
+        void field  (const char * name, Curve                      & value) override;
+        void field  (const char * name, Gradient                   & value) override;
         void field  (const char * name, std::shared_ptr< Mesh     > & value) override;
         void field  (const char * name, std::shared_ptr< Material > & value) override;
         void field  (const char * name, std::shared_ptr< Model    > & value) override;
@@ -76,6 +89,8 @@ namespace engine
         void field  (const char * name, glm::vec3                  & value) override;
         void field  (const char * name, glm::quat                  & value) override;
         void field  (const char * name, std::vector< glm::vec3 >   & value) override;
+        void field  (const char * name, Curve                      & value) override;
+        void field  (const char * name, Gradient                   & value) override;
         void field  (const char * name, std::shared_ptr< Mesh     > & value) override;
         void field  (const char * name, std::shared_ptr< Material > & value) override;
         void field  (const char * name, std::shared_ptr< Model    > & value) override;
@@ -114,6 +129,8 @@ namespace engine
         void field  (const char * name, glm::vec3                  & value) override;
         void field  (const char * name, glm::quat                  & value) override;
         void field  (const char * name, std::vector< glm::vec3 >   & value) override;
+        void field  (const char * name, Curve                      & value) override;
+        void field  (const char * name, Gradient                   & value) override;
         void field  (const char * name, std::shared_ptr< Mesh     > & value) override;
         void field  (const char * name, std::shared_ptr< Material > & value) override;
         void field  (const char * name, std::shared_ptr< Model    > & value) override;
@@ -122,6 +139,9 @@ namespace engine
         void field  (const char * name, std::shared_ptr< Font     > & value) override;
         void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) override;
         void entity (const char * name, Entity & value) override;
+
+        bool old_field (const char * name, float     & value) override;
+        bool old_field (const char * name, glm::vec3 & value) override;
     };
 
     /// One field per line, with the vectors in a single one: short, and easy to compare in Git.

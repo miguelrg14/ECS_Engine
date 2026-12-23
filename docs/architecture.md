@@ -366,7 +366,7 @@ Loading a scene destroys every entity, so undo, redo and stop wait for the start
 
 **Sound.** `Mixer` adds up the voices that are playing (volume, pitch, loop, position) and knows nothing about the sound card, so its tests run without one. `Audio` connects it to SDL, which asks for samples from its own thread. `Audio_Source` is for what repeats and `Script::play_sound` for what happens once. Volumes are interpolated along each block because a jump is heard as a click. `tools/make_sounds.js` generates all the sounds of the demo.
 
-**Particles.** A `Particle_Emitter` keeps its own particles in world space. They are drawn in one instanced call, inside the HDR image and before the tone mapping. The same blending adds light (sparks) or covers (dust) depending on the alpha of each one, so they need no sorting by type. Dust is not sorted by depth.
+**Particles.** A `Particle_Emitter` keeps its own particles in world space. They are drawn in one instanced call, inside the HDR image and before the tone mapping. The same blending adds light (sparks) or covers (dust) depending on the alpha of each one, so they need no sorting by type. Dust is not sorted by depth. The size and the colour of a particle along its life are a `Curve` and a `Gradient` (see below); emitters with more than 64 particles read them from a table of 65 values made once in each frame. Scenes and prefabs with the older fields (`size_start`, `size_end`, `color_start`, `color_end`) are still read.
 
 **Gamepad.** `Input` has the sticks, triggers and buttons of the first pad, which can be connected at any moment.
 
@@ -641,6 +641,16 @@ The asset browser creates, copies, moves and deletes files. What decides the nam
 - **The keys follow the focus.** `Delete`, `Ctrl+C`, `Ctrl+V`, `Ctrl+D` and `Ctrl+A` act on files only when the assets window had the focus in the last frame, and never while a text is written or a popup is open.
 - **Files from Windows** arrive as SDL events and are added to the folder under the mouse, or to the open one. Not while the game is playing.
 
+### Curves and gradients
+`core/Curve` is a line of keys joined by cubic Hermite pieces (smooth, straight, step or with free tangents). `core/Gradient` has colour stops, mixed in linear space, and opacity stops of their own. Both are plain values: the JSON archives, undo, prefabs and the console treat them like any other field.
+
+The inspector draws them small and opens an editor in a popup, with presets. While the popup is open, `Ctrl+Z` and `Delete` act on what is in it, and a step to undo ends when the mouse is released, not when the popup closes. With several objects selected that differ, the popup says so, and the first change gives all of them the same value.
+
+### Materials
+The `Material` window shows one material of the library on a sphere, a cube, a plane, a cylinder or the mesh of the selected object, under a light of its own or the one of the scene. The preview has a second `Renderer`, with a tiny shadow map and no timers in the profiler, so the material looks as it does in the game.
+
+Changes to a material are part of undo, like the ones of the scene. Deleting one is not: a dialog asks which material takes its place, then the files that had it are rewritten, the library is saved and the old name is recorded in `moved.json`. The library keeps at least one material.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
@@ -710,5 +720,8 @@ The asset browser creates, copies, moves and deletes files. What decides the nam
 | `systems/Ui_System` | `Ui_System.hpp/.cpp` | Mouse, keyboard and gamepad on it. |
 | `components/Ui_Components`, `events/Ui_Events` | | Canvas, elements, buttons, and what they publish. |
 | `editor/Ui_Handles` | `Ui_Handles.hpp/.cpp` | Frame to move an element and change its size. |
+| `core/Color`, `core/Curve`, `core/Gradient` | `.hpp/.cpp` | Colour spaces, and values that change along a line. |
+| `editor/Curve_Editor` | `.hpp/.cpp` | The popups that edit curves and gradients. |
+| `editor/Material_View`, `editor/Material_Preview` | `.hpp/.cpp` | The window of a material, its dialogs and its preview. |
 | `systems/Particle_System` | `Particle_System.hpp/.cpp` | Moves and draws the particles of every `Particle_Emitter`. |
 | `Game` | `main.cpp`, `Demo_Scene`, `Game_Events.hpp`, `Game_Components.hpp`, `scripts/` | Builds the level and handles global keys; the game itself is scripts, components and events. |

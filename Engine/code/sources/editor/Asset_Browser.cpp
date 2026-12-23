@@ -853,6 +853,8 @@ namespace engine
                 services.editor.place_and_select (asset);
                 break;
 
+            case Asset_Type::material: workspace.show_material (asset.path); break;
+
             default: break;
         }
     }

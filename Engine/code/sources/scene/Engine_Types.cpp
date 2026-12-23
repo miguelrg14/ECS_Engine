@@ -161,14 +161,31 @@ namespace engine
         archive.field ("radius",            emitter.radius           );
         archive.field ("gravity",           emitter.gravity          );
         archive.field ("drag",              emitter.drag             );
-        archive.field ("size_start",        emitter.size_start       );
-        archive.field ("size_end",          emitter.size_end         );
-        archive.color ("color_start",       emitter.color_start      );
-        archive.color ("color_end",         emitter.color_end        );
+        archive.field ("size",              emitter.size             );
+        archive.field ("color",             emitter.color            );
         archive.field ("opacity",           emitter.opacity          );
         archive.field ("brightness",        emitter.brightness       );
         archive.field ("glow",              emitter.glow             );
         archive.field ("destroy_when_done", emitter.destroy_when_done);
+
+        // Files from before there were curves have a first and a last value. Both are asked for: a copy of
+        // a prefab may have changed only one, and keeps the other.
+
+        float size_start = emitter.size.get_keys ().front ().value;
+        float size_end   = emitter.size.get_keys ().back  ().value;
+
+        const bool had_size_start = archive.old_field ("size_start", size_start);
+        const bool had_size_end   = archive.old_field ("size_end",   size_end  );
+
+        if (had_size_start || had_size_end) emitter.size.set_ends (size_start, size_end);
+
+        glm::vec3 color_start = emitter.color.get_colors ().front ().color;
+        glm::vec3 color_end   = emitter.color.get_colors ().back  ().color;
+
+        const bool had_color_start = archive.old_field ("color_start", color_start);
+        const bool had_color_end   = archive.old_field ("color_end",   color_end  );
+
+        if (had_color_start || had_color_end) emitter.color.set_end_colors (color_start, color_end);
     }
 
     static void reflect (Archive & archive, Environment_Component & component)

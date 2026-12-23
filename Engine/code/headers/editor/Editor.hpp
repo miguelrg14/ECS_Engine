@@ -252,6 +252,10 @@ namespace engine
         bool create_scene_file (const std::string & path);
         void rename_material (const std::string & from, const std::string & to, std::function< void () > then = {});
 
+        /// Out of the library. What used them, in the scene, in the files and in the steps to undo, has
+        /// `replacement` now. It cannot be undone.
+        void remove_materials (std::vector< std::string > names, const std::string & replacement, std::function< void () > then = {});
+
         Gizmo & get_gizmo        ()       { return gizmo; }
         float & get_camera_speed ()       { return camera.speed; }
         bool  & get_show_labels  ()       { return show_labels; }
@@ -290,8 +294,10 @@ namespace engine
         /// What is under the mouse, and where. Without an entity, the point is on the ground.
         std::pair< Entity, glm::vec3 > find_under_mouse () const;
 
-        /// Changes the text of the scene that is open and of every step, and loads it again.
-        void change_texts (const std::function< std::string (const std::string &) > & change);
+        /// Changes the text of the scene that is open and of every step, and loads it again. The library of
+        /// materials of each one receives `change_library`, or the same change.
+        using Text_Change = std::function< std::string (const std::string &) >;
+        void change_texts (const Text_Change & change, const Text_Change & change_library = {});
 
         Snapshot take_snapshot () const;
         void     restore       (const Snapshot & snapshot);
