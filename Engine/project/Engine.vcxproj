@@ -175,6 +175,10 @@
     <ClInclude Include="..\code\sources\editor\Project_View.hpp" />
     <ClInclude Include="..\code\sources\editor\Fuzzy_Search.hpp" />
     <ClInclude Include="..\code\sources\editor\Palette_View.hpp" />
+    <ClInclude Include="..\code\sources\editor\Theme_Library.hpp" />
+    <ClInclude Include="..\code\sources\editor\Layout_Text.hpp" />
+    <ClInclude Include="..\code\sources\editor\Preferences_View.hpp" />
+    <ClInclude Include="..\code\sources\editor\Notices.hpp" />
     <ClInclude Include="..\code\headers\ui\Font.hpp" />
     <ClInclude Include="..\code\headers\ui\Ui_Layout.hpp" />
     <ClInclude Include="..\code\headers\ui\Ui_Renderer.hpp" />
@@ -279,6 +283,10 @@
     <ClCompile Include="..\code\sources\editor\Scene_Folders.cpp" />
     <ClCompile Include="..\code\sources\editor\Asset_Browser_Menus.cpp" />
     <ClCompile Include="..\code\sources\editor\Asset_Files.cpp" />
+    <ClCompile Include="..\code\sources\editor\Theme_Library.cpp" />
+    <ClCompile Include="..\code\sources\editor\Layout_Text.cpp" />
+    <ClCompile Include="..\code\sources\editor\Preferences_View.cpp" />
+    <ClCompile Include="..\code\sources\editor\Notices.cpp" />
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp" />
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp" />
     <ClCompile Include="..\code\sources\audio\Audio.cpp" />

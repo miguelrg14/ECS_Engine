@@ -43,6 +43,8 @@ TEST (text_can_be_read_in_every_theme)
             CHECK (compute_contrast (tint, theme.window) >= 3.f);                       // icons
             CHECK (compute_contrast (choose_text_color (tint), tint) >= 4.5f);          // text over them
         }
+
+        CHECK (find_problems (theme).empty ());
     }
 }
 
@@ -57,6 +59,136 @@ TEST (menus_can_be_read_over_the_gradient)
         for (const float place : { 0.f, 0.05f, 0.1f, 0.15f, 0.2f }) CHECK (compute_contrast (front, theme.along_gradient (place)) >= 4.5f);
 
         CHECK (compute_contrast (choose_text_color (theme.gradient[2]), theme.along_gradient (0.97f)) >= 4.5f);
+        CHECK (find_problems (theme).empty ());
+    }
+}
+
+TEST (a_theme_goes_to_text_and_back)
+{
+    for (const Theme & theme : get_themes ())
+    {
+        const Theme read = theme_from_text (to_text (theme));
+
+        CHECK (read.name == theme.name);
+        CHECK (to_text (read) == to_text (theme));
+        CHECK (glm::distance (read.accent, theme.accent) < 0.003f);
+        CHECK (glm::distance (read.gradient[2], theme.gradient[2]) < 0.003f);
+        CHECK (glm::distance (read.tints[7], theme.tints[7]) < 0.003f);
+    }
+
+    // What is missing comes from a theme of the same kind.
+
+    CHECK (to_text (theme_from_text (R"({ "name": "Genesis" })")) == to_text (get_themes ()[0]));
+    CHECK (theme_from_text (R"({ "window": "#FAFAFA" })").is_light ());
+    CHECK (!theme_from_text (R"({ "window": "#101010" })").is_light ());
+}
+
+TEST (a_theme_with_mistakes_is_rejected)
+{
+    for (const char * text : { "", "not a theme", "[1, 2]", R"({ "text": "red" })", R"({ "text": "#12345" })", R"({ "text": 7 })",
+                               R"({ "gradient": "#000000" })", R"({ "tints": [ "#000000" ] })" })
+    {
+        bool thrown = false;
+
+        try                              { theme_from_text (text); }
+        catch (const std::exception & )  { thrown = true; }
+
+        CHECK (thrown);
+    }
+}
+
+TEST (a_theme_made_from_any_colour_can_be_read)
+{
+    const auto color_of = [] (float hue, float saturation, float value)
+    {
+        const auto channel = [&] (float shift)
+        {
+            const float place = std::fmod (hue / 60.f + shift, 6.f);
+            return value - value * saturation * std::max (0.f, std::min ({ place, 4.f - place, 1.f }));
+        };
+
+        return glm::vec3(channel (5.f), channel (3.f), channel (1.f));
+    };
+
+    for (int hue = 0; hue < 360; hue += 15)
+    {
+        for (const float saturation : { 0.f, 0.35f, 0.7f, 1.f })
+        {
+            for (const float value : { 0.f, 0.35f, 0.7f, 1.f })
+            {
+                for (const bool light : { false, true })
+                {
+                    const Theme theme = make_theme ("Made", color_of (float(hue), saturation, value), light);
+
+                    CHECK (find_problems (theme).empty ());
+                    CHECK (theme.is_light () == light);
+                    CHECK (find_problems (theme_from_text (to_text (theme))).empty ());       // after saving it too
+                }
+            }
+        }
+    }
+}
+
+TEST (fixing_the_contrast_always_works)
+{
+    const auto all = [] (const glm::vec3 & color)
+    {
+        Theme theme;
+
+        theme.name = "Flat";
+        theme.deep = theme.window = theme.raised = theme.text = theme.dim = theme.accent = color;
+        theme.gradient.fill (color);
+        theme.tints.fill (color);
+
+        return theme;
+    };
+
+    for (const glm::vec3 & color : { glm::vec3(0.f), glm::vec3(1.f), glm::vec3(0.5f), glm::vec3(0.45f, 0.46f, 0.47f), glm::vec3(1.f, 0.f, 0.f) })
+    {
+        const Theme fixed = fix_contrast (all (color));
+
+        CHECK (find_problems (fixed).empty ());
+        CHECK (fixed.name == "Flat");
+    }
+
+    Theme middle  = get_themes ()[0];
+    middle.window = glm::vec3(0.46f);                               // no text reaches 7 over it
+
+    CHECK (!find_problems (middle).empty ());
+    CHECK (find_problems (fix_contrast (middle)).empty ());
+}
+
+TEST (a_theme_that_is_right_is_not_touched)
+{
+    for (const Theme & theme : get_themes ())
+    {
+        const Theme fixed = fix_contrast (theme);
+
+        CHECK (fixed.text == theme.text);
+        CHECK (fixed.window == theme.window);
+        CHECK (fixed.gradient == theme.gradient);
+        CHECK (fixed.tints == theme.tints);
+    }
+}
+
+TEST (every_built_in_theme_has_tints_of_its_own)
+{
+    const auto & themes = get_themes ();
+
+    CHECK (themes.size () == 7u);
+    CHECK (themes[0].name == "Genesis" && themes[1].name == "Lagoon" && themes[2].name == "Aurora");
+
+    for (std::size_t a = 0; a < themes.size (); ++a)
+    {
+        for (std::size_t b = a + 1; b < themes.size (); ++b) CHECK (themes[a].tints != themes[b].tints);
+
+        // Red, green and blue mark the axes: they have to be told apart at once.
+
+        const glm::vec3 & red = themes[a].get (Tint::red), & green = themes[a].get (Tint::green), & blue = themes[a].get (Tint::blue);
+
+        CHECK (red.r > red.g && red.r > red.b);
+        CHECK (green.g > green.r && green.g > green.b);
+        CHECK (blue.b > blue.r && blue.b > blue.g);
     }
 }
 

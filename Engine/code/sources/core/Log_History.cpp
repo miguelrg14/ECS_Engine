@@ -35,10 +35,11 @@ namespace engine
         if (!entries.empty () && entries.back ().level == level && entries.back ().text == text)
         {
             ++entries.back ().count;
+            entries.back ().version = version;
             return;
         }
 
-        entries.push_back ({ level, text });
+        entries.push_back ({ level, text, 1, version });
         if (entries.size () > max_entries) entries.pop_front ();
     }
 

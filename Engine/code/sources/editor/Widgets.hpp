@@ -22,12 +22,23 @@ namespace engine::ui
 
     // ---- Style
 
-    const Theme & theme     ();
-    std::size_t   get_theme ();                                         // its place in get_themes ()
+    const Theme & theme ();
 
-    /// Between frames. `scale` is the size the user wants for everything, 1 is the normal one.
-    /// `screen_scale` is the one of the monitor.
-    void set_style  (std::size_t theme_index, float scale, float screen_scale);
+    /// What the user chooses besides the colours, and the scale of the monitor.
+    struct Style_Options
+    {
+        float scale        = 1.f;                           // of everything
+        float corners      = 1.f;                           // how round, 0 is square
+        float spacing      = 1.f;                           // how much air
+        float screen_scale = 1.f;
+        bool  less_motion  = false;
+    };
+
+    /// Between frames.
+    void set_style (const Theme & theme, const Style_Options & options);
+
+    bool  has_less_motion ();
+    float roundness       ();                               // of the options, for what is drawn by hand
 
     /// Once, after creating the context of ImGui. The fonts are the ones of Windows; without them, the one of ImGui.
     void load_fonts ();

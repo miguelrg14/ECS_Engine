@@ -51,4 +51,28 @@ namespace engine
     /// Black or white, the one that is read better on that colour.
     glm::vec3 choose_text_color (const glm::vec3 & background);
 
+    // ---- Themes of the user
+
+    /// Something of a theme that cannot be read well, in words for who is making it.
+    struct Theme_Problem
+    {
+        std::string text;
+        float       contrast;                               // what it has
+        float       needed;
+    };
+
+    /// As the file of a theme: the colours as "#RRGGBB".
+    std::string to_text (const Theme & theme);
+
+    /// Throws if it is not a theme. What is missing comes from Genesis, or from Candy if the window is light.
+    Theme theme_from_text (const std::string & text);
+
+    /// A whole theme around one colour. Its text can always be read.
+    Theme make_theme (const std::string & name, const glm::vec3 & color, bool light);
+
+    std::vector< Theme_Problem > find_problems (const Theme & theme);
+
+    /// The nearest theme with no problems. One that has none is not touched.
+    Theme fix_contrast (Theme theme);
+
 }

@@ -467,7 +467,7 @@ Until here the tools were windows floating over the game. Now the game is one mo
 
 **Who has the keys.** The events reach Dear ImGui first. With the editor visible, the game gets the keyboard only while the scene window has the focus and nobody is writing, and the mouse only while it is over the scene. Pressing Play gives the focus to the scene.
 
-**A language for the eyes.** There are eight tints, and each kind of thing always has the same one: lights are yellow, cameras violet, meshes blue, in the hierarchy, in the inspector, in the assets and over the scene (`Look`). A theme is a small table: backgrounds, text, a gradient and the eight tints. The tests compute the contrast of each combination as the WCAG guidelines define it, so a new theme that cannot be read does not build.
+**A language for the eyes.** There are eight tints, and each kind of thing always has the same one: lights are yellow, cameras violet, meshes blue, in the hierarchy, in the inspector, in the assets and over the scene (`Look`). A theme is a small table: backgrounds, text, a gradient and the eight tints, tuned to each theme with the same meaning in all of them. The tests compute the contrast of each combination as the WCAG guidelines define it, so a built-in theme that cannot be read does not build.
 
 **Icons without images.** An icon is a line of text such as `"f 4 2.5 13.5 8 4 13.5"`: a letter for the shape and its coordinates in a square of 16. They need no texture or font, and are sharp at any size.
 
@@ -475,7 +475,7 @@ Until here the tools were windows floating over the game. Now the game is one mo
 
 **Large scenes.** The hierarchy makes a flat list of the visible rows and draws only the ones that fit in the window.
 
-**What is remembered.** `editor.ini`, next to the assets folder, keeps the place of each window, the theme and the size of the text. Without the file, the first layout is *Classic*.
+**What is remembered.** `editor.ini`, next to the assets folder, keeps the place of each window and which ones are open. Without the file, the first layout is *Classic*. The theme and the size belong to the person (see phase 23).
 
 **Losing work.** Opening a scene, starting a new one and closing the window go through `Workspace::protect_changes`: if something is not saved, it asks. A new scene has no file until it gets a name.
 
@@ -596,6 +596,18 @@ Everything that the editor can be asked to do is an `Action`: an id, a name, an 
 ### Files of the user
 Keys and preferences belong to the person, not to the project: they are in `%APPDATA%/Genesis Engine`, or in the folder of the variable `GENESIS_USER`. A file is written whole with another name and then takes the place of the old one, so an error in the middle does not break it. A finished game never touches this folder.
 
+### Themes of the user
+`make_theme` builds a whole theme, dark or light, from one colour: backgrounds, gradient, accent and the eight tints in OKLCH, so that all of them look equally light. `find_problems` says in plain words what cannot be read, and `fix_contrast` moves colours a little at a time until it can. `Theme_Library` keeps the built-in themes and one JSON file for each of the user in `themes/`, and a file with a mistake is reported and left out. While a theme that cannot be read is edited, the editor is shown with its text put right, so there is always a way back.
+
+### Preferences
+One window (`Preferences_View`, `Ctrl+,`) with four pages: appearance, your theme, keys and layouts. It only asks `Workspace` to change things, which applies them between frames, because a style or a layout cannot change in the middle of one. An `editor.ini` of an older version, with `Theme=` and `Size=`, is read once if there are no preferences yet.
+
+### Layouts of the user
+A layout with a name is the text that Dear ImGui writes for its windows and docks, in `layouts/`. `find_layout_problem` checks it before it is loaded, and a broken one changes nothing and says why. It keeps `Screen=`, so it is resized on a screen with another scale.
+
+### Notices
+`Notices` shows up to four small messages in a corner: what was done (saved, files added or recycled, the game built) and the warnings and errors written while the console is not on the screen. The same message again only counts. `Log_History` gives each entry the version in which it was written, so each one is announced once.
+
 ### Sharp on any screen
 `Genesis_Engine.manifest` tells Windows that the program is DPI aware (per monitor), so Windows does not stretch its picture. Window, mouse and drawable are then measured in the same real pixels. A manifest works before any code runs, and an exported game is a copy of the same program. `SDL_HINT_WINDOWS_DPI_SCALING` must stay off: it would give points and pixels different sizes again.
 
@@ -682,6 +694,9 @@ The asset browser creates, copies, moves and deletes files. What decides the nam
 | `editor/Scene_Folders` | `Scene_Folders.hpp/.cpp` | What the folders of the hierarchy do: moving, removing, marks and kinds. |
 | `editor/Workspace` | `Scene_View`, `Hierarchy_View`, `Inspector_View`, `World_View`, `Stats_View`, `Console_View`, `Profiler_View`, `Asset_Browser` | Main window of the editor and what is docked in it. |
 | `editor/Theme`, `Icons`, `Widgets`, `Look` | | Colours, icons, widgets, and which ones each kind of thing has. |
+| `editor/Theme_Library`, `Layout_Text` | | Themes of the user as files, and the check of a saved layout. |
+| `editor/Preferences_View`, `Notices` | | Window of preferences, and the messages in the corner. |
+| `editor/Actions`, `Palette_View`, `Preferences`, `User_Files` | | Commands and their keys, the palette, and what is kept for each person. |
 | `editor/Thumbnails`, `Asset_List`, `Asset_Drag` | | Images of the assets, the list of files, and dragging them. |
 | `editor/Asset_Files` | `Asset_Files.hpp/.cpp` | Entries of a folder, sorting, names, copies and the history of folders, without a window. |
 | `core/Profiler`, `renderer/Gpu_Timer` | | Time of each thread and of the graphics card. |

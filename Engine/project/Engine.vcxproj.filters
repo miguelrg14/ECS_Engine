@@ -453,6 +453,18 @@
     <ClInclude Include="..\code\sources\editor\Palette_View.hpp">
       <Filter>code\sources\editor</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Theme_Library.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Layout_Text.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Preferences_View.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Notices.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\ui\Font.hpp">
       <Filter>code\headers\ui</Filter>
     </ClInclude>
@@ -708,6 +720,18 @@
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\editor\Asset_Files.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Theme_Library.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Layout_Text.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Preferences_View.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Notices.cpp">
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp">

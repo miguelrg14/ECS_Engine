@@ -30,6 +30,7 @@ namespace engine
             Level       level;
             std::string text;
             unsigned    count = 1;              // times in a row
+            std::uint64_t version = 0;          // of the last time it was written
         };
 
     private:

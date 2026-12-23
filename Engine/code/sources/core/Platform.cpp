@@ -68,6 +68,54 @@ namespace engine::platform
             return value;
         }
 
+        /// The window of the system to open files. `how_many` is FOS_ALLOWMULTISELECT or 0.
+        std::vector< std::filesystem::path > open_dialog (const std::string & title, const std::string & kind, const std::vector< std::string > & extensions, DWORD how_many)
+        {
+            // Another part of the program may have started COM already, even in the other mode.
+            const HRESULT started = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+
+            std::vector< std::filesystem::path > files;
+
+            {
+                Com< IFileOpenDialog > dialog;
+                Com< IShellItemArray > items;
+
+                std::wstring patterns;
+                for (const std::string & extension : extensions) patterns += (patterns.empty () ? L"*" : L";*") + from_utf8 (extension).wstring ();
+
+                const std::wstring      name = from_utf8 (kind).wstring ();
+                const COMDLG_FILTERSPEC filter { name.c_str (), patterns.c_str () };
+
+                FILEOPENDIALOGOPTIONS options = 0;
+                DWORD                 count   = 0;
+
+                if (SUCCEEDED (CoCreateInstance (CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS (dialog.address ())))
+                 && SUCCEEDED (dialog->GetOptions   (&options))
+                 && SUCCEEDED (dialog->SetOptions   (options | how_many | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR))
+                 && SUCCEEDED (dialog->SetTitle     (from_utf8 (title).c_str ()))
+                 && SUCCEEDED (dialog->SetFileTypes (1, &filter))
+                 && SUCCEEDED (dialog->Show         (GetActiveWindow ()))
+                 && SUCCEEDED (dialog->GetResults   (items.address ()))
+                 && SUCCEEDED (items->GetCount      (&count)))
+                {
+                    for (DWORD i = 0; i < count; ++i)
+                    {
+                        Com< IShellItem > item;
+                        PWSTR             path = nullptr;
+
+                        if (SUCCEEDED (items->GetItemAt (i, item.address ())) && SUCCEEDED (item->GetDisplayName (SIGDN_FILESYSPATH, &path)))
+                        {
+                            files.emplace_back (path);
+                            CoTaskMemFree (path);
+                        }
+                    }
+                }
+            }
+
+            if (SUCCEEDED (started)) CoUninitialize ();
+
+            return files;
+        }
     }
 
     std::filesystem::path get_user_folder ()
@@ -169,50 +217,55 @@ namespace engine::platform
 
     std::vector< std::filesystem::path > pick_files (const std::string & title, const std::string & kind, const std::vector< std::string > & extensions)
     {
+        return open_dialog (title, kind, extensions, FOS_ALLOWMULTISELECT);
+    }
+
+    std::optional< std::filesystem::path > pick_file_to_open (const std::string & title, const std::string & kind, const std::string & extension)
+    {
+        const auto files = open_dialog (title, kind, { extension }, 0);
+
+        if (files.empty ()) return std::nullopt;
+
+        return files.front ();
+    }
+
+    std::optional< std::filesystem::path > pick_file_to_save (const std::string & title, const std::string & name, const std::string & kind, const std::string & extension)
+    {
         // Another part of the program may have started COM already, even in the other mode.
         const HRESULT started = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
-        std::vector< std::filesystem::path > files;
+        std::optional< std::filesystem::path > file;
 
         {
-            Com< IFileOpenDialog > dialog;
-            Com< IShellItemArray > items;
+            Com< IFileSaveDialog > dialog;
+            Com< IShellItem      > item;
 
-            std::wstring patterns;
-            for (const std::string & extension : extensions) patterns += (patterns.empty () ? L"*" : L";*") + from_utf8 (extension).wstring ();
-
-            const std::wstring      name = from_utf8 (kind).wstring ();
-            const COMDLG_FILTERSPEC filter { name.c_str (), patterns.c_str () };
+            const std::wstring      description = from_utf8 (kind).wstring ();
+            const std::wstring      pattern     = L"*" + from_utf8 (extension).wstring ();
+            const COMDLG_FILTERSPEC filter { description.c_str (), pattern.c_str () };
 
             FILEOPENDIALOGOPTIONS options = 0;
-            DWORD                 count   = 0;
+            PWSTR                 path    = nullptr;
 
-            if (SUCCEEDED (CoCreateInstance (CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS (dialog.address ())))
-             && SUCCEEDED (dialog->GetOptions   (&options))
-             && SUCCEEDED (dialog->SetOptions   (options | FOS_ALLOWMULTISELECT | FOS_FILEMUSTEXIST | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR))
-             && SUCCEEDED (dialog->SetTitle     (from_utf8 (title).c_str ()))
-             && SUCCEEDED (dialog->SetFileTypes (1, &filter))
-             && SUCCEEDED (dialog->Show         (GetActiveWindow ()))
-             && SUCCEEDED (dialog->GetResults   (items.address ()))
-             && SUCCEEDED (items->GetCount      (&count)))
+            if (SUCCEEDED (CoCreateInstance (CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS (dialog.address ())))
+             && SUCCEEDED (dialog->GetOptions          (&options))
+             && SUCCEEDED (dialog->SetOptions          (options | FOS_OVERWRITEPROMPT | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR))
+             && SUCCEEDED (dialog->SetTitle            (from_utf8 (title).c_str ()))
+             && SUCCEEDED (dialog->SetFileTypes        (1, &filter))
+             && SUCCEEDED (dialog->SetDefaultExtension (pattern.c_str () + 2))          // without "*."
+             && SUCCEEDED (dialog->SetFileName         (from_utf8 (name).c_str ()))
+             && SUCCEEDED (dialog->Show                (GetActiveWindow ()))
+             && SUCCEEDED (dialog->GetResult           (item.address ()))
+             && SUCCEEDED (item->GetDisplayName (SIGDN_FILESYSPATH, &path)))
             {
-                for (DWORD i = 0; i < count; ++i)
-                {
-                    Com< IShellItem > item;
-                    PWSTR             path = nullptr;
-
-                    if (SUCCEEDED (items->GetItemAt (i, item.address ())) && SUCCEEDED (item->GetDisplayName (SIGDN_FILESYSPATH, &path)))
-                    {
-                        files.emplace_back (path);
-                        CoTaskMemFree (path);
-                    }
-                }
+                file = path;
+                CoTaskMemFree (path);
             }
         }
 
         if (SUCCEEDED (started)) CoUninitialize ();
 
-        return files;
+        return file;
     }
 
     void show_file (const std::filesystem::path & file)

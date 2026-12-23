@@ -25,9 +25,17 @@ namespace engine::ui
     namespace
     {
 
-        std::size_t current_theme = 0;
-        ImFont    * bold_font     = nullptr;
-        ImFont    * mono_font     = nullptr;
+        ImFont * bold_font = nullptr;
+        ImFont * mono_font = nullptr;
+
+        Style_Options current_options;
+
+        /// Inside a function: the themes may not be built yet when the variables of this file are.
+        Theme & current_theme ()
+        {
+            static Theme chosen = get_themes ().front ();
+            return chosen;
+        }
 
         /// `amount` of `b` over `a`.
         glm::vec3 blend (const glm::vec3 & a, const glm::vec3 & b, float amount) { return glm::mix (a, b, amount); }
@@ -53,8 +61,10 @@ namespace engine::ui
     // ------------------------------------------------------------------------
     // Style
 
-    const Theme & theme     () { return get_themes ()[current_theme]; }
-    std::size_t   get_theme () { return current_theme; }
+    const Theme & theme () { return current_theme (); }
+
+    bool  has_less_motion () { return current_options.less_motion; }
+    float roundness       () { return current_options.corners; }
 
     ImFont * bold      () { return bold_font; }
     ImFont * monospace () { return mono_font; }
@@ -109,35 +119,38 @@ namespace engine::ui
         if (!mono_font) mono_font = normal;
     }
 
-    void set_style (std::size_t theme_index, float scale, float screen_scale)
+    void set_style (const Theme & given, const Style_Options & options)
     {
-        current_theme = std::min (theme_index, get_themes ().size () - 1);
+        current_theme ()  = given;
+        current_options   = options;
 
         const Theme & chosen = theme ();
 
         ImGuiStyle style;
 
         style.FontSizeBase             = 16.f;
-        style.FontScaleMain            = scale;
-        style.FontScaleDpi             = screen_scale;
+        style.FontScaleMain            = options.scale;
+        style.FontScaleDpi             = options.screen_scale;
 
-        style.WindowPadding            = { 10.f, 10.f };
-        style.FramePadding             = { 8.f, 5.f };
-        style.ItemSpacing              = { 8.f, 6.f };
-        style.ItemInnerSpacing         = { 6.f, 4.f };
-        style.CellPadding              = { 6.f, 4.f };
-        style.IndentSpacing            = 16.f;
+        const float air = options.spacing, round = options.corners;
+
+        style.WindowPadding            = { 10.f * air, 10.f * air };
+        style.FramePadding             = {  8.f * air,  5.f * air };
+        style.ItemSpacing              = {  8.f * air,  6.f * air };
+        style.ItemInnerSpacing         = {  6.f * air,  4.f * air };
+        style.CellPadding              = {  6.f * air,  4.f * air };
+        style.IndentSpacing            = 16.f * air;
         style.ScrollbarSize            = 11.f;
         style.GrabMinSize              = 10.f;
         style.DockingSeparatorSize     = 5.f;
 
-        style.WindowRounding           = 9.f;
-        style.ChildRounding            = 8.f;
-        style.FrameRounding            = 6.f;
-        style.PopupRounding            = 8.f;
-        style.ScrollbarRounding        = 9.f;
-        style.GrabRounding             = 6.f;
-        style.TabRounding              = 7.f;
+        style.WindowRounding           = 9.f * round;
+        style.ChildRounding            = 8.f * round;
+        style.FrameRounding            = 6.f * round;
+        style.PopupRounding            = 8.f * round;
+        style.ScrollbarRounding        = 9.f * round;
+        style.GrabRounding             = 6.f * round;
+        style.TabRounding              = 7.f * round;
 
         style.WindowBorderSize         = 1.f;
         style.ChildBorderSize          = 0.f;
@@ -219,7 +232,7 @@ namespace engine::ui
         set (ImGuiCol_NavWindowingDimBg,         chosen.deep, 0.5f);
         set (ImGuiCol_ModalWindowDimBg,          chosen.deep, 0.6f);
 
-        style.ScaleAllSizes (scale * screen_scale);
+        style.ScaleAllSizes (options.scale * options.screen_scale);
 
         // Windows outside the main one are windows of the system: they cannot have round corners.
         if (ImGui::GetIO ().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) style.Colors[ImGuiCol_WindowBg].w = 1.f;
@@ -325,7 +338,7 @@ namespace engine::ui
 
         // Every side is cut in parts of its own, so that the corners stay square.
 
-        const float time = float(std::fmod (ImGui::GetTime () * 0.15, 1.0));
+        const float time = current_options.less_motion ? 0.f : float(std::fmod (ImGui::GetTime () * 0.15, 1.0));
 
         float start = 0.f;
 
@@ -448,7 +461,10 @@ namespace engine::ui
         const ImVec2 corner = ImGui::GetCursorScreenPos ();
         const float  size   = em ();
 
-        draw_icon (*ImGui::GetWindowDrawList (), icon, { corner.x, corner.y + (ImGui::GetTextLineHeight () - size) * 0.5f }, size, color (tint));
+        // In a line with buttons or fields the text is lower than the cursor.
+        const float lower = ImGui::GetCurrentWindow ()->DC.CurrLineTextBaseOffset;
+
+        draw_icon (*ImGui::GetWindowDrawList (), icon, { corner.x, corner.y + lower + (ImGui::GetTextLineHeight () - size) * 0.5f }, size, color (tint));
 
         ImGui::Dummy    ({ size, ImGui::GetTextLineHeight () });
         ImGui::SameLine (0.f, em () * 0.4f);
@@ -468,7 +484,7 @@ namespace engine::ui
         const ImVec2 inside = ImGui::GetStyle ().FramePadding;
 
         ImGui::PushID       (id);
-        ImGui::PushStyleVar (ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight () * 0.5f);
+        ImGui::PushStyleVar (ImGuiStyleVar_FrameRounding, ImGui::GetFrameHeight () * 0.5f * std::min (current_options.corners, 1.f));
         ImGui::PushStyleVar (ImGuiStyleVar_FramePadding,  { inside.x + em () * 1.3f, inside.y });
 
         const bool changed = ImGui::InputTextWithHint ("##text", placeholder, text, size, ImGuiInputTextFlags_EscapeClearsAll);
@@ -526,7 +542,9 @@ namespace engine::ui
         // The knob slides.
 
         float & place = *ImGui::GetStateStorage ()->GetFloatRef (ImGui::GetID (label), value ? 1.f : 0.f);
-        place += ((value ? 1.f : 0.f) - place) * std::min (ImGui::GetIO ().DeltaTime * 14.f, 1.f);
+        const float speed = current_options.less_motion ? 1.f : std::min (ImGui::GetIO ().DeltaTime * 14.f, 1.f);
+
+        place += ((value ? 1.f : 0.f) - place) * speed;
 
         ImDrawList & list = *ImGui::GetWindowDrawList ();
 

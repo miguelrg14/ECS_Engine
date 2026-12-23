@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -34,8 +35,10 @@ namespace engine
     class Inspector_View;
     class Kernel;
     class Log_History;
+    class Notices;
     class Palette_View;
     class Physics_System;
+    class Preferences_View;
     class Profiler_View;
     struct Project;
     class Project_View;
@@ -46,6 +49,7 @@ namespace engine
     class Scene;
     class Scene_View;
     class Stats_View;
+    class Theme_Library;
     class Thumbnails;
     class Type_Registry;
     class Ui_System;
@@ -82,7 +86,8 @@ namespace engine
     /// between them. Each one can be moved, put with others as a tab, resized, closed, or taken out
     /// of the main window to another screen.
     ///
-    /// The places, the theme and the size of the text are kept in editor.ini, in the working folder.
+    /// The places of the windows are kept in editor.ini, in the working folder; the theme, the size
+    /// and the rest of what the user chooses, in the preferences, the same in every project.
     class Workspace
     {
     public:
@@ -115,18 +120,29 @@ namespace engine
         std::unique_ptr< Profiler_View  > profiler_view;
         std::unique_ptr< Project_View   > project_view;
         std::unique_ptr< Palette_View   > palette;
+        std::unique_ptr< Preferences_View > preferences_view;   // null in an exported game
+        std::unique_ptr< Notices >        notices;              // null in an exported game
+
+        std::vector< bool > recent_exists;                      // the folders of the recent projects, when the list opens
 
         std::array< bool, std::size_t(Panel::count) > open;
 
-        std::unique_ptr< User_Files > files;                    // null in an exported game
+        std::unique_ptr< User_Files >    files;                 // null in an exported game
+        std::unique_ptr< Theme_Library > themes;                // with them
+
+        std::optional< Theme > preview;                         // a theme that is being made
+
+        std::vector< std::string > own_layouts;                 // the files of "layouts", without their extension
+        std::string                next_layout_text;            // of one of them, to load before the next frame
+        std::string                layout_to_save;              // with this name, before the next frame
+
         Preferences preferences;
         float       save_timer          = 0.f;                  // until what changed is written
         bool        preferences_changed = false;
         bool        keys_changed        = false;
         bool        records_recent      = true;
 
-        std::size_t theme_index   = 0;
-        float       scale         = 1.f;
+        bool        reads_old_look = false;                     // theme and size of an editor.ini, without preferences
         float       screen_scale  = 1.f;               // the one the docked windows are sized for
         bool        style_changed = true;
 
@@ -147,12 +163,12 @@ namespace engine
         bool                     asks_name = false;
         bool                     asks_project = false;             // for the name of a new one
         std::string              problem;                          // that a dialog shows
-        std::string              written_game;                     // folder of the last game that was built
         char                     new_name[96] {};
 
         std::string   last_message;                             // of the log, in the status bar
         int           last_level  = 0;
-        std::uint64_t log_version = 0;
+        std::uint64_t log_version  = 0;
+        bool          console_seen = false;                 // its messages are on the screen
 
     public:
 
@@ -201,12 +217,30 @@ namespace engine
         void focus    (Panel panel);
 
         void set_layout (Layout layout) { next_layout = int(layout); }
-        void set_theme  (std::size_t index);
+
+        /// Layouts of the user: the places of the windows with a name. They are saved and loaded before the next frame.
+        void save_layout   (const std::string & name);
+        void load_layout   (const std::string & name);
+        void remove_layout (const std::string & name);
+        const std::vector< std::string > & get_own_layouts () const { return own_layouts; }
+        void set_theme  (const std::string & name);
         void set_scale  (float value);
+
+        /// The whole editor with these colours until another call without them.
+        void preview_theme (std::optional< Theme > theme);
 
         Preferences & get_preferences () { return preferences; }
 
-        /// After changing them: they are written a second later.
+        /// The window of the preferences, at the page of the theme that is wanted.
+        void open_preferences (int page = 0);
+
+        /// After the themes of the user change.
+        void themes_changed ();
+
+        /// A small message in a corner. `on_click` is what pressing it does; without it, the console opens.
+        void notify (Icon icon, Tint tint, std::string text, std::function< void () > on_click = {});
+
+        /// After changing them: the style is made again, and they are written a second later.
         void change_preferences ();
 
         /// Before initialize. A measurement does not count as a project that was opened.
@@ -219,6 +253,7 @@ namespace engine
 
         /// Another project is another process: this one ends when it has started.
         void open_project  ();
+        void open_project  (const std::string & folder);
         void new_project   ();
 
         /// Files dragged from Windows and dropped on a point of the desktop.
@@ -245,6 +280,9 @@ namespace engine
         void draw_status_bar ();
         void draw_layout_menu ();
         void draw_theme_menu ();
+        void draw_recent_menu ();
+        void read_log        (bool tools_visible);
+        void notify_saved    ();
         void play_full       ();
         void draw_dialogs    ();
         void draw_project_dialogs ();
@@ -253,6 +291,10 @@ namespace engine
         void add_actions     ();
         void load_user_files ();
         void flush_preferences ();
+        void refresh_own_actions ();
+        void apply_style     ();
+        void apply_layout_files ();
+        void list_layouts    ();
         void toggle_panel    (Panel panel);
 
         /// An item of a menu with everything from the action. `system_keys` is shown if it has none.

@@ -26,6 +26,12 @@ namespace engine::platform
     /// The window of the system to choose files with those extensions (".png"). Empty if the user cancels.
     std::vector< std::filesystem::path > pick_files (const std::string & title, const std::string & kind, const std::vector< std::string > & extensions);
 
+    /// The same for only one file.
+    std::optional< std::filesystem::path > pick_file_to_open (const std::string & title, const std::string & kind, const std::string & extension);
+
+    /// The window of the system to choose where to write a file, with a name to start from. It asks before replacing.
+    std::optional< std::filesystem::path > pick_file_to_save (const std::string & title, const std::string & name, const std::string & kind, const std::string & extension);
+
     /// Opens the file explorer in the folder of a file, with it selected.
     void show_file (const std::filesystem::path & file);
 

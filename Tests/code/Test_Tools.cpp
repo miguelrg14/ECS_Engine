@@ -236,6 +236,24 @@ TEST (log_history_groups_the_same_message)
     CHECK (history.get_entries ().back ().text == std::to_string (Log_History::max_entries + 9));
 }
 
+TEST (log_history_says_when_each_message_was_written)
+{
+    Log_History history;
+
+    history.add (Log_History::Level::error, "one");
+    history.add (Log_History::Level::info,  "two");
+
+    const std::uint64_t seen = history.get_version ();
+    const auto          before = history.get_entries ();
+
+    CHECK (before[0].version < before[1].version && before[1].version == seen);
+
+    history.add (Log_History::Level::info, "two");                              // again: it is new
+
+    CHECK (history.get_entries ()[1].version > seen);
+    CHECK (history.get_entries ()[0].version < seen);
+}
+
 TEST (log_history_receives_what_the_program_logs)
 {
     Log_History history;

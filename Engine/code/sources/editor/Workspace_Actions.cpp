@@ -7,7 +7,9 @@
 
 #include "Asset_Browser.hpp"
 #include "Hierarchy_View.hpp"
+#include "Notices.hpp"
 #include "Palette_View.hpp"
+#include "Theme_Library.hpp"
 #include "Widgets.hpp"
 #include "core/Kernel.hpp"
 #include "ecs/Registry.hpp"
@@ -166,6 +168,7 @@ namespace engine
         // View.
 
         add ("view.palette", "View", "Command palette", Icon::search, Tint::violet, "Ctrl+P", [this] { palette->open (); });
+        add ("view.preferences", "View", "Preferences", Icon::palette, Tint::pink, "Ctrl+Comma", [this] { open_preferences (); });
         add ("view.keys",  "View", "Keys and mouse", Icon::info, Tint::teal, "", [this] { shows_keys  = true; });
         add ("view.about", "View", "About",          Icon::cube, Tint::pink, "", [this] { shows_about = true; });
 
@@ -219,11 +222,11 @@ namespace engine
 
         for (std::size_t i = 0; i < get_themes ().size (); ++i)
         {
-            const std::string & name = get_themes ()[i].name;
-            const std::string   id   = "theme." + to_id (name);
+            const std::string name = get_themes ()[i].name;
+            const std::string id   = "theme." + to_id (name);
 
             add (id.c_str (), "Themes", "Theme: " + name, Icon::palette, Tint(i % tint_count), "",
-                 [this, i] { set_theme (i); }, {}, [this, i] { return theme_index == i; });
+                 [this, name] { set_theme (name); }, {}, [this, name] { return preferences.theme == name; });
         }
 
         // Create.
@@ -234,6 +237,48 @@ namespace engine
             const auto        object = create.object;
 
             add (id.c_str (), "Create", "Create " + to_id (create.name), create.icon, create.tint, "", [&editor, object] { editor.create (object); });
+        }
+    }
+
+    void Workspace::refresh_own_actions ()
+    {
+        services.actions.remove_group ("Your themes");
+
+        const auto & all = themes->get_all ();
+
+        for (std::size_t i = get_themes ().size (); i < all.size (); ++i)
+        {
+            const std::string name = all[i].name;
+
+            Action action;
+
+            action.id    = "own_theme." + name;
+            action.name  = "Theme: " + name;
+            action.group = "Your themes";
+            action.icon  = Icon::palette;
+            action.tint  = Tint(i % tint_count);
+            action.run   = [this, name] { set_theme (name); };
+            action.is_on = [this, name] { return preferences.theme == name; };
+
+            services.actions.add (std::move(action));
+        }
+
+        services.actions.remove_group ("Your layouts");
+
+        for (std::size_t i = 0; i < own_layouts.size (); ++i)
+        {
+            const std::string name = own_layouts[i];
+
+            Action action;
+
+            action.id    = "own_layout." + name;
+            action.name  = name + " layout";
+            action.group = "Your layouts";
+            action.icon  = Icon::star;
+            action.tint  = Tint(i % tint_count);
+            action.run   = [this, name] { load_layout (name); };
+
+            services.actions.add (std::move(action));
         }
     }
 
@@ -279,6 +324,10 @@ namespace engine
         }
 
         if (save_timer > 0.f && (save_timer -= delta_time) <= 0.f) flush_preferences ();
+
+        if (notices) notices->update (delta_time);
+
+        read_log (services.debug_ui.is_visible ());
     }
 
     void Workspace::item (const char * id, const char * label, const char * system_keys)

@@ -7,11 +7,15 @@
 #include "Console_View.hpp"
 #include "Hierarchy_View.hpp"
 #include "Inspector_View.hpp"
+#include "Layout_Text.hpp"
+#include "Notices.hpp"
 #include "Palette_View.hpp"
+#include "Preferences_View.hpp"
 #include "Profiler_View.hpp"
 #include "Project_View.hpp"
 #include "Scene_View.hpp"
 #include "Stats_View.hpp"
+#include "Theme_Library.hpp"
 #include "Thumbnails.hpp"
 #include "Widgets.hpp"
 #include "World_View.hpp"
@@ -147,9 +151,14 @@ namespace engine
             load_user_files ();
         }
 
+        if (files)  notices          = std::make_unique< Notices >();
+        if (themes) preferences_view = std::make_unique< Preferences_View >(services, *this, *themes);
+
         // Now, and not in the first frame, which would have the colours of another theme.
         // A file without Screen= was saved at 100 %.
         if (const char * file = ImGui::GetIO ().IniFilename) ImGui::LoadIniSettingsFromDisk (file);
+
+        reads_old_look = false;
 
         ui::load_fonts ();
     }
@@ -158,6 +167,8 @@ namespace engine
 
     void Workspace::begin_frame ()
     {
+        apply_layout_files ();                  // first: a loaded one may be of another scale
+
         const float now = services.window.get_screen_scale ();
 
         if (!style_changed && now == screen_scale) return;
@@ -167,7 +178,20 @@ namespace engine
 
         screen_scale  = now;
         style_changed = false;
-        ui::set_style (theme_index, scale, screen_scale);
+        apply_style ();
+    }
+
+    void Workspace::apply_style ()
+    {
+        ui::Style_Options options;
+
+        options.scale        = preferences.scale;
+        options.corners      = preferences.corners;
+        options.spacing      = preferences.spacing;
+        options.less_motion  = preferences.less_motion;
+        options.screen_scale = screen_scale;
+
+        ui::set_style (preview ? *preview : themes ? themes->find (preferences.theme) : get_themes ().front (), options);
     }
 
     void Workspace::draw (float delta_time)
@@ -195,6 +219,8 @@ namespace engine
             if (next_layout < 0 && (!node || !node->IsSplitNode ())) next_layout = int(Layout::classic);
             layout_checked = true;
         }
+
+        console_seen = false;
 
         if (next_layout >= 0) build_layout (dock, Layout(std::exchange (next_layout, -1)));
 
@@ -225,7 +251,11 @@ namespace engine
                 case Panel::project:   project_view  ->draw (shown (panel)); break;
 
                 case Panel::console:
-                    if (ui::begin_panel (panels[i].name, panels[i].icon, panels[i].tint, &open[i])) console_view->draw (std::exchange (just_opened, false));
+                    if (ui::begin_panel (panels[i].name, panels[i].icon, panels[i].tint, &open[i]))
+                    {
+                        console_view->draw (std::exchange (just_opened, false));
+                        console_seen = true;                // not only open: it may be behind another tab
+                    }
                     console_focused = ImGui::IsWindowFocused (ImGuiFocusedFlags_RootAndChildWindows);
                     ui::end_panel ();
                     break;
@@ -245,6 +275,9 @@ namespace engine
         draw_project_dialogs ();
         draw_keys    ();
         draw_about   ();
+        if (preferences_view) preferences_view->draw ();
+        if (notices && notices->draw (ui::has_less_motion ())) focus (Panel::console);
+
         palette->draw ();
     }
 
@@ -312,20 +345,143 @@ namespace engine
         panel_to_focus = int(panel);
     }
 
-    void Workspace::set_theme (std::size_t index)
+    void Workspace::set_theme (const std::string & name)
     {
-        theme_index   = std::min (index, get_themes ().size () - 1);
-        style_changed = true;
+        preferences.theme = name;
+        preview.reset ();
         change_preferences ();
-        ImGui::MarkIniSettingsDirty ();
     }
 
     void Workspace::set_scale (float value)
     {
-        scale         = std::clamp (value, 0.7f, 2.f);
-        style_changed = true;
+        preferences.scale = std::clamp (value, 0.7f, 2.f);
         change_preferences ();
-        ImGui::MarkIniSettingsDirty ();
+    }
+
+    // ------------------------------------------------------------------------
+    // Layouts of the user
+
+    void Workspace::save_layout (const std::string & name)
+    {
+        if (files && !name.empty ()) layout_to_save = to_file_name (name);
+    }
+
+    void Workspace::load_layout (const std::string & name)
+    {
+        if (!files) return;
+
+        const auto text = files->read ("layouts/" + name + ".ini");
+
+        const std::string wrong = text ? find_layout_problem (*text) : "the file is not there";
+
+        if (!wrong.empty ()) { log_warning ("Layouts: %s cannot be loaded: %s", name.c_str (), wrong.c_str ()); return; }
+
+        next_layout_text = *text;
+    }
+
+    void Workspace::remove_layout (const std::string & name)
+    {
+        if (!files || !files->remove ("layouts/" + name + ".ini")) return;
+
+        list_layouts ();
+    }
+
+    void Workspace::apply_layout_files ()
+    {
+        // Between two frames: ImGui cannot read or write its windows in the middle of one.
+
+        if (!layout_to_save.empty ())
+        {
+            const std::string name = std::exchange (layout_to_save, {});
+            std::size_t       size = 0;
+            const char *      text = ImGui::SaveIniSettingsToMemory (&size);
+
+            if (files->write ("layouts/" + name + ".ini", { text, size })) log_info ("Layouts: %s saved", name.c_str ());
+
+            ImGui::MarkIniSettingsDirty ();                 // saving cancels the one of editor.ini that was waiting
+            list_layouts ();
+        }
+
+        if (!next_layout_text.empty ())
+        {
+            const std::string text = std::exchange (next_layout_text, {});
+
+            // A panel that the file does not know would be left floating.
+            open.fill (false);
+            screen_scale    = 1.f;                          // of a file that does not say it
+            console_focused = false;
+            panel_to_focus  = -1;
+            next_layout     = -1;
+            layout_checked  = true;
+            style_changed   = true;
+
+            ImGui::LoadIniSettingsFromMemory (text.data (), text.size ());
+            ImGui::MarkIniSettingsDirty ();
+        }
+    }
+
+    void Workspace::list_layouts ()
+    {
+        own_layouts.clear ();
+
+        for (const std::string & file : files->list ("layouts", ".ini")) own_layouts.push_back (file.substr (0, file.size () - 4));
+
+        refresh_own_actions ();
+    }
+
+    void Workspace::open_preferences (int page)
+    {
+        if (preferences_view) preferences_view->open (Preferences_View::Page(page));
+    }
+
+    void Workspace::themes_changed ()
+    {
+        style_changed = true;
+        refresh_own_actions ();
+    }
+
+    void Workspace::notify (Icon icon, Tint tint, std::string text, std::function< void () > on_click)
+    {
+        if (notices) notices->add (icon, tint, std::move(text), std::move(on_click));
+    }
+
+    void Workspace::notify_saved ()
+    {
+        if (!services.editor.has_unsaved_changes ()) notify (Icon::save, Tint::green, scene_name (services.scene) + " saved");
+    }
+
+    void Workspace::read_log (bool tools_visible)
+    {
+        const std::uint64_t now = services.log.get_version ();
+
+        if (now == log_version) return;
+
+        const auto          entries = services.log.get_entries ();
+        const std::uint64_t seen    = std::exchange (log_version, now);
+
+        const auto first_line = [] (const std::string & text) { return text.substr (0, text.find ('\n')); };
+
+        last_message.clear ();
+        if (!entries.empty ()) { last_message = first_line (entries.back ().text); last_level = int(entries.back ().level); }
+
+        // What goes wrong while the console is not on the screen comes to the corner. With the tools
+        // hidden it is only counted as read, or showing them would bring a flood of old ones.
+
+        if (!tools_visible || console_seen || quick_console) return;
+
+        for (const Log_History::Entry & entry : entries)
+        {
+            if (entry.version <= seen) continue;
+
+            if      (entry.level == Log_History::Level::error)   notify (Icon::error,   Tint::red,    first_line (entry.text));
+            else if (entry.level == Log_History::Level::warning) notify (Icon::warning, Tint::yellow, first_line (entry.text));
+        }
+    }
+
+    void Workspace::preview_theme (std::optional< Theme > theme)
+    {
+        preview       = std::move(theme);
+        style_changed = true;
     }
 
     // ------------------------------------------------------------------------
@@ -341,7 +497,16 @@ namespace engine
             catch (const std::exception & exception) { log_warning ("Keys: %s", exception.what ()); }
         }
 
-        if (const auto text = files->read ("preferences.json"))
+        themes = std::make_unique< Theme_Library >(*files);
+        themes->load ();
+        list_layouts ();
+
+        const auto stored = files->read ("preferences.json");
+
+        // Before, the theme and the size were in the editor.ini of each project.
+        reads_old_look = !stored;
+
+        if (const auto & text = stored)
         {
             try                                     { preferences = Preferences::from_text (*text); }
             catch (const std::exception & exception) { log_warning ("Preferences: %s", exception.what ()); }
@@ -362,6 +527,7 @@ namespace engine
     void Workspace::change_preferences ()
     {
         preferences_changed = true;
+        style_changed       = true;
         save_timer          = 1.f;
     }
 
@@ -380,11 +546,6 @@ namespace engine
         if (preferences_changed)
         {
             preferences_changed = false;
-
-            // Until the theme and the size are read from here, they are the ones in use.
-            preferences.theme = get_themes ()[theme_index].name;
-            preferences.scale = scale;
-
             files->write ("preferences.json", preferences.to_text ());
         }
     }
@@ -425,6 +586,52 @@ namespace engine
         if (const auto folder = platform::pick_folder ("Open a project")) change_project (platform::to_utf8 (*folder));
     }
 
+    void Workspace::open_project (const std::string & folder) { change_project (folder); }
+
+    void Workspace::draw_recent_menu ()
+    {
+        const std::vector< std::string > & recent = preferences.recent_projects;
+
+        if (!ui::begin_menu (Icon::project, Tint::violet, "Open recent", !recent.empty ())) return;
+
+        std::error_code error;
+
+        // Looked for only when the list appears: a folder of the network would stop every frame.
+        if (ImGui::IsWindowAppearing () || recent_exists.size () != recent.size ())
+        {
+            recent_exists.clear ();
+
+            for (const std::string & folder : recent) recent_exists.push_back (std::filesystem::exists (platform::from_utf8 (folder) / Project::file_name, error));
+        }
+
+        const std::string here = platform::to_utf8 (std::filesystem::current_path (error));
+        std::string       chosen;
+
+        for (std::size_t i = 0; i < recent.size (); ++i)
+        {
+            const std::filesystem::path path    = platform::from_utf8 (recent[i]);
+            const std::string           name    = platform::to_utf8 (path.filename ());
+            const std::string           where   = recent_exists[i] ? platform::to_utf8 (path.parent_path ()) : "not there now";
+            const bool                  is_here = recent[i] == here;
+
+            ImGui::PushID (int(i));
+            if (ui::menu_item (Icon::project, Tint(i % tint_count), name.c_str (), where.c_str (), is_here, recent_exists[i] && !is_here)) chosen = recent[i];
+            ImGui::PopID ();
+        }
+
+        ImGui::Separator ();
+
+        if (ui::menu_item (Icon::trash, Tint::red, "Clear the list"))
+        {
+            preferences.recent_projects.clear ();
+            change_preferences ();
+        }
+
+        ImGui::EndMenu ();
+
+        if (!chosen.empty ()) open_project (chosen);
+    }
+
     void Workspace::new_project ()
     {
         asks_project = true;
@@ -461,8 +668,8 @@ namespace engine
             {
                 export_project (services.project, std::filesystem::current_path (), platform::get_executable (), folder);
 
-                written_game = platform::to_utf8 (folder);
-                log_info ("Project: the game is in %s", written_game.c_str ());
+                log_info ("Project: the game is in %s", platform::to_utf8 (folder).c_str ());
+                notify   (Icon::play, Tint::green, "The game is ready. Click to see its folder", [folder] { platform::show_folder (folder); });
             }
             catch (const std::exception & exception)
             {
@@ -495,6 +702,7 @@ namespace engine
         }
 
         services.editor.save ();
+        notify_saved ();
 
         if (then && !services.editor.has_unsaved_changes ()) then ();
     }
@@ -563,6 +771,7 @@ namespace engine
             ImGui::Separator ();
             item ("file.new_project");
             item ("file.open_project");
+            draw_recent_menu ();
             if (ui::menu_item (Icon::project, Tint::orange, "Project settings")) focus (Panel::project);
             item ("file.build");
             ImGui::Separator ();
@@ -583,6 +792,8 @@ namespace engine
             item ("edit.focus", "Look at it");
             item ("edit.select_all");
             item ("edit.delete");
+            ImGui::Separator ();
+            item ("view.preferences", "Preferences...");
             ImGui::EndMenu ();
         }
 
@@ -647,23 +858,38 @@ namespace engine
             if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("%s", layouts[i].help);
         }
 
+        if (!own_layouts.empty ()) ImGui::Separator ();
+
+        for (std::size_t i = 0; i < own_layouts.size (); ++i)
+        {
+            ImGui::PushID (int(i));
+            if (ui::menu_item (Icon::star, Tint(i % tint_count), own_layouts[i].c_str ())) load_layout (own_layouts[i]);
+            ImGui::PopID ();
+        }
+
+        ImGui::Separator ();
+        if (ui::menu_item (Icon::save, Tint::violet, "Save or remove yours...")) open_preferences (int(Preferences_View::Page::layouts));
+
         ui::hint ("Drag the tabs to make your own.");
     }
 
     void Workspace::draw_theme_menu ()
     {
-        const auto & themes = get_themes ();
-        const float  em     = ui::em ();
+        const auto & all = themes->get_all ();
+        const float  em  = ui::em ();
 
-        for (std::size_t i = 0; i < themes.size (); ++i)
+        // Chosen after the list: choosing does not change it, but it is safer not to depend on that.
+        std::string chosen;
+
+        for (std::size_t i = 0; i < all.size (); ++i)
         {
-            const Theme & theme  = themes[i];
+            const Theme & theme  = all[i];
             const ImVec2  corner = ImGui::GetCursorScreenPos ();
             const float   height = em * 2.1f, width = em * 15.f;
 
             ImGui::PushID (int(i));
 
-            if (ImGui::Selectable ("##theme", i == theme_index, ImGuiSelectableFlags_NoAutoClosePopups, { width, height })) set_theme (i);
+            if (ImGui::Selectable ("##theme", theme.name == preferences.theme, ImGuiSelectableFlags_NoAutoClosePopups, { width, height })) chosen = theme.name;
 
             ImGui::PopID ();
 
@@ -673,7 +899,7 @@ namespace engine
 
             const ImVec2 from (corner.x + em * 0.2f, corner.y + em * 0.2f), to (corner.x + em * 6.7f, corner.y + height - em * 0.2f);
 
-            list.AddRectFilled (from, to, ui::color (theme.window), em * 0.35f);
+            list.AddRectFilled (from, to, ui::color (theme.window), em * 0.35f * ui::roundness ());
 
             for (int piece = 0; piece < 24; ++piece)
             {
@@ -689,9 +915,16 @@ namespace engine
             list.AddText ({ to.x + em * 0.7f, corner.y + (height - ImGui::GetTextLineHeight ()) * 0.5f }, ui::color (ui::theme ().text), theme.name.c_str ());
         }
 
+        if (!chosen.empty ()) set_theme (chosen);
+
         ImGui::Separator ();
 
-        float percent = scale * 100.f;
+        if (ui::menu_item (Icon::pencil, Tint::pink, "Make your own...")) open_preferences (int(Preferences_View::Page::theme));
+        item ("view.preferences", "All preferences...");
+
+        ImGui::Separator ();
+
+        float percent = preferences.scale * 100.f;
 
         ImGui::SetNextItemWidth (em * 9.f);
         ImGui::SliderFloat      ("Size", &percent, 70.f, 200.f, "%.0f %%", ImGuiSliderFlags_AlwaysClamp);
@@ -780,9 +1013,12 @@ namespace engine
 
             button ("full", "game.play_full", Icon::expand, Tint::green, full.c_str (), false);
 
-            // The rest, at the right.
+            // The rest, at the right. With a very large size they do not fit: they are cut at the
+            // edge, not drawn over the others.
 
-            ImGui::SameLine (ImGui::GetWindowWidth () - (side + gap) * 6.f - em * 2.5f);
+            next ();
+
+            ImGui::SameLine (std::max (ImGui::GetWindowWidth () - (side + gap) * 6.f - em * 2.5f, ImGui::GetCursorPosX () + em));
 
             ImGui::BeginDisabled (!editor.can_undo ());
             button ("undo", "edit.undo", Icon::undo, Tint::orange, "Undo", false);
@@ -844,16 +1080,6 @@ namespace engine
         {
             using Level = Log_History::Level;
 
-            if (const std::uint64_t now = services.log.get_version (); now != log_version)
-            {
-                log_version = now;
-
-                const auto entries = services.log.get_entries ();
-
-                last_message.clear ();
-                if (!entries.empty ()) { last_message = entries.back ().text.substr (0, entries.back ().text.find ('\n')); last_level = int(entries.back ().level); }
-            }
-
             const ImVec2 corner = ImGui::GetWindowPos (), size = ImGui::GetWindowSize ();
             ImDrawList & list   = *ImGui::GetWindowDrawList ();
 
@@ -871,7 +1097,7 @@ namespace engine
             const ImVec2 word  = ImGui::CalcTextSize (state);
             const float  right = corner.x + size.x - em * 0.5f, left = right - word.x - em * 1.2f;
 
-            list.AddRectFilled ({ left, corner.y + em * 0.25f }, { right, corner.y + size.y - em * 0.25f }, ui::color (tint), em);
+            list.AddRectFilled ({ left, corner.y + em * 0.25f }, { right, corner.y + size.y - em * 0.25f }, ui::color (tint), em * ui::roundness ());
             list.AddText       ({ left + em * 0.6f, corner.y + (size.y - word.y) * 0.5f }, ui::color (choose_text_color (ui::theme ().get (tint))), state);
 
             ImGui::PopFont ();
@@ -1077,6 +1303,7 @@ namespace engine
                 asks_name = false;
                 ImGui::CloseCurrentPopup ();
                 services.editor.save_as (path);
+                notify_saved ();
 
                 const auto then = std::exchange (after_saving, nullptr);
                 if (then && !services.editor.has_unsaved_changes ()) then ();
@@ -1140,25 +1367,6 @@ namespace engine
             ImGui::EndDisabled ();
             ImGui::SameLine    ();
             if (ImGui::Button ("Cancel", button) || ImGui::IsKeyPressed (ImGuiKey_Escape, false)) close ();
-
-            ImGui::EndPopup ();
-        }
-
-        // ---- The game has been built.
-
-        if (!written_game.empty () && !ImGui::IsPopupOpen ("The game is ready")) open_dialog ("The game is ready");
-
-        if (ImGui::BeginPopupModal ("The game is ready", nullptr, flags))
-        {
-            ui::icon_text (Icon::play, Tint::green, written_game.c_str ());
-            ui::hint      ("That folder is all that a player needs.");
-            ImGui::Dummy  ({ 0.f, em * 0.4f });
-
-            const auto close = [this] { written_game.clear (); ImGui::CloseCurrentPopup (); };
-
-            if (ui::big_button ("Show it", Icon::assets, Tint::green, button)) { platform::show_folder (platform::from_utf8 (written_game)); close (); }
-            ImGui::SameLine ();
-            if (ImGui::Button ("Close", button) || ImGui::IsKeyPressed (ImGuiKey_Escape, false)) close ();
 
             ImGui::EndPopup ();
         }
@@ -1234,15 +1442,14 @@ namespace engine
             const std::string_view name (line, std::size_t(equals - line));
             const char * const     value = equals + 1;
 
-            if (name == "Theme")
+            // Only once, and they are kept in the preferences from then on.
+            if (workspace.reads_old_look && name == "Theme") { workspace.preferences.theme = value; workspace.change_preferences (); }
+            if (workspace.reads_old_look && name == "Size")
             {
-                const auto & themes = get_themes ();
-                const auto   found  = std::ranges::find (themes, value, &Theme::name);
-
-                if (found != themes.end ()) workspace.theme_index = std::size_t(found - themes.begin ());
+                workspace.preferences.scale = std::clamp (float(std::atof (value)), 0.7f, 2.f);
+                workspace.change_preferences ();
             }
 
-            if (name == "Size")   workspace.scale        = std::clamp (float(std::atof (value)), 0.7f, 2.f);
             if (name == "Screen") workspace.screen_scale = std::clamp (float(std::atof (value)), 1.f, 4.f);
 
             for (std::size_t i = 0; i < panel_count; ++i) if (name == panels[i].name) workspace.open[i] = std::atoi (value) != 0;
@@ -1253,7 +1460,7 @@ namespace engine
             const Workspace & workspace = *static_cast< const Workspace * >(self->UserData);
 
             text->appendf ("[%s][Window]\n", self->TypeName);
-            text->appendf ("Theme=%s\nSize=%.2f\nScreen=%.2f\n", get_themes ()[workspace.theme_index].name.c_str (), double(workspace.scale), double(workspace.screen_scale));
+            text->appendf ("Screen=%.2f\n", double(workspace.screen_scale));
 
             for (std::size_t i = 0; i < panel_count; ++i) text->appendf ("%s=%d\n", panels[i].name, workspace.open[i] ? 1 : 0);
 

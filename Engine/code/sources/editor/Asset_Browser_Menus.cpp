@@ -507,7 +507,15 @@ namespace engine
                 for (const std::string & path : work.conflicts) is_stale |= is_kept_in_memory (path);
             }
 
-            if (!made.empty ()) log_info ("Assets: %s added", count_of (made.size (), "file", "files").c_str ());
+            if (!made.empty ())
+            {
+                std::string done = count_of (made.size (), "file", "files") + " added";
+
+                if (answer == On_Conflict::replace && !work.conflicts.empty ()) done += ", " + std::to_string (work.conflicts.size ()) + " replaced";
+
+                log_info ("Assets: %s", done.c_str ());
+                workspace.notify (Icon::plus, Tint::green, done);
+            }
 
             for (const std::string & source : work.sources)
             {
@@ -526,6 +534,7 @@ namespace engine
         {
             Editor::Moves           moves;
             std::set< std::string > taken;
+            std::size_t             replaced = 0;
 
             for (auto [from, to] : work.moves)
             {
@@ -550,6 +559,7 @@ namespace engine
                         if (!services.resources.remove_file (to)) { log_error ("Assets: cannot replace %s", to.c_str ()); continue; }
 
                         is_stale |= is_kept_in_memory (to);
+                        ++replaced;
                     }
                 }
 
@@ -558,6 +568,8 @@ namespace engine
             }
 
             services.editor.move_assets (std::move(moves), [this] (const Editor::Moves & done) { follow (done); });
+
+            if (replaced) workspace.notify (Icon::copy, Tint::orange, count_of (replaced, "file", "files") + " replaced");
 
             // What was cut is pasted once.
             if (clipboard_cuts) { clipboard.clear (); clipboard_cuts = false; }
@@ -672,7 +684,13 @@ namespace engine
 
         if (removal->with_its) for (const std::string & path : removal->only_its) recycle (path);
 
-        if (gone) log_info ("Assets: %s sent to the recycle bin", count_of (gone, "item", "items").c_str ());
+        if (gone)
+        {
+            const std::string done = count_of (gone, "item", "items") + " sent to the recycle bin";
+
+            log_info ("Assets: %s", done.c_str ());
+            workspace.notify (Icon::trash, Tint::orange, done);
+        }
 
         chosen.clear ();
         anchor.reset ();
