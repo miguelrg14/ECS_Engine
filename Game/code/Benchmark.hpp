@@ -12,7 +12,7 @@
 #include <vector>
 
 /// Measures how the engine scales: fills the view with more and more spinning cubes and
-/// writes the average time of every system to benchmark.csv. Run ECS_Engine.exe --benchmark.
+/// writes the average time of every system to benchmark.csv. Run Genesis_Engine.exe --benchmark.
 class Benchmark final : public engine::Task
 {
     engine::Application & application;

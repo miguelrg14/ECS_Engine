@@ -9,17 +9,17 @@
 ## Steps
 
 1. Clone the repository.
-2. Open `ECS_Engine.sln`.
+2. Open `Genesis_Engine.sln`.
 3. Pick the `x64` platform and `Debug` or `Release`.
 4. Press **F5**. `Game` is the startup project; it references `Engine`, which references `Bullet`, so the libraries build first. The first build compiles Bullet (about 150 files); later ones reuse it.
 
 ## Tests
 
-`Tests` is a console project in the same solution. It links `Engine` and its post-build step runs the test executable, so building the solution runs the tests, and a failing test makes the build fail with the test's name, file and line in the Output window. To run them by hand: `binaries/<Configuration>/ECS_Engine_Tests.exe`.
+`Tests` is a console project in the same solution. It links `Engine` and its post-build step runs the test executable, so building the solution runs the tests, and a failing test makes the build fail with the test's name, file and line in the Output window. To run them by hand: `binaries/<Configuration>/Genesis_Engine_Tests.exe`.
 
 ## Benchmark
 
-`ECS_Engine.exe --benchmark`, with `Game/` as working directory, fills the view with 0, 1,000, 10,000 and 50,000 moving cubes without vsync, writes the time of each system to `benchmark.csv` and quits. Use Release.
+`Genesis_Engine.exe --benchmark`, with `Game/` as working directory, fills the view with 0, 1,000, 10,000 and 50,000 moving cubes without vsync, writes the time of each system to `benchmark.csv` and quits. Use Release.
 
 ## Continuous integration
 
@@ -32,7 +32,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The workflow builds Release, packages `ECS_Engine.exe`, `SDL2.dll`, `assets/`, the README, the license and the third-party licenses into `ECS_Engine-windows-x64.zip`, and publishes it as a GitHub release for that tag.
+The workflow builds Release, packages `Genesis_Engine.exe`, `SDL2.dll`, `assets/`, the README, the license and the third-party licenses into `Genesis_Engine-windows-x64.zip`, and publishes it as a GitHub release for that tag.
 
 ## Where things go
 
@@ -41,11 +41,11 @@ The workflow builds Release, packages `ECS_Engine.exe`, `SDL2.dll`, `assets/`, t
 | `build/lib/<Configuration>/Engine.lib` | The engine static library |
 | `build/lib/<Configuration>/Bullet.lib` | Bullet, built by `libraries/bullet/project/Bullet.vcxproj` |
 | `build/<Project>/<Configuration>/` | Intermediate files (`.obj`, logs) |
-| `binaries/<Configuration>/` | `ECS_Engine.exe`, `ECS_Engine_Tests.exe`, `SDL2.dll` and a copy of `Game/assets/` |
+| `binaries/<Configuration>/` | `Genesis_Engine.exe`, `Genesis_Engine_Tests.exe`, `SDL2.dll` and a copy of `Game/assets/` |
 
 Both `build/` and `binaries/` are ignored by Git.
 
-Asset paths are relative to the working directory (`assets/...`). When you press F5, Visual Studio runs the game with `Game/` as working directory, so it reads `Game/assets/` directly: an edited shader or texture shows up on the next run without rebuilding. The post-build step also copies `assets/` next to the executable, so `binaries/<Configuration>/ECS_Engine.exe` runs on its own too.
+Asset paths are relative to the working directory (`assets/...`). When you press F5, Visual Studio runs the game with `Game/` as working directory, so it reads `Game/assets/` directly: an edited shader or texture shows up on the next run without rebuilding. The post-build step also copies `assets/` next to the executable, so `binaries/<Configuration>/Genesis_Engine.exe` runs on its own too.
 
 ## Configurations
 

@@ -41,7 +41,7 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <OutDir>$(EngineRoot)binaries\$(Configuration)\</OutDir>
-    <TargetName>ECS_Engine</TargetName>
+    <TargetName>Genesis_Engine</TargetName>
     <!-- F5 reads assets straight from Game/assets, so editing a shader needs no rebuild.
          The post-build step still copies them next to the .exe for running it on its own. -->
     <LocalDebuggerWorkingDirectory>$(ProjectDir)..\</LocalDebuggerWorkingDirectory>

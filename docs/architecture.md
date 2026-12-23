@@ -32,7 +32,7 @@ libraries/               SDL2 · GLAD · GLM · stb_image · tinyobjloader · De
 `Application` owns SDL, the `Window`, the `Input` state and the `Kernel`, and registers the engine's own tasks. The game adds its tasks to the kernel and calls `run()`:
 
 ```cpp
-engine::Application application ({ .title = "ECS Engine" });
+engine::Application application ({ .title = "Genesis Engine" });
 
 Demo_Scene scene (application);             // a Task defined in Game/
 
@@ -254,7 +254,7 @@ ImGui needs the window's events. `Input_System` accepts an event filter that see
 
 ### Continuous integration and releases
 
-`.github/workflows/build.yml` runs on GitHub's Windows runners with Visual Studio 2026 on every push and pull request: it builds Debug and Release, and the `Tests` project runs the unit tests as part of the build, so a failing test fails the workflow. Pushing a tag such as `v1.0.0` also packages `ECS_Engine.exe`, `SDL2.dll`, the assets and the third-party licenses into a zip and publishes it as a GitHub release.
+`.github/workflows/build.yml` runs on GitHub's Windows runners with Visual Studio 2026 on every push and pull request: it builds Debug and Release, and the `Tests` project runs the unit tests as part of the build, so a failing test fails the workflow. Pushing a tag such as `v1.0.0` also packages `Genesis_Engine.exe`, `SDL2.dll`, the assets and the third-party licenses into a zip and publishes it as a GitHub release.
 
 ## Physics (phase 9)
 
@@ -303,7 +303,7 @@ Measured first: with 10,000 cubes, `Render_System` took 93 % of the frame, one d
 
 The normal matrix is computed in the vertex shader from the cofactors of the model-view matrix, so an instance only carries its model matrix.
 
-`ECS_Engine.exe --benchmark` fills the view with spinning cubes and writes the time of every system to `benchmark.csv`. Release, vsync off, GTX 1660 Ti, 1280 x 720:
+`Genesis_Engine.exe --benchmark` fills the view with spinning cubes and writes the time of every system to `benchmark.csv`. Release, vsync off, GTX 1660 Ti, 1280 x 720:
 
 | Cubes | Before | After | Draw calls after |
 |---|---|---|---|

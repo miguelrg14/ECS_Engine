@@ -18,7 +18,7 @@ int main (int argument_count, char * arguments[])
         const bool measures = option == "--benchmark";          // always with the same size
         const bool plays    = option == "--play";               // the game in the whole window, without the editor
 
-        engine::Application application ({ .title = "ECS Engine", .width = measures ? 1280u : 1600u, .height = measures ? 720u : 900u, .maximized = !measures });
+        engine::Application application ({ .title = "Genesis Engine", .width = measures ? 1280u : 1600u, .height = measures ? 720u : 900u, .maximized = !measures });
 
         Demo_Scene scene (application);
 
@@ -35,7 +35,7 @@ int main (int argument_count, char * arguments[])
     catch (const std::exception & exception)
     {
         engine::log_error ("%s", exception.what ());
-        SDL_ShowSimpleMessageBox (SDL_MESSAGEBOX_ERROR, "ECS Engine", exception.what (), nullptr);
+        SDL_ShowSimpleMessageBox (SDL_MESSAGEBOX_ERROR, "Genesis Engine", exception.what (), nullptr);
         return 1;
     }
 

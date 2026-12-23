@@ -1,4 +1,4 @@
-# ECS Engine
+# Genesis Engine
 
 [![Build](https://github.com/miguelrg14/ECS_Engine/actions/workflows/build.yml/badge.svg)](https://github.com/miguelrg14/ECS_Engine/actions/workflows/build.yml)
 
@@ -10,7 +10,7 @@ A small game engine written from scratch in **C++20 and OpenGL 3.3 (Core Profile
 
 It revisits the final assignment of the *Graphics Engines and Plugins* course (Game Design & Development degree): a task kernel, an entity/component subsystem and a messaging subsystem, split into an `Engine` static library and a `Game` executable. This version replaces the object-oriented entity model of the original assignment with a real ECS, and draws with my own renderer from [VS_3D-Renderer](https://github.com/miguelrg14/VS_3D-Renderer).
 
-**[Download the latest build](https://github.com/miguelrg14/ECS_Engine/releases/latest)** (Windows x64, unzip and run `ECS_Engine.exe`).
+**[Download the latest build](https://github.com/miguelrg14/ECS_Engine/releases/latest)** (Windows x64, unzip and run the program).
 
 ---
 
@@ -188,7 +188,7 @@ Full write-up of each part in **[docs/architecture.md](docs/architecture.md)**.
 
 ```text
 1. git clone https://github.com/miguelrg14/ECS_Engine.git
-2. Open ECS_Engine.sln
+2. Open Genesis_Engine.sln
 3. Select x64 and Debug or Release
 4. Press F5
 ```
@@ -198,15 +198,15 @@ Full write-up of each part in **[docs/architecture.md](docs/architecture.md)**.
 ### Project layout
 
 ```text
-ECS_Engine/
-├── ECS_Engine.sln
+Genesis_Engine/
+├── Genesis_Engine.sln
 ├── props/Common.props        # settings shared by every project (C++20, /W4, paths)
 ├── Engine/                   # static library: core/, ecs/, components/, systems/, scripting/, events/, scene/, renderer/, animation/, audio/, editor/, resources/
 ├── Game/                     # the demo: scene, gameplay scripts, assets and shaders
 ├── Tests/                    # unit tests, run after every build
 ├── tools/                    # scripts that generate the sounds and the relief of the textures
 ├── libraries/                # third-party code, each with its license
-├── docs/                     # architecture, building, images
+├── docs/                     # architecture, building, roadmap, images
 └── .github/workflows/        # Windows build, tests and releases
 ```
 
@@ -248,6 +248,9 @@ ECS_Engine/
 | 16 · Image | Normal maps, physical sky with image-based lighting, cascaded shadows, ambient occlusion, bloom | ✅ |
 | 17 · Tools | Profiler of threads and graphics card, console, asset browser | ✅ |
 | 18 · Editor interface | Docked windows, layouts, themes, scene inside a window, menus to create anything | ✅ |
+| 19 · Projects and export | A folder per game, *Build game*, input as actions | Next |
+
+Later come the game interface, a scripting language, and a graphics layer with Vulkan, DirectX 12, ray tracing and path tracing. The whole plan is in **[docs/roadmap.md](docs/roadmap.md)**.
 
 ---
 

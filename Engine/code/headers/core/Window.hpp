@@ -17,7 +17,7 @@ namespace engine
 
         struct Settings
         {
-            std::string title          = "ECS Engine";
+            std::string title          = "Genesis Engine";
             unsigned    width          = 1280;
             unsigned    height         = 720;
             bool        resizable      = true;

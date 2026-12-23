@@ -212,7 +212,7 @@ void Demo_Scene::update_title ()
     const float fps = application.get_kernel ().get_fps ();
 
     char title[96];
-    std::snprintf (title, sizeof(title), "ECS Engine  |  %.0f FPS  |  %zu entities", double(fps), application.get_registry ().alive_count ());
+    std::snprintf (title, sizeof(title), "Genesis Engine  |  %.0f FPS  |  %zu entities", double(fps), application.get_registry ().alive_count ());
 
     application.get_window ().set_title (title);
 }

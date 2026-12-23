@@ -41,7 +41,7 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <OutDir>$(EngineRoot)binaries\$(Configuration)\</OutDir>
-    <TargetName>ECS_Engine_Tests</TargetName>
+    <TargetName>Genesis_Engine_Tests</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
