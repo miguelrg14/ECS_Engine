@@ -608,6 +608,17 @@ The program now applies the scale of Windows by itself:
 
 At 125 % the scene has 1.56 times more pixels than when Windows stretched it, so it costs more to draw.
 
+### Folders of the scene
+A folder is an entity with a `Name` and a `Scene_Folder`: no `Transform`, so no system sees it, and saving, loading, undo and old scenes work without code of their own. What is in it has an `In_Folder`. Folders only put things in order: going into one does not move anything. Only objects without a parent are in a folder; the rest goes with its parent, so `set_parent` removes `In_Folder`. An element of an interface stays in its canvas.
+
+- **A folder is never in the selection.** `set_selection` leaves them out, and a click on one selects what is inside. So deleting, duplicating, grouping, the handles and the inspector know nothing about folders.
+- **Hidden and locked are only of the editor, while stopped.** `mark_folders` gives the tags `Editor_Hidden` and `Editor_Locked` in one pass at the end of each frame; the renderer, the layout of the interface and the picking skip them. The tags are never saved, and `play` removes them before the first image of the game.
+- **A prefab does not keep a folder.** Its file is written without `In_Folder`, it is not a difference of a copy, and a copy that goes back to its prefab stays in its folder.
+- `Scene::find` leaves folders out: a folder called `Player` is not the player.
+- After an undo every entity is a new one. The folders that were open are found again by their order or, if the number of folders changed, by their names, so a removed folder that comes back is open.
+
+The rules are plain functions of `editor/Scene_Folders`, tested without a window.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
@@ -658,6 +669,7 @@ At 125 % the scene has 1.56 times more pixels than when Windows stretched it, so
 | `scene/*` | `Archive`, `Type_Registry`, `Scene`, `Scene_File`, `Json_Archive` | Description of the types, scenes and prefabs in JSON, and what each copy has of its own. |
 | `resources/Asset_Paths` | `Asset_Paths.hpp/.cpp` | Where each asset is, moving and renaming them, and what uses each one. |
 | `editor/*` | `Editor`, `Gizmo`, `Ui_Archive` | Level editor. |
+| `editor/Scene_Folders` | `Scene_Folders.hpp/.cpp` | What the folders of the hierarchy do: moving, removing, marks and kinds. |
 | `editor/Workspace` | `Scene_View`, `Hierarchy_View`, `Inspector_View`, `World_View`, `Stats_View`, `Console_View`, `Profiler_View`, `Asset_Browser` | Main window of the editor and what is docked in it. |
 | `editor/Theme`, `Icons`, `Widgets`, `Look` | | Colours, icons, widgets, and which ones each kind of thing has. |
 | `editor/Thumbnails`, `Asset_List`, `Asset_Drag` | | Images of the assets, the list of files, and dragging them. |

@@ -50,7 +50,10 @@ namespace engine
         {
             std::vector< std::string > names;
 
-            application.get_registry ().view< Name >().each ([&names] (const Name & name) { names.push_back (name.value); });
+            application.get_registry ().view< Name >().each ([&] (Entity entity, const Name & name)
+            {
+                if (!application.get_registry ().has< Scene_Folder >(entity)) names.push_back (name.value);
+            });
 
             std::ranges::sort (names);
             names.erase (std::unique (names.begin (), names.end ()), names.end ());
@@ -88,6 +91,8 @@ namespace engine
 
                 application.get_registry ().each ([&] (Entity entity)
                 {
+                    if (application.get_registry ().has< Scene_Folder >(entity)) return;
+
                     const Name      * name = application.get_registry ().try_get< Name >(entity);
                     const std::string text = name ? name->value : "";
 

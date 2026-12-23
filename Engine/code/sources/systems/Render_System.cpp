@@ -7,6 +7,7 @@
 #include "components/Camera_Component.hpp"
 #include "components/Light_Component.hpp"
 #include "components/Mesh_Renderer.hpp"
+#include "components/Scene_Tags.hpp"
 #include "components/Transform.hpp"
 #include "core/Log.hpp"
 #include "core/Window.hpp"
@@ -66,7 +67,7 @@ namespace engine
 
         registry.view< Transform, Mesh_Renderer >().each ([this] (Entity entity, const Transform & transform, const Mesh_Renderer & mesh_renderer)
         {
-            if (mesh_renderer.visible && mesh_renderer.mesh && mesh_renderer.material)
+            if (mesh_renderer.visible && mesh_renderer.mesh && mesh_renderer.material && !registry.has< Editor_Hidden >(entity))
             {
                 const Animator * animator = mesh_renderer.mesh->is_skinned () ? registry.try_get< Animator >(entity) : nullptr;
 
@@ -140,8 +141,10 @@ namespace engine
 
     void Render_System::find_lights (const glm::vec3 & camera_position, Lighting & lighting)
     {
-        registry.view< Transform, Light_Component >().each ([&] (const Transform & transform, const Light_Component & light)
+        registry.view< Transform, Light_Component >().each ([&] (Entity entity, const Transform & transform, const Light_Component & light)
         {
+            if (registry.has< Editor_Hidden >(entity)) return;
+
             lighting.lights.push_back ({ transform.get_world_position (), light.color, light.intensity, light.radius });
         });
 
@@ -150,9 +153,9 @@ namespace engine
             std::ranges::sort (lighting.lights, {}, [&] (const Point_Light & light) { return glm::distance (light.position, camera_position); });
         }
 
-        registry.view< Transform, Directional_Light >().each ([&] (const Transform & transform, const Directional_Light & light)
+        registry.view< Transform, Directional_Light >().each ([&] (Entity entity, const Transform & transform, const Directional_Light & light)
         {
-            if (lighting.sun.intensity > 0.f) return;
+            if (lighting.sun.intensity > 0.f || registry.has< Editor_Hidden >(entity)) return;
 
             lighting.sun = { -glm::normalize (glm::vec3(transform.world[2])), light.color, light.intensity };
         });

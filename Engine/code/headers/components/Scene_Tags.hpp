@@ -13,6 +13,10 @@ namespace engine
     /// Created while playing (a bullet, a coin): not saved with the scene, nor its children.
     struct Transient { };
 
+    // Given by the editor to what is in a hidden or locked folder, while it is stopped. Never saved.
+    struct Editor_Hidden { };
+    struct Editor_Locked { };
+
     /// The entity is the root of a copy of a prefab. The scene file stores the path and only
     /// what differs from it, in the root or in any of its parts, so editing the prefab updates every copy.
     struct Prefab_Instance

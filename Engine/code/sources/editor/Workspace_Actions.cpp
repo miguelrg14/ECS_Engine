@@ -22,6 +22,7 @@
 #include <cctype>
 #include <cstdio>
 #include <filesystem>
+#include <iterator>
 #include <utility>
 #include <vector>
 
@@ -101,6 +102,9 @@ namespace engine
         add ("edit.duplicate",  "Edit", "Duplicate",            Icon::copy,   Tint::blue,   "Ctrl+D", [&editor] { editor.duplicate (); },       some);
         add ("edit.group",      "Edit", "Group",                Icon::folder, Tint::yellow, "Ctrl+G", [&editor] { editor.group (); },           some);
         add ("edit.focus",      "Edit", "Look at the selected", Icon::target, Tint::yellow, "F",      [&editor] { editor.focus (); },           some);
+        add ("edit.new_folder", "Edit", "New folder",           Icon::folder, Tint::yellow, "",       [&editor] { editor.create_folder (); });
+        add ("edit.leave_folder", "Edit", "Take out of its folder", Icon::folder, Tint::orange, "",   [&editor] { editor.put_in_folder (editor.get_selected_roots (), null_entity); }, some);
+        add ("edit.show_all",   "Edit", "Show and unlock every folder", Icon::eye, Tint::teal, "",    [&editor] { editor.show_all_folders (); });
         add ("edit.select_all", "Edit", "Select all",           Icon::expand, Tint::teal,   "Ctrl+A", [&editor] { editor.select_all (); });
         add ("edit.delete",     "Edit", "Delete",               Icon::trash,  Tint::red,    "Del",    [&editor] { editor.remove_selected (); }, some);
 
@@ -146,6 +150,22 @@ namespace engine
         show ("show.names",     "Show names",     Icon::tag,  Tint::yellow, editor.get_show_labels ());
         show ("show.interface", "Show interface", Icon::eye,  Tint::violet, editor.get_show_ui ());
         show ("show.colliders", "Show colliders", Icon::body, Tint::green,  services.debug_ui.get_show_colliders ());
+
+        // The filters of the hierarchy, in the order of Object_Kind.
+        static constexpr struct { const char * id, * name; Icon icon; Tint tint; } only[] =
+        {
+            { "show.only_lights",    "Only lights",    Icon::light,  Tint::yellow },
+            { "show.only_cameras",   "Only cameras",   Icon::camera, Tint::violet },
+            { "show.only_physics",   "Only physics",   Icon::body,   Tint::red    },
+            { "show.only_interface", "Only interface", Icon::layout, Tint::pink   },
+        };
+
+        for (std::size_t i = 0; i < std::size (only); ++i)
+        {
+            add (only[i].id, "View", only[i].name, only[i].icon, only[i].tint, "",
+                 [this, i] { bool & value = hierarchy_view->get_filters ()[i]; value = !value; }, {},
+                 [this, i] { return hierarchy_view->get_filters ()[i]; });
+        }
 
         add ("show.wireframe", "View", "Wireframe", Icon::globe, Tint::teal, "",
              [this] { services.render_system.set_wireframe (!services.render_system.is_wireframe ()); }, {},

@@ -17,6 +17,7 @@
 #include "components/Name.hpp"
 #include "components/Particle_Emitter.hpp"
 #include "components/Rigid_Body.hpp"
+#include "components/Scene_Folder.hpp"
 #include "components/Scene_Tags.hpp"
 #include "components/Shape_Collider.hpp"
 #include "components/Transform.hpp"

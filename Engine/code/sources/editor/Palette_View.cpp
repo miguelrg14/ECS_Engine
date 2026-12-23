@@ -6,6 +6,7 @@
 #include "Inspector_View.hpp"
 #include "Look.hpp"
 #include "Widgets.hpp"
+#include "components/Scene_Folder.hpp"
 #include "editor/Actions.hpp"
 #include "editor/Editor.hpp"
 #include "resources/Resource_Manager.hpp"
@@ -204,7 +205,7 @@ namespace engine
 
             for (std::size_t i = 0; i < components.size (); ++i)
             {
-                if (components[i].has (registry, selected_entity)) continue;
+                if (!components[i].is_offered || components[i].has (registry, selected_entity)) continue;
 
                 const Look look = look_of_component (components[i].name);
 
@@ -305,7 +306,9 @@ namespace engine
                 {
                     if (!services.registry.valid (entity)) return;          // it may have died meanwhile
 
-                    services.debug_ui.set_selected (entity);
+                    if (services.registry.has< Scene_Folder >(entity)) services.editor.select_folder (entity);
+                    else                                               services.debug_ui.set_selected (entity);
+
                     services.editor.focus ();
                 };
                 break;

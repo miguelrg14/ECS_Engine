@@ -74,5 +74,8 @@
     <ClCompile Include="..\code\Test_Preferences.cpp">
       <Filter>code</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\Test_Folders.cpp">
+      <Filter>code</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

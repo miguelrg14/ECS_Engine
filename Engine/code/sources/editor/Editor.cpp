@@ -11,8 +11,10 @@
 #include "core/Kernel.hpp"
 #include "core/Log.hpp"
 #include "core/Platform.hpp"
+#include "core/Profiler.hpp"
 #include "core/Window.hpp"
 #include "editor/Asset_List.hpp"
+#include "editor/Scene_Folders.hpp"
 #include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
 #include "systems/Debug_UI_System.hpp"
@@ -176,6 +178,8 @@ namespace engine
     {
         if (mode == Mode::editing) { record_changes (); before_playing = take_snapshot (); edit_camera = camera; has_edit_camera = true; }
 
+        mark_folders (registry, false);                  // the first image of the game is complete
+
         gizmo     .cancel ();
         ui_handles.cancel ();
         ui_system.get_visible () = true;
@@ -278,9 +282,43 @@ namespace engine
 
     void Editor::restore (const Snapshot & snapshot)
     {
+        // Loading changes every entity: what was open in the hierarchy is found again after it.
+
+        std::vector< Entity > objects;
+
+        for (const Entity entity : unfolded) if (registry.valid (entity) && !registry.has< Scene_Folder >(entity)) objects.push_back (entity);
+
+        const std::vector< std::string > open_objects = scene.addresses_of (objects);
+        const std::vector< Entity      > before       = all_folders (registry);
+
+        std::vector< std::size_t > open_places;
+
+        for (std::size_t i = 0; i < before.size (); ++i) if (unfolded.contains (before[i])) open_places.push_back (i);
+
+        remember_open_folders ();
+
         resources.materials_from_text (snapshot.materials, true);
         scene    .from_text           (snapshot.scene);
         debug_ui .set_selection       (scene.entities_at (snapshot.selected));
+
+        unfolded.clear ();
+
+        for (const Entity entity : scene.entities_at (open_objects)) unfolded.insert (entity);
+
+        const std::vector< Entity > after = all_folders (registry);
+
+        // With the same folders they are in the same order, even if one has another name now.
+        if (after.size () == before.size ()) for (const std::size_t i : open_places) unfolded.insert (after[i]);
+        else for (const Entity folder : after) if (open_folders.contains (folder_path (registry, folder))) unfolded.insert (folder);
+    }
+
+    void Editor::remember_open_folders ()
+    {
+        for (const Entity folder : all_folders (registry))
+        {
+            if (unfolded.contains (folder)) open_folders.insert (folder_path (registry, folder));
+            else                            open_folders.erase  (folder_path (registry, folder));
+        }
     }
 
     void Editor::record_changes ()
@@ -426,7 +464,12 @@ namespace engine
 
         bool over_gizmo = false;
 
-        if (is_ui (registry, leader))
+        if (!can_touch (leader))
+        {
+            gizmo     .cancel ();                                           // what is locked has no handles
+            ui_handles.cancel ();
+        }
+        else if (is_ui (registry, leader))
         {
             gizmo.cancel ();
 
@@ -478,7 +521,7 @@ namespace engine
 
             for (const Entity entity : roots)
             {
-                Ui_Element * other = entity != leader ? registry.try_get< Ui_Element >(entity) : nullptr;
+                Ui_Element * other = entity != leader && can_touch (entity) ? registry.try_get< Ui_Element >(entity) : nullptr;
 
                 if (!other) continue;
 
@@ -510,7 +553,7 @@ namespace engine
 
             for (const Entity entity : roots)
             {
-                if (entity == leader || is_ui (registry, entity) || !registry.has< Transform >(entity)) continue;
+                if (entity == leader || is_ui (registry, entity) || !can_touch (entity) || !registry.has< Transform >(entity)) continue;
 
                 const Transform & start = registry.get< Transform >(entity);
                 followers.push_back ({ entity, start, parent_of (start) });
@@ -574,7 +617,7 @@ namespace engine
             {
                 const glm::vec2 corner = area.position + item.rect.position;
 
-                if (registry.has< Ui_Element >(item.entity) && is_inside (corner) && is_inside (corner + item.rect.size)) chosen.push_back (item.entity);
+                if (registry.has< Ui_Element >(item.entity) && can_touch (item.entity) && is_inside (corner) && is_inside (corner + item.rect.size)) chosen.push_back (item.entity);
             }
 
             if (!chosen.empty ()) debug_ui.set_selection (chosen);              // or the next box would be of the world
@@ -587,7 +630,7 @@ namespace engine
         {
             const Mesh_Renderer * mesh_renderer = registry.try_get< Mesh_Renderer >(entity);
 
-            if (is_ui (registry, entity) || (mesh_renderer && !mesh_renderer->visible)) return;
+            if (is_ui (registry, entity) || !can_touch (entity) || (mesh_renderer && !mesh_renderer->visible)) return;
 
             // The whole of it: the floor is behind everything.
 
@@ -635,8 +678,19 @@ namespace engine
         return roots;
     }
 
+    bool Editor::can_touch (Entity entity) const
+    {
+        return !registry.has< Editor_Hidden >(entity) && !registry.has< Editor_Locked >(entity);
+    }
+
     void Editor::end_frame ()
     {
+        // Seen by the next image, so before anything returns.
+        {
+            const Profile_Scope scope ("Folders");
+            mark_folders (registry, mode == Mode::editing);
+        }
+
         // A change is recorded when it ends: dragging a slider is one step, not one per frame.
 
         const bool busy = ImGui::IsAnyItemActive () || gizmo.is_dragging () || ui_handles.is_dragging ();
@@ -680,6 +734,8 @@ namespace engine
         {
             const Transform * transform = registry.try_get< Transform >(entity);
 
+            if (!can_touch (entity)) return;
+
             if (of_the_interface) { if (registry.has< Ui_Element >(entity)) chosen.push_back (entity); }
             else if (!is_ui (registry, entity) && !(transform && registry.valid (transform->parent))) chosen.push_back (entity);
         });
@@ -707,6 +763,11 @@ namespace engine
             center += transform.get_world_position () / float(roots.size ());
         }
 
+        // Asked before moving them: then they are inside the group, and it is the one in the folder.
+        Entity folder = folder_of (registry, roots.front ());
+
+        for (const Entity child : roots) if (folder_of (registry, child) != folder) folder = null_entity;
+
         const Entity      entity = registry.create ();
         const Transform * above  = registry.try_get< Transform >(parent);
         const glm::mat4   around = above ? above->world : glm::mat4(1.f);
@@ -721,8 +782,169 @@ namespace engine
 
         for (const Entity child : roots) set_parent (registry, child, entity);
 
+        if (!above && folder != null_entity) engine::put_in_folder (registry, entity, folder);
+
         debug_ui.set_selected (entity);
         mark_changed ();
+    }
+
+    namespace
+    {
+
+        /// The name, or with a number after it if there is a folder with it.
+        std::string free_folder_name (const Registry & registry, std::string name)
+        {
+            std::unordered_set< std::string > taken;
+
+            for (const Entity folder : all_folders (registry))
+            {
+                if (const Name * label = registry.try_get< Name >(folder)) taken.insert (label->value);
+            }
+
+            if (!taken.contains (name)) return name;
+
+            const std::size_t space = name.find_last_of (' ');
+
+            if (space != std::string::npos && space + 1 < name.size () && name.find_first_not_of ("0123456789", space + 1) == std::string::npos) name.erase (space);
+
+            std::string found = name;
+
+            for (int i = 2; taken.contains (found); ++i) found = name + " " + std::to_string (i);
+
+            return found;
+        }
+
+    }
+
+    Entity Editor::create_folder (Entity inside, bool with_selection)
+    {
+        std::vector< Entity > content;
+
+        if (with_selection) content = get_selected_roots ();
+
+        std::erase_if (content, [this] (Entity entity) { return registry.has< Ui_Element >(entity); });
+
+        // As a group does: inside the folder where all of it was.
+        if (inside == null_entity && !content.empty ())
+        {
+            inside = folder_of (registry, content.front ());
+
+            for (const Entity entity : content) if (folder_of (registry, entity) != inside) inside = null_entity;
+        }
+
+        const std::string name   = free_folder_name (registry, "Folder");
+        const Entity      folder = registry.create ();
+
+        registry.add< Name         >(folder, name);
+        registry.add< Scene_Folder >(folder);
+
+        engine::put_in_folder (registry, folder, inside);
+
+        for (const Entity entity : content) engine::put_in_folder (registry, entity, folder);
+
+        unfold_folder (folder);
+        mark_changed  ();
+
+        return folder;
+    }
+
+    void Editor::put_in_folder (const std::vector< Entity > & entities, Entity folder)
+    {
+        bool moved = false, refused = false;
+
+        for (const Entity entity : entities)
+        {
+            if (!registry.valid (entity)) continue;
+
+            if (engine::put_in_folder (registry, entity, folder)) moved = true;
+            else refused |= registry.has< Ui_Element >(entity);
+        }
+
+        if (refused) log_info ("Editor: an element of an interface stays in its canvas; the canvas can go in a folder");
+
+        if (!moved) return;
+
+        unfold_folder (folder);
+        mark_changed  ();
+    }
+
+    void Editor::remove_folder (Entity folder, bool with_content)
+    {
+        if (!registry.has< Scene_Folder >(folder)) return;
+
+        remember_open_folders ();                                           // undone, it comes back open
+        engine::remove_folder (registry, folder, with_content);
+
+        debug_ui.set_selection (debug_ui.get_selection ());                 // without what is gone
+        mark_changed ();
+    }
+
+    void Editor::duplicate_folder (Entity folder)
+    {
+        if (!registry.has< Scene_Folder >(folder)) return;
+
+        const auto copy = [this] (const auto & self, Entity original, Entity inside, int depth) -> void
+        {
+            // What it has, found before the copy exists.
+            const std::vector< Entity > folders = folders_in (registry, original);
+            std::vector< Entity >       objects = objects_in (registry, original);
+
+            std::erase_if (objects, [&] (Entity entity) { return folder_of (registry, entity) != original; });
+
+            const Name       * label = registry.try_get< Name >(original);
+            const std::string  given = label ? label->value : "Folder";
+            const std::string  name  = depth > 0 ? given : free_folder_name (registry, given);      // inside the copy they are told apart
+            const Scene_Folder data  = registry.get< Scene_Folder >(original);
+            const Entity       made  = registry.create ();
+
+            registry.add< Name         >(made, name);
+            registry.add< Scene_Folder >(made, data);
+
+            engine::put_in_folder (registry, made, inside);
+
+            for (const Entity object : objects) engine::put_in_folder (registry, scene.duplicate (object), made);
+
+            if (depth < 64) for (const Entity child : folders) self (self, child, made, depth + 1);
+        };
+
+        copy (copy, folder, registry.has< In_Folder >(folder) ? registry.get< In_Folder >(folder).folder : null_entity, 0);
+
+        mark_changed ();
+    }
+
+    void Editor::select_folder (Entity folder, bool adds)
+    {
+        std::vector< Entity > chosen  = adds ? debug_ui.get_selection () : std::vector< Entity >{};
+        const std::vector< Entity > objects = objects_in (registry, folder);
+
+        // At the end, so the last one of the folder is the active one.
+        for (const Entity entity : objects) std::erase (chosen, entity);
+
+        chosen.insert (chosen.end (), objects.begin (), objects.end ());
+
+        debug_ui.set_selection (chosen);
+    }
+
+    void Editor::show_all_folders ()
+    {
+        bool changed = false;
+
+        registry.view< Scene_Folder >().each ([&] (Scene_Folder & folder)
+        {
+            changed |= folder.hidden || folder.locked;
+            folder.hidden = folder.locked = false;
+        });
+
+        if (changed) mark_changed ();
+    }
+
+    void Editor::unfold_folder (Entity folder)
+    {
+        for (int depth = 0; depth < 64 && registry.has< Scene_Folder >(folder); ++depth)
+        {
+            unfolded.insert (folder);
+            folder = folder_of (registry, folder);
+        }
     }
 
     void Editor::make_prefab (Entity entity, const std::string & path)
@@ -962,7 +1184,7 @@ namespace engine
 
         registry.view< Transform >().each ([&] (Entity entity, const Transform & )
         {
-            if (is_ui (registry, entity)) return;
+            if (is_ui (registry, entity) || !can_touch (entity)) return;
 
             const auto hit = intersect (ray, box_of (registry, entity));
 
@@ -1046,6 +1268,15 @@ namespace engine
 
     Entity Editor::create (Object object, Entity parent)
     {
+        if (registry.has< Scene_Folder >(parent))
+        {
+            const Entity made = create (object);
+
+            if (engine::put_in_folder (registry, made, parent)) unfold_folder (parent);
+
+            return made;
+        }
+
         if (object >= Object::canvas) return create_ui (object, parent);
 
         static constexpr const char * names[] = { "Entity", "Cube", "Sphere", "Capsule", "Cylinder", "Plane", "Character", "Light", "Sun", "Camera", "Sound", "Particles", "Environment" };
@@ -1314,7 +1545,7 @@ namespace engine
 
         const auto found = std::find_if (items.rbegin (), items.rend (), [&] (const Ui_Item & item)
         {
-            return item.rect.contains (point) && registry.valid (item.entity)
+            return item.rect.contains (point) && registry.valid (item.entity) && can_touch (item.entity)
                 && (registry.has< Ui_Image >(item.entity) || registry.has< Ui_Text >(item.entity) || registry.has< Ui_Bar >(item.entity) || registry.has< Ui_Button >(item.entity));
         });
 
@@ -1380,7 +1611,7 @@ namespace engine
 
         for (const Entity entity : debug_ui.get_selection ())
         {
-            if (!registry.has< Transform >(entity) || is_ui (registry, entity)) continue;
+            if (!registry.has< Transform >(entity) || is_ui (registry, entity) || registry.has< Editor_Hidden >(entity)) continue;
 
             const Oriented_Box box = box_of (registry, entity);
 
@@ -1408,7 +1639,7 @@ namespace engine
 
         registry.view< Transform, Name >().each ([&] (Entity entity, const Transform & transform, const Name & name)
         {
-            if (registry.has< Mesh_Renderer >(entity) || is_ui (registry, entity) || parents.contains (entity)) return;
+            if (registry.has< Mesh_Renderer >(entity) || is_ui (registry, entity) || parents.contains (entity) || registry.has< Editor_Hidden >(entity)) return;
 
             const glm::vec4 clip = frame.projection * frame.view * glm::vec4(transform.get_world_position (), 1.f);
             if (clip.w < 0.1f || std::abs (clip.x) > clip.w * 1.2f || std::abs (clip.y) > clip.w * 1.2f) return;

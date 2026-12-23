@@ -7,6 +7,7 @@
 #include "Look.hpp"
 #include "Thumbnails.hpp"
 #include "Widgets.hpp"
+#include "components/Scene_Folder.hpp"
 #include "core/Log.hpp"
 #include "resources/Resource_Manager.hpp"
 
@@ -265,6 +266,8 @@ namespace engine
 
             registry.each ([&] (Entity entity)
             {
+                if (registry.has< Scene_Folder >(entity)) return;           // nothing can point at a folder
+
                 ImGui::PushID (int(entity));
 
                 const Look look = look_of (registry, entity);

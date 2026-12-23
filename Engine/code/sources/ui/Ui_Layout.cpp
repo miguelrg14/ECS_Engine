@@ -3,6 +3,7 @@
 
 #include "ui/Ui_Layout.hpp"
 
+#include "components/Scene_Tags.hpp"
 #include "components/Transform.hpp"
 #include "components/Ui_Components.hpp"
 
@@ -83,6 +84,8 @@ namespace engine
             {
                 registry.view< Transform, Ui_Element >().each ([this] (Entity entity, const Transform & transform, const Ui_Element & element)
                 {
+                    if (registry.has< Editor_Hidden >(entity)) return;
+
                     const bool inside = registry.has< Ui_Element >(transform.parent) || registry.has< Ui_Canvas >(transform.parent);
 
                     nodes.push_back ({ entity, inside ? transform.parent : null_entity, &element });
@@ -94,7 +97,7 @@ namespace engine
 
                 std::vector< Root > roots { { null_entity, {} } };                      // for elements without a canvas
 
-                registry.view< Ui_Canvas >().each ([&] (Entity entity, const Ui_Canvas & canvas) { if (is_visible (entity, canvas.visible)) roots.push_back ({ entity, canvas }); });
+                registry.view< Ui_Canvas >().each ([&] (Entity entity, const Ui_Canvas & canvas) { if (!registry.has< Editor_Hidden >(entity) && is_visible (entity, canvas.visible)) roots.push_back ({ entity, canvas }); });
 
                 std::sort (roots.begin () + 1, roots.end (), [] (const Root & a, const Root & b)
                 {

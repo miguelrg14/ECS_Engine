@@ -14,6 +14,20 @@ namespace engine
     // One description per type, used to save, load and edit it. What a system writes every
     // frame (Transform::world, Box_Collider::last_push) is not part of it.
 
+    static void reflect (Archive & archive, Scene_Folder & folder)
+    {
+        choose (archive, "color", folder.color, { "red", "orange", "yellow", "green", "teal", "blue", "violet", "pink" });
+        choose (archive, "icon",  folder.icon,  { "folder", "tag", "cube", "light", "camera", "body", "person", "layout", "sound", "particles", "script", "globe" });
+
+        archive.field ("hidden", folder.hidden);
+        archive.field ("locked", folder.locked);
+    }
+
+    static void reflect (Archive & archive, In_Folder & in)
+    {
+        archive.entity ("folder", in.folder);
+    }
+
     static void reflect (Archive & archive, Name & name)
     {
         archive.field ("value", name.value);
@@ -299,6 +313,10 @@ namespace engine
         types.component< Ui_Button        >("Ui_Button");
         types.component< Ui_List          >("Ui_List");
         types.component< Ui_Follow        >("Ui_Follow");
+
+        // The hierarchy shows them in its own way.
+        types.component< Scene_Folder     >("Scene_Folder", false);
+        types.component< In_Folder        >("In_Folder",    false);
     }
 
     const Type_Registry::Component_Type * Type_Registry::find_component (const std::string & name) const

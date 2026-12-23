@@ -6,6 +6,7 @@
 #include "components.hpp"
 
 #include <cstdint>
+#include <iterator>
 #include <utility>
 
 namespace engine
@@ -59,8 +60,25 @@ namespace engine
         return { Icon::script, Tint(hash % tint_count) };
     }
 
+    Look look_of (const Scene_Folder & folder)
+    {
+        // Same order as Folder_Icon.
+        static constexpr Icon icons[] =
+        {
+            Icon::folder, Icon::tag, Icon::cube, Icon::light, Icon::camera, Icon::body,
+            Icon::person, Icon::layout, Icon::sound, Icon::particles, Icon::script, Icon::world,
+        };
+
+        static_assert(std::size(icons) == std::size_t(Folder_Icon::globe) + 1);
+        static_assert(tint_count == std::size_t(Folder_Color::pink) + 1);
+
+        return { icons[std::size_t(folder.icon) % std::size(icons)], Tint(int(folder.color)) };
+    }
+
     Look look_of (const Registry & registry, Entity entity)
     {
+        if (const Scene_Folder * folder = registry.try_get< Scene_Folder >(entity)) return look_of (*folder);
+
         if (registry.has< Environment_Component >(entity)) return look_of_component ("Environment");
         if (registry.has< Ui_Canvas             >(entity)) return look_of_component ("Ui_Canvas");
         if (registry.has< Ui_Button             >(entity)) return look_of_component ("Ui_Button");

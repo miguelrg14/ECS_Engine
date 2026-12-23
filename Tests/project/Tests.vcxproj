@@ -104,6 +104,7 @@
     <ClCompile Include="..\code\Test_Characters.cpp" />
     <ClCompile Include="..\code\Test_Actions.cpp" />
     <ClCompile Include="..\code\Test_Preferences.cpp" />
+    <ClCompile Include="..\code\Test_Folders.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Engine\project\Engine.vcxproj">

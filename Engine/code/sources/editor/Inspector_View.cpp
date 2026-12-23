@@ -245,7 +245,7 @@ namespace engine
 
         for (const Type_Registry::Component_Type & type : services.types.components ())
         {
-            if (!type.has (registry, entity) || type.name == "Name") continue;          // the name is at the top
+            if (!type.has (registry, entity) || type.name == "Name" || !type.is_offered) continue;   // the name is at the top
 
             // In the interface it only says which is the parent.
             if (type.name == "Transform" && (registry.has< Ui_Element >(entity) || registry.has< Ui_Canvas >(entity))) continue;
@@ -883,7 +883,7 @@ namespace engine
             const std::string label = to_label (type.name);
             const Look        look  = look_of_component (type.name);
 
-            if (type.has (registry, entity) || !has_text (label, filter)) continue;
+            if (!type.is_offered || type.has (registry, entity) || !has_text (label, filter)) continue;
 
             if (ui::menu_item (look.icon, look.tint, label.c_str ()))
             {

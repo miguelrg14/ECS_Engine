@@ -37,6 +37,7 @@ namespace engine
             std::function< void (Registry &, Entity) >                add;          // default values; nothing if it is there
             std::function< void (Registry &, Entity) >                remove;
             std::function< void (Registry &, Entity, Archive &) >     visit;
+            bool                                                      is_offered = true;    // in the menus of the editor
         };
 
         struct Script_Type
@@ -54,8 +55,9 @@ namespace engine
 
     public:
 
+        /// `is_offered` false for what the editor handles by itself, like the folders.
         template< typename T >
-        void component (std::string name)
+        void component (std::string name, bool is_offered = true)
         {
             component_types.push_back
             ({
@@ -63,7 +65,8 @@ namespace engine
                 [] (const Registry & registry, Entity entity) { return registry.has< T >(entity); },
                 [] (Registry & registry, Entity entity) { if (!registry.has< T >(entity)) registry.add< T >(entity); },
                 [] (Registry & registry, Entity entity) { registry.remove< T >(entity); },
-                [] (Registry & registry, Entity entity, Archive & archive) { reflect (archive, registry.get< T >(entity)); }
+                [] (Registry & registry, Entity entity, Archive & archive) { reflect (archive, registry.get< T >(entity)); },
+                is_offered
             });
         }
 

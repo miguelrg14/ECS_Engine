@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -111,6 +112,9 @@ namespace engine
         std::vector< Snapshot > undo_steps;
         std::vector< Snapshot > redo_steps;
 
+        std::unordered_set< Entity >      unfolded;         // what is open in the hierarchy
+        std::unordered_set< std::string > open_folders;     // by their names: a removed one that comes back opens
+
         std::function< void () > next_frame;    // loading destroys every entity: not in the middle of drawing them
         float                    reload_timer = 0.f;
 
@@ -196,6 +200,26 @@ namespace engine
         void revert_to_prefab (Entity instance);
         void unpack           (Entity instance);
 
+        // Folders of the hierarchy. A folder is never selected: what is chosen is what it has inside.
+
+        /// A new folder inside another one or, without one, where what goes into it was. `with_selection`
+        /// puts what is selected in it.
+        Entity create_folder       (Entity inside = null_entity, bool with_selection = true);
+
+        void   put_in_folder       (const std::vector< Entity > & entities, Entity folder);
+        void   remove_folder       (Entity folder, bool with_content);
+        void   duplicate_folder    (Entity folder);
+
+        /// Selects its objects and the ones of the folders inside, added to the selection with `adds`.
+        void   select_folder       (Entity folder, bool adds = false);
+
+        void   show_all_folders    ();
+
+        /// Opens it in the hierarchy, and the folders above.
+        void   unfold_folder       (Entity folder);
+
+        std::unordered_set< Entity > & get_unfolded () { return unfolded; }
+
         /// Takes the camera to what is selected.
         void focus            ();
 
@@ -229,6 +253,12 @@ namespace engine
         std::size_t get_undo_count () const { return undo_steps.size (); }
 
     private:
+
+        /// Before something that can take folders away.
+        void remember_open_folders ();
+
+        /// Neither hidden nor locked by its folder: the mouse in the scene can take it.
+        bool can_touch        (Entity entity) const;
 
         void move_camera      (float delta_time);
         void take_game_camera ();

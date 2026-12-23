@@ -14,12 +14,16 @@
 namespace engine
 {
 
+    struct Scene_Folder;
+
     /// The icon and the colour of something, the same in every window.
     struct Look
     {
         Icon icon;
         Tint tint;
     };
+
+    Look look_of (const Scene_Folder & folder);
 
     /// By the most telling of its components: a light, a camera, something that falls...
     Look look_of (const Registry & registry, Entity entity);

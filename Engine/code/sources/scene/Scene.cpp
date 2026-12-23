@@ -5,6 +5,7 @@
 
 #include "Scene_File.hpp"
 #include "components/Name.hpp"
+#include "components/Scene_Folder.hpp"
 #include "components/Scene_Tags.hpp"
 #include "components/Transform.hpp"
 #include "core/Console.hpp"
@@ -221,6 +222,9 @@ namespace engine
 
         Json file = entities_to_json (context, branch, options);
 
+        // The folder is of the object in this scene, not of the prefab.
+        for (Json & entry : file["entities"]) if (entry.contains ("components")) entry["components"].erase ("In_Folder");
+
         // Where a copy is and what it is called is its own: saving it does not change the ones of the prefab.
 
         if (const Prefab_Instance * instance = registry.try_get< Prefab_Instance >(root); instance && instance->path == prefab_path)
@@ -381,7 +385,9 @@ namespace engine
 
         Prefab_Difference difference = find_difference (context, entity, origin.instance, *origin.base, *origin.part, [] (Entity ) { return 0; });
 
-        // Every copy is in a different place.
+        // Every copy is in its own folder, and in a different place.
+        if (entity == origin.instance) difference.components.erase ("In_Folder");
+
         if (entity == origin.instance && difference.components.contains ("Transform"))
         {
             Json & transform = difference.components["Transform"];
@@ -640,7 +646,8 @@ namespace engine
         {
             const Name * label = registry.try_get< Name >(entity);
 
-            if (found == null_entity && label && label->value == name) found = entity;
+            // A folder called as an object would be found instead of it.
+            if (found == null_entity && label && label->value == name && !registry.has< Scene_Folder >(entity)) found = entity;
         });
 
         return found;
@@ -707,6 +714,9 @@ namespace engine
         transform->parent   = new_parent ? parent : null_entity;
         transform->position = glm::vec3(matrix[3]);
         transform->scale    = { glm::length (glm::vec3(matrix[0])), glm::length (glm::vec3(matrix[1])), glm::length (glm::vec3(matrix[2])) };
+
+        // What is inside another object goes where that one is, and not in a folder of its own.
+        if (new_parent && registry.has< In_Folder >(child)) registry.remove< In_Folder >(child);
 
         for (int axis = 0; axis < 3; ++axis) if (transform->scale[axis] <= 0.f) return;
 

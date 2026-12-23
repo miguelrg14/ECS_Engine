@@ -123,7 +123,11 @@ namespace engine
         std::vector< Entity > chosen;                       // `entities` can be the selection itself
         is_in_selection.clear ();
 
-        for (const Entity entity : entities) if (registry.valid (entity) && is_in_selection.insert (entity).second) chosen.push_back (entity);
+        // A folder is never selected, so deleting, moving and copying know nothing about them.
+        for (const Entity entity : entities)
+        {
+            if (registry.valid (entity) && !registry.has< Scene_Folder >(entity) && is_in_selection.insert (entity).second) chosen.push_back (entity);
+        }
 
         selection = std::move(chosen);
         ++selections;
@@ -392,8 +396,10 @@ namespace engine
             renderer.submit (*box_mesh, *joint_material, glm::scale (model, { 0.02f, length, 0.02f }));
         };
 
-        registry.view< Transform, Joint >().each ([&] (Entity , const Transform & transform, const Joint & joint)
+        registry.view< Transform, Joint >().each ([&] (Entity entity, const Transform & transform, const Joint & joint)
         {
+            if (registry.has< Editor_Hidden >(entity)) return;
+
             const glm::vec3 center = transform.world[3];
             const glm::vec3 anchor = center + transform.rotation * joint.anchor;            // a body has no parent
 
@@ -415,7 +421,7 @@ namespace engine
     {
         registry.view< Transform, Box_Collider >().each ([this] (Entity entity, Transform & transform, Box_Collider & collider)
         {
-            if (registry.has< Character >(entity)) return;
+            if (registry.has< Character >(entity) || registry.has< Editor_Hidden >(entity)) return;
 
             if (registry.has< Rigid_Body >(entity) && !collider.is_trigger)
             {
@@ -442,12 +448,15 @@ namespace engine
 
         registry.view< Transform, Shape_Collider >().each ([this] (Entity entity, const Transform & , const Shape_Collider & collider)
         {
-            if (registry.has< Box_Collider >(entity) || registry.has< Character >(entity)) return;
+            if (registry.has< Box_Collider >(entity) || registry.has< Character >(entity) || registry.has< Editor_Hidden >(entity)) return;
 
             draw_solid (entity, collider.is_trigger ? *trigger_box_material : registry.has< Rigid_Body >(entity) ? *rigid_box_material : *static_box_material);
         });
 
-        registry.view< Transform, Character >().each ([this] (Entity entity, const Transform & , const Character & ) { draw_solid (entity, *dynamic_box_material); });
+        registry.view< Transform, Character >().each ([this] (Entity entity, const Transform & , const Character & )
+        {
+            if (!registry.has< Editor_Hidden >(entity)) draw_solid (entity, *dynamic_box_material);
+        });
 
         draw_joints ();
 

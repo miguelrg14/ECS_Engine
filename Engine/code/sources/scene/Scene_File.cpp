@@ -310,12 +310,12 @@ namespace engine
     namespace
     {
 
-        /// Of a copy that goes back to the prefab, what stays is where it is and its name.
+        /// Of a copy that goes back to the prefab, what stays is where it is, its name and its folder.
         void keep_place (Prefab_Difference & difference)
         {
             Json kept = Json::object ();
 
-            if (difference.components.contains ("Name")) kept["Name"] = difference.components["Name"];
+            for (const char * const own : { "Name", "In_Folder" }) if (difference.components.contains (own)) kept[own] = difference.components[own];
 
             if (difference.components.contains ("Transform"))
             {

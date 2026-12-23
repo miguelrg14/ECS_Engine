@@ -6,18 +6,19 @@
 #include "ecs/Registry.hpp"
 #include "editor/Editor.hpp"
 #include "editor/Icons.hpp"
+#include "editor/Scene_Folders.hpp"
 #include "editor/Theme.hpp"
 #include "editor/Workspace.hpp"
 
+#include <array>
 #include <span>
 #include <string>
-#include <unordered_set>
 #include <vector>
 
 namespace engine
 {
 
-    /// Every entity as a tree that follows Transform::parent.
+    /// Every entity as a tree that follows Transform::parent, with the folders first.
     ///
     /// Only the rows that are seen are drawn, so it works with tens of thousands of entities.
     class Hierarchy_View
@@ -27,13 +28,21 @@ namespace engine
             Entity entity;
             int    depth;
             bool   has_children;
+            bool   is_folder = false;
+            int    count     = 0;               // of a folder: its objects, and the ones of the folders inside
+            bool   hidden    = false;           // of a folder: because of one above
+            bool   locked    = false;
         };
 
         Editor_Services & services;
 
         std::vector< Row >           rows;
-        std::unordered_set< Entity > unfolded;
         char                         filter[64] {};
+
+        std::array< bool, std::size_t(Object_Kind::count) > filters {};     // only these kinds; none: everything
+
+        Entity                      chosen_folder = null_entity;                // highlighted, until something else is selected
+        unsigned                    chosen_at     = 0;                          // the count of selections when it was chosen
 
         Entity                      renamed       = null_entity;
         bool                        rename_starts = false;
@@ -51,6 +60,9 @@ namespace engine
 
         void draw (bool & open);
 
+        /// One for each Object_Kind.
+        std::array< bool, std::size_t(Object_Kind::count) > & get_filters () { return filters; }
+
     private:
 
         void gather_rows  ();
@@ -62,6 +74,14 @@ namespace engine
         void start_rename (Entity entity);
         void click        (Entity entity);
         void draw_prefab_menu (Entity entity);
+
+        void draw_filters        ();
+        void draw_folder_row     (const Row & row, float height);
+        void draw_folder_context (Entity folder);
+        void draw_move_menu      (Entity entity);
+        void draw_name_field     (Entity entity, float left, float top, float right, float height);
+        void choose_folder       (Entity folder);
+        void start_new_folder    (Entity folder);
     };
 
     /// "prefabs/red_car.json" for "Red car", or with a number after it if there is one.
