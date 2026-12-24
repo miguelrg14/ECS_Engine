@@ -4,6 +4,7 @@
 #include "core/Application.hpp"
 
 #include "core/Engine_Commands.hpp"
+#include "scripting/Lua_Script.hpp"
 
 #include <stdexcept>
 #include <string>
@@ -28,6 +29,7 @@ namespace engine
     :
         project         (std::move(given_project)),
         window          (settings),
+        lua_runtime     (resources.get_root ()),
         scene           (registry, events, types, &resources),
         loading_system  (resources),
         input_system    (input, window, kernel),
@@ -56,6 +58,20 @@ namespace engine
         if (project.is_exported) debug_ui_system.lock ();
 
         register_engine_types (types);
+
+        types.set_script_files
+        (
+            ".lua",
+            [this] (const std::string & file) -> std::unique_ptr< Script > { return std::make_unique< Lua_Script >(lua_runtime, file); },
+            [] (Script & script, Archive & archive) { static_cast< Lua_Script & >(script).reflect (archive); },
+            [this] (const std::string & file) { return resources.find_file (file); }
+        );
+
+        lua_runtime.connect ({ registry, input });
+        lua_runtime.set_watched (!project.is_exported);
+
+        script_system.set_lua (lua_runtime);
+        editor       .set_scripts (lua_runtime);
         script_system.set_scene (scene);
         script_system.set_audio (audio);
         script_system.set_physics (physics_system);

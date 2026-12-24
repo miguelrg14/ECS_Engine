@@ -20,4 +20,7 @@ namespace engine
     /// The first one that a message names, as "scripts/door.lua:12: ...". The path can have spaces.
     std::optional< Code_Place > find_code_place (std::string_view message);
 
+    /// The usual errors of Lua in plain words, after the place where they are. The others stay as they are.
+    std::string explain_error (const std::string & message);
+
 }

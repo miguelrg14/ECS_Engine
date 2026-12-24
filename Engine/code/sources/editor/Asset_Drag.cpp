@@ -3,6 +3,7 @@
 
 #include "Asset_Drag.hpp"
 
+#include <imgui_internal.h>
 #include <imgui.h>
 
 #include <string>
@@ -39,6 +40,29 @@ namespace engine
         std::optional< Asset > asset;
 
         if (!ImGui::BeginDragDropTarget ()) return asset;
+
+        if (const ImGuiPayload * payload = ImGui::AcceptDragDropPayload (payload_name (type).c_str ())) asset = read (*payload, type);
+
+        ImGui::EndDragDropTarget ();
+
+        return asset;
+    }
+
+    bool is_dragging (Asset_Type type)
+    {
+        const ImGuiPayload * payload = ImGui::GetDragDropPayload ();
+
+        return payload && payload->IsDataType (payload_name (type).c_str ());
+    }
+
+    std::optional< Asset > accept_asset_anywhere (Asset_Type type)
+    {
+        std::optional< Asset > asset;
+
+        const ImGuiWindow * window = ImGui::GetCurrentWindow ();
+
+        // What has a place for it inside the window is smaller, and wins.
+        if (!ImGui::BeginDragDropTargetCustom (window->InnerRect, window->ID)) return asset;
 
         if (const ImGuiPayload * payload = ImGui::AcceptDragDropPayload (payload_name (type).c_str ())) asset = read (*payload, type);
 

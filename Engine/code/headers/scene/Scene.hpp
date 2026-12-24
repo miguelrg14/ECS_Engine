@@ -61,6 +61,9 @@ namespace engine
         /// Loads again the last file that was loaded.
         void reload () { load (path); }
 
+        /// Reads the prefabs again the next time: the scripts have other fields now.
+        void forget_prefabs () { bases->clear (); }
+
         const std::string & get_path () const { return path; }
 
         /// For a scene that is saved with another name, or that has no file yet (empty).

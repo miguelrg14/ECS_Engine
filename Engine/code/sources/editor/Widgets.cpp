@@ -756,7 +756,10 @@ namespace engine::ui
 
         // The knob slides.
 
+        // With its label: two of the same card would move the same knob.
+        ImGui::PushID (label);
         const ImGuiID slides = ImGui::GetID ("slide");
+        ImGui::PopID ();
 
         // The first time it is where it says, without moving there.
         if (value && ImGui::GetStateStorage ()->GetFloat (slides, -1.f) < 0.f) ImGui::GetStateStorage ()->SetFloat (slides, 1.f);

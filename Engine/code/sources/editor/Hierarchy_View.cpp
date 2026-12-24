@@ -3,6 +3,8 @@
 
 #include "Hierarchy_View.hpp"
 
+#include "Inspector_View.hpp"
+
 #include "Asset_Drag.hpp"
 #include "Look.hpp"
 #include "Widgets.hpp"
@@ -944,6 +946,16 @@ namespace engine
             services.editor.place_and_select (*asset);
 
             if (services.registry.valid (parent)) { moved = { services.debug_ui.get_selected () }; moved_to = parent; }
+        }
+
+        if (services.registry.valid (parent))
+        {
+            if (const auto asset = accept_asset (Asset_Type::script))
+            {
+                if (!std::ranges::count (services.debug_ui.get_selection (), parent)) services.debug_ui.set_selected (parent);
+
+                add_script_file (services, asset->path, services.debug_ui.get_selection ());
+            }
         }
 
         if (!services.registry.has< Mesh_Renderer >(parent)) return;

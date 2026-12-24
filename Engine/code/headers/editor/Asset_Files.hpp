@@ -24,6 +24,9 @@ namespace engine
     std::string file_of   (const std::string & path);
     std::string join_path (const std::string & folder, const std::string & name);
 
+    /// What a new script file of that name has: short, and it does something that is seen.
+    std::string make_script_text (const std::string & name);
+
     /// A row or a cell: a folder or a file, with what is needed to sort it.
     struct Asset_Entry
     {

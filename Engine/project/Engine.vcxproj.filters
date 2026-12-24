@@ -300,6 +300,15 @@
     <ClInclude Include="..\code\headers\scripting\Script_Component.hpp">
       <Filter>code\headers\scripting</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\scripting\Lua_Runtime.hpp">
+      <Filter>code\headers\scripting</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\scripting\Lua_Script.hpp">
+      <Filter>code\headers\scripting</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\scripting\Script_Value.hpp">
+      <Filter>code\headers\scripting</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\systems\Collision_System.hpp">
       <Filter>code\headers\systems</Filter>
     </ClInclude>
@@ -516,6 +525,9 @@
     <ClInclude Include="..\code\sources\scripting\Kept_Script.hpp">
       <Filter>code\sources\scripting</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\sources\scripting\Lua_State.hpp">
+      <Filter>code\sources\scripting</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp">
@@ -621,6 +633,18 @@
       <Filter>code\sources\resources</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\scripting\Script.cpp">
+      <Filter>code\sources\scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Lua_Api.cpp">
+      <Filter>code\sources\scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Lua_Runtime.cpp">
+      <Filter>code\sources\scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Lua_Script.cpp">
+      <Filter>code\sources\scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Lua_Vectors.cpp">
       <Filter>code\sources\scripting</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\systems\Collision_System.cpp">

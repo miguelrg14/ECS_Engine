@@ -3,6 +3,8 @@
 
 #include "Scene_View.hpp"
 
+#include "Inspector_View.hpp"
+
 #include "Asset_Drag.hpp"
 #include "Widgets.hpp"
 #include "core/Window.hpp"
@@ -69,6 +71,19 @@ namespace engine
         }
 
         if (const auto asset = accept_asset (Asset_Type::scene)) workspace.open_scene (asset->path);
+
+        // A script goes to the object it is dropped on, or to all the selected ones if that is one of them.
+        if (const auto asset = accept_asset (Asset_Type::script))
+        {
+            const Entity under = services.editor.get_under_mouse ();
+
+            if (services.registry.valid (under))
+            {
+                if (!std::ranges::count (services.debug_ui.get_selection (), under)) services.debug_ui.set_selected (under);
+
+                add_script_file (services, asset->path, services.debug_ui.get_selection ());
+            }
+        }
 
         list.PushClipRect (corner, end, true);
 

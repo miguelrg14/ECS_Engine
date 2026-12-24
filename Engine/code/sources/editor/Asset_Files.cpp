@@ -9,6 +9,7 @@
 #include "resources/Asset_Paths.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <map>
 #include <stdexcept>
@@ -236,6 +237,31 @@ namespace engine
     }
 
     std::string file_of (const std::string & path) { return path.substr (path.find_last_of ('/') + 1); }
+
+    std::string make_script_text (const std::string & name)
+    {
+        // The name of the table: the letters and numbers of the file, starting with a capital.
+        std::string table;
+
+        for (const char each : name) if (std::isalnum (static_cast< unsigned char >(each)) || each == '_') table += each;
+
+        if (table.empty () || std::isdigit (static_cast< unsigned char >(table.front ()))) table = "Script" + table;
+
+        table.front () = char(std::toupper (static_cast< unsigned char >(table.front ())));
+
+        return "-- " + name + ". Help: docs/scripting.md of the engine.\r\n"
+               "\r\n"
+               "local " + table + " = script ()\r\n"
+               "\r\n"
+               + table + ".speed = 1                  -- a field: it is in the inspector\r\n"
+               "\r\n"
+               "function " + table + ":on_create ()     -- once, when the game starts\r\n"
+               "end\r\n"
+               "\r\n"
+               "function " + table + ":on_update (dt)   -- every frame; dt is the seconds since the last one\r\n"
+               "    self.transform:turn (vec3 (0, 1, 0), 45 * self.speed * dt)\r\n"
+               "end\r\n";
+    }
 
     std::string join_path (const std::string & folder, const std::string & name) { return folder.empty () ? name : folder + "/" + name; }
 

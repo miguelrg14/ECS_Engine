@@ -141,7 +141,10 @@ namespace engine
         world_view     = std::make_unique< World_View     >(services);
         stats_view     = std::make_unique< Stats_View     >(services);
         asset_browser  = std::make_unique< Asset_Browser  >(services, *this, *thumbnails);
-        inspector_view = std::make_unique< Inspector_View >(services, *asset_browser, *thumbnails);
+        inspector_view = std::make_unique< Inspector_View >(services, *asset_browser, *thumbnails, [this] (const std::string & file, int line)
+        {
+            edit_code (services.resources.get_root () + file, line);
+        });
         console_view   = std::make_unique< Console_View   >(services.console, services.log, [this] (const Code_Place & place)
         {
             edit_code (services.resources.get_root () + place.file, place.line);

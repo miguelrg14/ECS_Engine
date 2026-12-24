@@ -3,6 +3,12 @@
 
 #include "Inspector_View.hpp"
 
+#include "resources/Resource_Manager.hpp"
+#include "core/Code_Place.hpp"
+#include "scripting/Lua_Script.hpp"
+#include "components/Scene_Folder.hpp"
+#include "Asset_Drag.hpp"
+
 #include "Asset_Browser.hpp"
 #include "Look.hpp"
 #include "Widgets.hpp"
@@ -116,7 +122,10 @@ namespace engine
 
         const Entity selected = services.debug_ui.get_selected ();
 
-        if (assets.has_selected ())                    assets.draw_details ();
+        // A script on its way to an object: the object has to be there to receive it.
+        const bool receives = is_dragging (Asset_Type::script) && services.registry.valid (selected);
+
+        if (assets.has_selected () && !receives)       assets.draw_details ();
         else if (services.registry.valid (selected))   draw_entity (selected);
         else
         {
@@ -128,6 +137,11 @@ namespace engine
             ImGui::Dummy         ({ size, size });
             ImGui::Dummy         ({ 0.f, ui::em () * 0.5f });
             ui::hint             ("Click something in the scene, in the hierarchy or in the assets to see it here.");
+        }
+
+        if (services.registry.valid (selected))
+        {
+            if (const auto asset = accept_asset_anywhere (Asset_Type::script)) add_script_file (services, asset->path, services.debug_ui.get_selection ());
         }
 
         ui::end_panel ();
@@ -827,6 +841,28 @@ namespace engine
                     if (ImGui::GetCursorPosY () == before) ui::hint ("This script has no values.");
                 }
                 else ui::hint ("This script is not registered: it cannot be edited or saved.");
+
+                if (auto * file = dynamic_cast< Lua_Script * >(script))
+                {
+                    if (const std::string problem = file->get_problem (); !problem.empty ())
+                    {
+                        const auto place = find_code_place (problem);
+
+                        ImGui::PushStyleColor (ImGuiCol_Text, ui::color (Tint::red));
+                        ImGui::TextWrapped    ("%s", problem.c_str ());
+                        ImGui::PopStyleColor  ();
+
+                        if (place && ImGui::IsItemHovered ())
+                        {
+                            ImGui::SetMouseCursor (ImGuiMouseCursor_Hand);
+                            ImGui::SetTooltip     ("Click to open %s at line %d", place->file.c_str (), place->line);
+                        }
+
+                        if (place && ImGui::IsItemClicked ()) open_code (place->file, place->line);
+                    }
+
+                    if (ui::big_button ("Edit code", Icon::pencil, Tint::green, { -1.f, 0.f })) open_code (file->get_file (), 0);
+                }
             }
 
             if (more) ImGui::OpenPopup ("options");
@@ -891,6 +927,28 @@ namespace engine
         services.editor.mark_changed ();
     }
 
+    void add_script_file (Editor_Services & services, const std::string & file, const std::vector< Entity > & entities)
+    {
+        const Type_Registry::Script_Type * type = services.types.find_script (file);
+
+        if (!type) return;
+
+        Registry & registry = services.registry;
+        bool       added    = false;
+
+        for (const Entity each : entities)
+        {
+            // A folder of the hierarchy only puts things in order.
+            if (!registry.valid (each) || registry.has< Scene_Folder >(each)) continue;
+            if (!registry.has< Script_Component >(each)) registry.add< Script_Component >(each);
+
+            registry.get< Script_Component >(each).scripts.push_back (type->make ());
+            added = true;
+        }
+
+        if (added) services.editor.mark_changed ();
+    }
+
     void Inspector_View::draw_add_menu (Entity entity)
     {
         Registry & registry = services.registry;
@@ -903,7 +961,17 @@ namespace engine
 
         if (!ImGui::BeginPopup ("add")) return;
 
-        if (ImGui::IsWindowAppearing ()) ImGui::SetKeyboardFocusHere ();
+        if (ImGui::IsWindowAppearing ())
+        {
+            ImGui::SetKeyboardFocusHere ();
+
+            script_files.clear ();
+
+            for (const Asset & asset : list_assets (services.resources.get_root ()))
+            {
+                if (asset.type == Asset_Type::script) script_files.push_back (asset.path);
+            }
+        }
 
         ImGui::SetNextItemWidth (-1.f);
         ui::search ("filter", filter, sizeof(filter), "Search");
@@ -936,6 +1004,23 @@ namespace engine
 
             add_script (services, type);
             ImGui::CloseCurrentPopup ();
+        }
+
+        for (const std::string & file : script_files)
+        {
+            const std::string label = to_label (Asset{ file, Asset_Type::script }.get_name ());
+
+            ImGui::PushID (file.c_str ());
+
+            if (has_text (label, filter) && ui::menu_item (Icon::script, look_of_script (file).tint, label.c_str ()))
+            {
+                add_script_file (services, file, services.debug_ui.get_selection ());
+                ImGui::CloseCurrentPopup ();
+            }
+
+            if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("%s", file.c_str ());
+
+            ImGui::PopID ();
         }
 
         ImGui::EndChild ();

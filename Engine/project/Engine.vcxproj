@@ -124,6 +124,9 @@
     <ClInclude Include="..\code\headers\resources\Asset_Paths.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script_Component.hpp" />
+    <ClInclude Include="..\code\headers\scripting\Lua_Runtime.hpp" />
+    <ClInclude Include="..\code\headers\scripting\Lua_Script.hpp" />
+    <ClInclude Include="..\code\headers\scripting\Script_Value.hpp" />
     <ClInclude Include="..\code\headers\systems\Collision_System.hpp" />
     <ClInclude Include="..\code\headers\systems\Debug_UI_System.hpp" />
     <ClInclude Include="..\code\headers\systems\Event_System.hpp" />
@@ -196,6 +199,7 @@
     <ClInclude Include="..\code\sources\systems\Character_Mover.hpp" />
     <ClInclude Include="..\code\sources\systems\Physics_Shapes.hpp" />
     <ClInclude Include="..\code\sources\scripting\Kept_Script.hpp" />
+    <ClInclude Include="..\code\sources\scripting\Lua_State.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp" />
@@ -233,6 +237,18 @@
     <ClCompile Include="..\code\sources\resources\Resource_Manager.cpp" />
     <ClCompile Include="..\code\sources\resources\Asset_Paths.cpp" />
     <ClCompile Include="..\code\sources\scripting\Script.cpp" />
+    <ClCompile Include="..\code\sources\scripting\Lua_Api.cpp">
+      <AdditionalIncludeDirectories>$(EngineRoot)libraries\lua\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Lua_Runtime.cpp">
+      <AdditionalIncludeDirectories>$(EngineRoot)libraries\lua\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Lua_Script.cpp">
+      <AdditionalIncludeDirectories>$(EngineRoot)libraries\lua\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Lua_Vectors.cpp">
+      <AdditionalIncludeDirectories>$(EngineRoot)libraries\lua\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="..\code\sources\systems\Collision_System.cpp">
       <AdditionalIncludeDirectories>$(EngineRoot)libraries\bullet\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>

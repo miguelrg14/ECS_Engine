@@ -4,6 +4,7 @@
 #include "systems/Script_System.hpp"
 
 #include "scene/Scene.hpp"
+#include "scripting/Lua_Runtime.hpp"
 #include "scripting/Script_Component.hpp"
 
 #include <algorithm>
@@ -30,6 +31,8 @@ namespace engine
     {
         // List first: running a script can add or remove Script_Components,
         // which may move the pool in memory.
+
+        if (lua) lua->advance (delta_time);
 
         snapshot.clear ();
 

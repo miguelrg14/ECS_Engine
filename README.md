@@ -32,7 +32,7 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Sound and particles** | Own mixer with volume, pitch and position over SDL audio; instanced particles with emitters in the scene, whose size and colour over their life are a curve and a gradient. |
 | **Projects** | A game is a folder with its assets and a `project.json`. *Build game* writes a folder with the finished game, which starts without the editor. |
 | **Input** | Keyboard, mouse and gamepad, as actions with a name (`jump`, `move`) whose keys are changed in the editor. |
-| **Scripts** | Gameplay logic as C++ classes attached to entities (`on_create`, `on_update`, `on_destroy`), several per entity, deferred destruction. |
+| **Scripts** | Gameplay logic as C++ classes or as [Lua files of the project](docs/scripting.md) attached to entities (`on_create`, `on_update`, `on_destroy`), several per entity, deferred destruction. Lua scripts are made and added from the editor, show their fields in the inspector and are reloaded while the game runs. |
 | **Events** | Typed publish/subscribe: any struct is an event, delivered once per frame; subscribing and unsubscribing from inside a handler is safe. |
 | **Collisions** | Boxes, spheres, capsules, cylinders, hulls and meshes, solid or as triggers with enter and exit events; 16 named layers that say which ones touch; rays, sweeps and overlaps for the scripts. |
 | **Physics** | Optional rigid bodies simulated with Bullet, with a fixed time step: they fall, roll, stack and get pushed. Joints of five types (fixed, ball, hinge, slider, spring) with limits, motors and a force that breaks them. |
@@ -243,7 +243,7 @@ Genesis_Engine/
 | [nlohmann/json](https://github.com/nlohmann/json) 3.12.0 | Scene, prefab and material files (header-only) |
 | [Dear ImGui](https://github.com/ocornut/imgui) 1.93.0, docking branch | Editor. Its copy of [stb_truetype](https://github.com/nothings/stb) reads the fonts of the game |
 | [Bullet](https://github.com/bulletphysics/bullet3) 3.25 | Rigid-body simulation (compiled from source) |
-| [Lua](https://www.lua.org/) 5.4.9 | Compiled from source and tested; no script of a project runs yet (phase 24) |
+| [Lua](https://www.lua.org/) 5.4.9 | The scripts of a project, compiled from source |
 
 ---
 

@@ -17,6 +17,7 @@
 #include "editor/Scene_Folders.hpp"
 #include "resources/Asset_Paths.hpp"
 #include "resources/Resource_Manager.hpp"
+#include "scripting/Lua_Runtime.hpp"
 #include "scene/Scene.hpp"
 #include "systems/Debug_UI_System.hpp"
 #include "systems/Raycast.hpp"
@@ -432,6 +433,21 @@ namespace engine
         {
             reload_timer = 0.f;
             resources.reload_changed ();
+
+            if (scripts && !scripts->reload_changed ().empty ())
+            {
+                // Other fields: the prefabs are read again, and what there is now is where undo starts.
+                scene.forget_prefabs ();
+
+                if (mode == Mode::editing && !next_frame)
+                {
+                    const bool was_saved = current == saved;
+
+                    current = take_snapshot ();
+
+                    if (was_saved) saved = current;
+                }
+            }
         }
     }
 

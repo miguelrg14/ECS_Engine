@@ -19,6 +19,12 @@ namespace engine
     /// The asset dropped on the last widget, if it is of that type.
     std::optional< Asset > accept_asset      (Asset_Type type);
 
+    /// The same, in any place of the window that is being drawn.
+    std::optional< Asset > accept_asset_anywhere (Asset_Type type);
+
+    /// True while an asset of that type is being dragged.
+    bool is_dragging (Asset_Type type);
+
     /// The same with a folder of the assets.
     void                         offer_folder  (const std::string & path);
     std::optional< std::string > accept_folder ();

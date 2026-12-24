@@ -45,7 +45,7 @@ namespace engine
         /// What the small window that asks for a name is for.
         struct Name_Question
         {
-            enum class Purpose { new_folder, new_scene, new_material, rename };
+            enum class Purpose { new_folder, new_scene, new_material, new_script, rename };
 
             Purpose     purpose = Purpose::new_folder;
             std::string folder;                             // where it is made
@@ -151,6 +151,7 @@ namespace engine
         void choose_all       ();
         void new_folder       ();
         void new_scene        ();
+        void new_script       ();
         void new_material     ();
         void add_files        ();
         void go_back          ();

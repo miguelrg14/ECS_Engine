@@ -20,6 +20,7 @@
 #include "resources/Resource_Manager.hpp"
 #include "scene/Scene.hpp"
 #include "scene/Type_Registry.hpp"
+#include "scripting/Lua_Runtime.hpp"
 #include "systems/Animation_System.hpp"
 #include "systems/Audio_System.hpp"
 #include "systems/Collision_System.hpp"
@@ -60,6 +61,7 @@ namespace engine
         Resource_Manager resources;      // after the window: GPU objects die before the GL context
         Renderer         renderer;
         Audio            audio;
+        Lua_Runtime      lua_runtime;    // before the registry: the scripts give their tables back to it
         Event_Bus        events;         // before the registry: scripts unsubscribe when they are deleted
         Registry         registry;       // after renderer and resources: components hold meshes and materials
         Type_Registry    types;

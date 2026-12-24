@@ -13,6 +13,7 @@ namespace engine
 
     class Audio;
     class Input;
+    class Lua_Runtime;
     class Resource_Manager;
     class Physics_System;
     class Scene;
@@ -35,6 +36,7 @@ namespace engine
         Scene            * scene = nullptr;
         Audio            * audio = nullptr;
         Physics_System   * physics = nullptr;
+        Lua_Runtime      * lua = nullptr;
 
         std::vector< Entity > snapshot;
         std::vector< Entity > to_destroy;
@@ -52,6 +54,7 @@ namespace engine
 
         /// Lets scripts ask what is around and push bodies.
         void set_physics (Physics_System & given_physics) { physics = &given_physics; }
+        void set_lua     (Lua_Runtime      & given_lua    ) { lua     = &given_lua;     }
 
         void execute  (float delta_time) override;
 

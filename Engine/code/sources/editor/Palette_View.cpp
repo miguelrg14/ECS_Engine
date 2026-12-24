@@ -175,6 +175,11 @@ namespace engine
             const Look look = look_of (asset.type);
 
             entries.push_back ({ Source::asset, asset.get_name (), asset.path, {}, look.icon, look.tint, 0, null_entity, asset });
+
+            if (asset.type == Asset_Type::script && services.registry.valid (services.debug_ui.get_selected ()))
+            {
+                entries.push_back ({ Source::script, "Add " + to_label (asset.get_name ()), "Script", {}, look.icon, look.tint, 0, null_entity, asset });
+            }
         }
     }
 
@@ -240,7 +245,9 @@ namespace engine
                 break;
 
             case Source::script:
-                chosen = [this, type = entry.type] { add_script (services, services.types.scripts ()[type]); };
+                // One of a file, or one of C++.
+                if (!entry.asset.path.empty ()) chosen = [this, file = entry.asset.path] { add_script_file (services, file, services.debug_ui.get_selection ()); };
+                else                            chosen = [this, type = entry.type] { add_script (services, services.types.scripts ()[type]); };
                 break;
 
             case Source::object:

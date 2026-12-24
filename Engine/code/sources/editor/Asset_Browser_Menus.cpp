@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <exception>
+#include <fstream>
 #include <filesystem>
 #include <memory>
 #include <set>
@@ -127,6 +128,7 @@ namespace engine
         if (ui::menu_item (Icon::folder,   Tint::yellow, "New folder"))     new_folder   ();
         if (ui::menu_item (Icon::material, Tint::pink,   "New material"))   new_material ();
         if (ui::menu_item (Icon::scene,    Tint::orange, "New scene"))      new_scene    ();
+        if (ui::menu_item (Icon::script,   Tint::red,    "New script"))     new_script   ();
 
         ImGui::Separator ();
 
@@ -166,6 +168,7 @@ namespace engine
             if (ui::menu_item (Icon::folder,   Tint::yellow, "Folder"))   ask_name (Name_Question::Purpose::new_folder, path);
             if (ui::menu_item (Icon::material, Tint::pink,   "Material")) ask_name (Name_Question::Purpose::new_material, path);
             if (ui::menu_item (Icon::scene,    Tint::orange, "Scene"))    ask_name (Name_Question::Purpose::new_scene, path);
+            if (ui::menu_item (Icon::script,   Tint::red,    "Script"))   ask_name (Name_Question::Purpose::new_script, path);
             ImGui::EndMenu ();
         }
 
@@ -357,6 +360,7 @@ namespace engine
     void Asset_Browser::new_folder   () { ask_name (Name_Question::Purpose::new_folder,   folder ()); }
     void Asset_Browser::new_scene    () { ask_name (Name_Question::Purpose::new_scene,    folder ()); }
     void Asset_Browser::new_material () { ask_name (Name_Question::Purpose::new_material, folder ()); }
+    void Asset_Browser::new_script   () { ask_name (Name_Question::Purpose::new_script,   folder ()); }
 
     void Asset_Browser::add_files ()
     {
@@ -761,6 +765,12 @@ namespace engine
             name += ".json";
         }
 
+        if (question->purpose == Purpose::new_script)
+        {
+            if (where != "scripts" && !where.starts_with ("scripts/")) where = "scripts";
+            name += ".lua";
+        }
+
         const Item & target = question->target;
 
         if (is_rename && !target.is_folder) name += target.path.substr (target.path.find_last_of ('.'));
@@ -820,6 +830,28 @@ namespace engine
                 break;
             }
 
+            case Purpose::new_script:
+            {
+                const bool        is_for_scripts = asked.folder == "scripts" || asked.folder.starts_with ("scripts/");
+                const std::string where          = is_for_scripts ? asked.folder : "scripts";
+                const std::string path           = where + "/" + name + ".lua";
+
+                fs::create_directories (platform::from_utf8 (get_root () + where), error);
+
+                std::ofstream file (platform::from_utf8 (get_root () + path), std::ios::binary);
+
+                file << make_script_text (name);
+                file.close ();
+
+                if (!file) { log_error ("Assets: cannot make %s", path.c_str ()); return; }
+
+                next_scan = 0.0;
+                entries   = list_entries (get_root ());
+                go (where);
+                chosen = { { path, Asset_Type::script, false } };
+                break;
+            }
+
             case Purpose::new_material:
             {
                 Resource_Manager & resources = services.resources;
@@ -876,12 +908,14 @@ namespace engine
                 case Purpose::new_folder:   return { Icon::folder,   Tint::yellow };
                 case Purpose::new_scene:    return { Icon::scene,    Tint::orange };
                 case Purpose::new_material: return { Icon::material, Tint::pink   };
+                case Purpose::new_script:   return { Icon::script,   Tint::red    };
                 default:                    return { Icon::pencil,   Tint::violet };
             }
         } ();
 
         const std::string title = question->purpose == Purpose::new_folder   ? "New folder in " + (question->folder.empty () ? std::string("assets") : question->folder)
                                 : question->purpose == Purpose::new_scene    ? std::string("New scene")
+                                : question->purpose == Purpose::new_script   ? std::string("New script")
                                 : question->purpose == Purpose::new_material ? (question->target.is_material () ? "A copy of " + question->target.path : std::string("New material, white"))
                                 : "Rename " + file_of (question->target.path);
 

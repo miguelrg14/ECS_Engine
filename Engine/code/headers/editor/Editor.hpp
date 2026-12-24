@@ -24,6 +24,7 @@ namespace engine
 
     class Debug_UI_System;
     class Kernel;
+    class Lua_Runtime;
     class Mesh;
     class Render_System;
     class Renderer;
@@ -80,6 +81,7 @@ namespace engine
         Render_System    & render_system;
         Ui_System        & ui_system;
         Debug_UI_System  & debug_ui;
+        Lua_Runtime      * scripts = nullptr;
 
         Mode        mode = Mode::playing;
         Snapshot    before_playing;             // empty when the program started playing
@@ -132,6 +134,12 @@ namespace engine
 
         /// Called by Debug_UI_System once ImGui is ready.
         void initialize ();
+
+        /// Its files are read again when they change, as the shaders are.
+        void set_scripts (Lua_Runtime & runtime) { scripts = &runtime; }
+
+        /// The object under the mouse in the scene window, or null_entity.
+        Entity get_under_mouse () const { return find_under_mouse ().first; }
 
         /// Starts with the scene stopped, ready to edit, instead of playing.
         void start_stopped () { stops_soon = true; }

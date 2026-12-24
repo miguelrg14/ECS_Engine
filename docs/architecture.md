@@ -644,7 +644,13 @@ The asset browser creates, copies, moves and deletes files. What decides the nam
 - **The shell of Windows** only receives paths made by `platform::shell_path` (absolute, with backslashes), and a refusal is written as a warning.
 
 ### Scripts as files
-A script can be a file of the project, and then its path is its type in scenes and prefabs: `scripts/door.lua`. New projects have a `scripts/` folder. Lua 5.4.9 is compiled from `libraries/lua` and only the tests use it: **nothing runs these files yet**.
+A script can be a file of the project, and then its path is its type in scenes and prefabs: `scripts/door.lua`. New projects have a `scripts/` folder. `Lua_Script` runs them ([what a script can do](scripting.md)).
+
+- **One state for the project.** `Lua_Runtime` has one Lua state, a table for each file and a table for each object. It is made before the registry, because scripts give their tables back to it.
+- **The values are in C++ while editing** and in the table of the object while it runs. A file that cannot be read keeps what was saved.
+- **Reload** empties and fills the same table of the file, so the objects have the new functions without being made again. `Editor::begin_frame` looks for changes; an exported game does not.
+- **The sandbox** opens only the libraries that cannot reach the machine. A count hook stops long calls; while it is raising, that thread has no hooks, which is why `xpcall` runs its handler afterwards and failed coroutines are never closed.
+- **Speed.** In Release, 1,000 objects that move each frame take 0.5 to 0.9 ms with the limit off and 0.7 to 1.4 ms with it on, on the machine it is written on; the same in C++ takes 0.04 ms. The test `a_thousand_scripts_fit_in_a_frame` prints them.
 
 - **A script that nobody knows is kept.** A `Kept_Script` stands in its place and saves the values as they were, so opening and saving a scene without the file, or without the C++ class, loses nothing. Links to entities and materials are kept as links.
 - **Files are a kind of asset**, so renaming and moving them changes the scenes and prefabs that use them.
