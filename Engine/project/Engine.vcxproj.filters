@@ -647,6 +647,12 @@
     <ClCompile Include="..\code\sources\scripting\Lua_Vectors.cpp">
       <Filter>code\sources\scripting</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Lua_Components.cpp">
+      <Filter>code\sources\scripting</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Lua_World.cpp">
+      <Filter>code\sources\scripting</Filter>
+    </ClCompile>
     <ClCompile Include="..\code\sources\systems\Collision_System.cpp">
       <Filter>code\sources\systems</Filter>
     </ClCompile>

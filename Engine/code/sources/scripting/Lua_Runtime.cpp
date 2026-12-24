@@ -25,9 +25,7 @@ namespace engine
     namespace
     {
 
-        constexpr std::size_t most_memory   = 256u * 1024u * 1024u;
         constexpr int         check_every   = 10'000;                  // instructions
-        constexpr auto        longest_call  = std::chrono::seconds (1);
 
         // Lua makes and drops thousands of small blocks each frame (every vector is one). The ones up
         // to 128 bytes are kept when freed and given out again, which is much cheaper than the heap.
@@ -72,7 +70,7 @@ namespace engine
                 return nullptr;
             }
 
-            if (new_size > old_size && state.memory + (new_size - old_size) > most_memory) return nullptr;
+            if (new_size > old_size && state.memory + (new_size - old_size) > state.most_memory) return nullptr;
 
             void * result;
 
@@ -174,11 +172,6 @@ namespace engine
             return 0;
         }
 
-        int method_not_yet (lua_State * lua)
-        {
-            return luaL_error (lua, "'self:%s' is not available yet", lua_tostring (lua, lua_upvalueindex (1)));
-        }
-
         /// The names that a script cannot use for its own values or functions.
         constexpr const char * reserved[] { "entity", "transform", "get", "on", "destroy", "after", "every", "run" };
 
@@ -187,14 +180,7 @@ namespace engine
         {
             lua_newtable (lua);                             // the table of the file
             lua_newtable (lua);                             // its metatable
-            lua_newtable (lua);                             // what every script has
-
-            for (const char * name : { "destroy", "get", "on", "after", "every", "run" })
-            {
-                lua_pushstring   (lua, name);
-                lua_pushcclosure (lua, &guarded< method_not_yet >, 1);
-                lua_setfield     (lua, -2, name);
-            }
+            lua_rawgeti  (lua, LUA_REGISTRYINDEX, state_of (lua).methods);      // what every script has
 
             lua_setfield      (lua, -2, "__index");
             lua_pushcfunction (lua, &guarded< record_field >); lua_setfield (lua, -2, "__newindex");
@@ -346,15 +332,6 @@ namespace engine
                 lua_settop (lua, table);
             }
 
-            for (const char * later : { "on_trigger_enter", "on_trigger_exit", "on_collision", "on_click", "on_changed" })
-            {
-                lua_pushstring (lua, later);
-
-                if (lua_rawget (lua, table) == LUA_TFUNCTION) log_warning ("Script: '%s' is not called yet by this version of the engine", later);
-
-                lua_pop (lua, 1);
-            }
-
             lua_settop (lua, table - 1);
         }
 
@@ -369,19 +346,19 @@ namespace engine
             return message.find (".lua") == std::string::npos ? file + ": " + message : message;
         }
 
-        bool read_text (const std::filesystem::path & path, std::string & text)
-        {
-            std::ifstream file (path, std::ios::binary);
+    }
 
-            if (!file) return false;
+    bool read_script_text (const std::filesystem::path & path, std::string & text)
+    {
+        std::ifstream file (path, std::ios::binary);
 
-            text.assign (std::istreambuf_iterator< char >(file), std::istreambuf_iterator< char >());
+        if (!file) return false;
 
-            if (text.starts_with ("\xEF\xBB\xBF")) text.erase (0, 3);
+        text.assign (std::istreambuf_iterator< char >(file), std::istreambuf_iterator< char >());
 
-            return true;
-        }
+        if (text.starts_with ("\xEF\xBB\xBF")) text.erase (0, 3);
 
+        return true;
     }
 
     Lua_Runtime::State & state_of (lua_State * lua)
@@ -391,24 +368,84 @@ namespace engine
 
     bool Lua_Runtime::State::call (int arguments, std::string & error)
     {
-        if (depth++ == 0 && watched)
-        {
-            deadline = std::chrono::steady_clock::now () + longest_call;
+        lua_State * const thread = active ? active : lua;
 
-            if (watched && lua_gethookcount (lua) != check_every) lua_sethook (lua, check_time, LUA_MASKCOUNT, check_every);
-        }
+        if (depth++ == 0 && watched) deadline = std::chrono::steady_clock::now () + limit;
 
-        const int status = lua_pcall (lua, arguments, 0, 0);
+        if (watched && depth == 1 && lua_gethookcount (thread) != check_every) lua_sethook (thread, check_time, LUA_MASKCOUNT, check_every);
+
+        const int status = lua_pcall (thread, arguments, 0, 0);
 
         --depth;
 
         if (status == LUA_OK) return true;
 
         // Without calling anything of the script to make a text of it.
-        error = lua_type (lua, -1) == LUA_TSTRING ? std::string(lua_tostring (lua, -1))
-                                                  : "the error is not a text, it is a " + std::string(luaL_typename (lua, -1));
-        lua_pop (lua, 1);
+        error = lua_type (thread, -1) == LUA_TSTRING ? std::string(lua_tostring (thread, -1))
+                                                     : "the error is not a text, it is a " + std::string(luaL_typename (thread, -1));
+        lua_pop (thread, 1);
         return false;
+    }
+
+    int Lua_Runtime::State::resume (lua_State * thread, int arguments, int & results)
+    {
+        if (depth++ == 0 && watched) deadline = std::chrono::steady_clock::now () + limit;
+
+        if (watched) lua_sethook (thread, check_time, LUA_MASKCOUNT, check_every);
+
+        const int status = lua_resume (thread, active ? active : lua, arguments, &results);
+
+        --depth;
+        return status;
+    }
+
+    std::set< std::string > Lua_Runtime::State::forget_changed_modules ()
+    {
+        std::set< std::string > changed;
+
+        for (const auto & [file, module] : modules)
+        {
+            const std::filesystem::path path = platform::from_utf8 (root + file);
+            std::error_code             error;
+
+            const auto written = std::filesystem::last_write_time (path, error);
+            if (error) continue;
+
+            const auto size = std::filesystem::file_size (path, error);
+
+            if (!error && size != 0 && (written != module.time || size != module.size)) changed.insert (file);
+        }
+
+        // And the ones that use them, and so on.
+        for (bool more = !changed.empty (); more; )
+        {
+            more = false;
+
+            for (const auto & [file, module] : modules)
+            {
+                if (!changed.contains (file) && std::ranges::any_of (module.uses, [&] (const std::string & used) { return changed.contains (used); }))
+                {
+                    more = changed.insert (file).second;
+                }
+            }
+        }
+
+        std::set< std::string > users;
+
+        for (const auto & [file, script] : classes)
+        {
+            if (std::ranges::any_of (script.uses, [&] (const std::string & used) { return changed.contains (used); })) users.insert (file);
+        }
+
+        for (const std::string & file : changed)
+        {
+            luaL_unref (lua, LUA_REGISTRYINDEX, modules[file].value);
+            modules.erase (file);
+            std::erase_if (said, [&] (const std::string & message) { return message.starts_with (file + ':'); });
+        }
+
+        users.insert (changed.begin (), changed.end ());
+        return users;
     }
 
     Script_Class & Lua_Runtime::State::class_of (const std::string & file)
@@ -428,7 +465,7 @@ namespace engine
 
         const bool is_inside = file.ends_with (".lua") && file.find ("..") == std::string::npos && !platform::from_utf8 (file).is_absolute ();
 
-        if (!is_inside || !std::filesystem::is_regular_file (path, ignored) || !read_text (path, text))
+        if (!is_inside || !std::filesystem::is_regular_file (path, ignored) || !read_script_text (path, text))
         {
             script.problem = file + ": the file is not there";
             log_warning ("Script: %s", script.problem.c_str ());
@@ -462,6 +499,8 @@ namespace engine
             script.order.clear ();
             script.has_table = false;
             loading          = &script;
+            script.uses.clear ();
+            requiring        = &script.uses;
 
             lua_call (state, 0, 0);
 
@@ -471,7 +510,8 @@ namespace engine
         },
         error);
 
-        loading = nullptr;
+        loading   = nullptr;
+        requiring = nullptr;
 
         if (good)
         {
@@ -531,11 +571,13 @@ namespace engine
 
         open_vectors (lua, globals);
         open_api     (lua, globals);
+        open_objects (lua);
+        open_world   (lua, globals);
 
         lua_pushcfunction (lua, &guarded< script_table >);
         lua_setfield      (lua, globals, "script");
 
-        for (const char * name : { "math", "string", "table", "utf8", "coroutine", "input", "quat" }) share (lua, globals, name);
+        for (const char * name : { "math", "string", "table", "utf8", "coroutine", "input", "quat", "physics", "sound" }) share (lua, globals, name);
 
         // Texts have their own way to the library, which getmetatable must not give.
         lua_pushliteral  (lua, "");
@@ -582,8 +624,17 @@ namespace engine
 
     void Lua_Runtime::connect (const Services & services)
     {
-        state->registry = &services.registry;
-        state->input    = &services.input;
+        state->registry  = &services.registry;
+        state->events    = &services.events;
+        state->types     = &services.types;
+        state->scene     = &services.scene;
+        state->input     = &services.input;
+        state->scripts   = &services.scripts;
+        state->resources = services.resources;
+        state->physics   = services.physics;
+        state->audio     = services.audio;
+
+        state->subscribe_engine_events ();
     }
 
     const std::vector< Script_Field > & Lua_Runtime::fields_of  (const std::string & file) { return state->class_of (file).fields;  }
@@ -592,6 +643,8 @@ namespace engine
     std::vector< std::string > Lua_Runtime::reload_changed ()
     {
         std::vector< std::string > changed;
+
+        const std::set< std::string > users = state->forget_changed_modules ();
 
         for (auto & [file, script] : state->classes)
         {
@@ -604,7 +657,7 @@ namespace engine
             const auto size = std::filesystem::file_size (path, error);
 
             // Empty: the editor of the user may be writing it. It is looked at again the next time.
-            if (error || size == 0 || (time == script.time && size == script.size)) continue;
+            if (error || size == 0 || (time == script.time && size == script.size && !users.contains (file))) continue;
 
             const int before = script.version;
 
@@ -612,6 +665,12 @@ namespace engine
             changed.push_back (file);
 
             if (script.version != before && before != 0) log_info ("Script: %s reloaded", file.c_str ());
+        }
+
+        // The modules that no file of a script is, for who keeps something about them.
+        for (const std::string & file : users)
+        {
+            if (std::ranges::find (changed, file) == changed.end ()) changed.push_back (file);
         }
 
         return changed;
@@ -624,6 +683,16 @@ namespace engine
         if (value) lua_sethook (state->lua, check_time, LUA_MASKCOUNT, check_every);
         else       lua_sethook (state->lua, nullptr, 0, 0);
     }
+
+    void Lua_Runtime::set_time_limit (std::chrono::milliseconds value) { state->limit = value; }
+
+    std::chrono::milliseconds Lua_Runtime::get_time_limit () const { return state->limit; }
+
+    void Lua_Runtime::set_memory_limit (std::size_t bytes) { state->most_memory = bytes; }
+
+    std::size_t Lua_Runtime::get_memory_limit () const { return state->most_memory; }
+
+    std::optional< std::string > Lua_Runtime::take_scene () { return std::exchange (state->next_scene, std::nullopt); }
 
     void Lua_Runtime::advance (float delta_time) { state->time += delta_time; }
 

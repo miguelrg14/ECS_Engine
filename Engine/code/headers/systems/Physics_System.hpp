@@ -113,6 +113,7 @@ namespace engine
         void              set_gravity (const glm::vec3 & value);
 
         void set_layers (const Collision_Layers * given_layers) { layers = given_layers; }
+        const Collision_Layers * get_layers () const { return layers; }
 
         /// The first solid collider of any shape along a ray, up to `max_distance`.
         std::optional< Ray_Hit > raycast (const Ray & ray, float max_distance, const Query_Filter & filter = {});

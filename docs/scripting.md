@@ -52,7 +52,7 @@ What the file leaves in its table, apart from functions and names that start wit
 
 ## What a script can use
 
-**The object**: `self.entity.name`, `self.entity.is_alive`, `self.entity.transform`. A field of `object ()` gives an object of the same kind.
+**The object**: `self.entity`. A field of `object ()`, `find` or a callback give objects of the same kind: see [Objects](#objects).
 
 **Transform** (`self.transform`): `position`, `rotation`, `scale`, `angles` (degrees) can be read and written; `world_position`, `forward`, `right`, `up` can be read. `move (vector)`, `turn (axis, degrees)`, `look_at (point)`.
 
@@ -64,17 +64,92 @@ What the file leaves in its table, apart from functions and names that start wit
 
 **Other**: `log`, `print`, `warn`, `time ()`, `random ()`, `math.clamp`, `math.lerp`, and of Lua `math`, `string`, `table`, `utf8` and `coroutine`.
 
-Not there yet: components, `find`, `spawn`, `destroy`, events, collisions and clicks, physics, sound, timers, `require` and `load_scene`. Using them says so.
+## Objects
+
+`name`, `is_alive`, `transform` and `parent` (or nil) of an object are read; `children ()` gives the list of the ones under it. After an object is destroyed only `is_alive` can be asked.
+
+| Written | Does |
+| --- | --- |
+| `find ("Door")` | the first object with that name, or nil |
+| `find_all ("Coin")` | all of them |
+| `spawn ("coin.json", position, rotation)` | a copy of a prefab; the last two can be left out. It is not saved with the scene |
+| `destroy (object)`, `self:destroy ()` | the object and what is under it go away when the scripts have run |
+| `object:script ("door")` | the `self` of its script `door.lua`, or nil. Its `on_create` runs first |
+
+`find` looks at every object: ask in `on_create` and keep it in `self`.
+
+## Components
+
+```lua
+local light = self.entity:add ("Light")     -- or :get ("Light"), which is nil without one
+light.intensity = 3
+if self.entity:has ("Character") and self.entity:get ("Character").is_grounded then end
+self.entity:remove ("Light")
+```
+
+The names of components and of their fields are the ones of the scene files; a wrong one answers with the ones there are. `self:get (name)` is `self.entity:get (name)`. Values are copies: write the field again to change it. Assets are their paths and choices their text. Curves and gradients cannot be read yet.
+
+## Events
+
+```lua
+function Score:on_create ()
+    self:on ("picked_up", function (event) self.points = self.points + event.points end)
+end
+
+publish ("picked_up", { points = 5, by = self.entity })
+```
+
+The events of the engine and of the game written in C++ are heard and published with the same two: `ui_clicked`, `ui_changed`, `trigger_enter`, `trigger_exit`, `collision_enter`, `joint_broken` and the ones the game registers. Any other name is an event of the scripts, which C++ gets as `Script_Event`. An event arrives after the scripts of the frame have run. Numbers, texts, toggles, vectors, rotations, objects and lists of `vec3` can travel in one, not other tables.
+
+## Collisions and clicks
+
+A script has the ones it writes, and both objects are told:
+
+| Function | When |
+| --- | --- |
+| `on_trigger_enter (other)`, `on_trigger_exit (other)` | a body goes into or out of a trigger |
+| `on_collision (other, normal, speed)` | two solids begin to touch; the normal points from the other one to this one |
+| `on_click ()` | its button is clicked |
+| `on_changed (value)` | the player moves its bar |
+
+## Time
+
+| Written | Does |
+| --- | --- |
+| `self:after (2, function (self) end)` | once, two seconds later |
+| `self:every (0.5, function (self) end)` | again and again |
+| `self:run (function (self) ... wait (1) ... end)` | a function that can stop with `wait (seconds)` and go on later; `wait ()` waits for the next frame |
+
+They go on only while the object exists and the script has no error.
+
+## Physics and sound
+
+| Written | Does |
+| --- | --- |
+| `physics.raycast (from, direction, distance, options)` | nil, or `entity`, `point`, `normal` and `distance` of what is hit |
+| `physics.overlap (center, radius, options)` | the objects that touch the sphere |
+| `physics.push (object, impulse, point)` | a blow; without a point, in the middle |
+| `physics.velocity (object)`, `physics.set_velocity (object, v)`, `physics.set_turn (object, v)` | of a body |
+| `sound.play (file, volume, pitch)` | the same in both ears |
+| `sound.play_at (file, position, volume, pitch)` | from a place |
+
+The options are `{ ignore = object, only_static = true, layers = { "Default" } }`.
+
+## More files and other scenes
+
+`require "scripts/common/tools"` runs `scripts/common/tools.lua` once and gives what it returns, the same to everybody. It reads only `.lua` files inside the assets.
+
+`load_scene "levels/two.json"` changes the scene before the scripts of the next frame. In the editor, Stop goes back to the scene that was being edited.
 
 ## Saving while it runs
 
-A file that is saved is read again in less than a second, also during Play. The values stay; a field that still had its old initial value takes the new one.
+A file that is saved is read again in less than a second, also during Play, and so are the files that require it. The values stay; a field that still had its old initial value takes the new one. What the objects of the file had asked for with `self:after`, `self:every`, `self:run` and `self:on` is forgotten, because those are the old functions, and `on_create` is not called again: stop and play to have them back.
 
 A file with a mistake leaves the last good version running. The console and the card of the script say what is wrong and where; a click opens that line. An error while running stops that script in that object until the file is saved, and is said once.
 
 ## Limits
 
-A script cannot reach the disk or other programs: there is no `io`, `os`, `package`, `debug`, `load` or `require`, the libraries and globals cannot be changed, and `__gc` is refused. A coroutine that ended in an error is not closed, so its `__close` does not run.
+A script cannot reach the disk or other programs: there is no `io`, `os`, `package`, `debug` or `load`, the libraries and globals cannot be changed, and `__gc` is refused. A coroutine that ended in an error is not closed, so its `__close` does not run.
 
 The memory of all scripts is limited to 256 MB. In the editor and with `--play`, one call that takes more than a second is stopped. This limit is off in an exported game, where scripts are also not watched for changes.
 

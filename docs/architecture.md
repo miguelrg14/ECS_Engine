@@ -646,6 +646,7 @@ The asset browser creates, copies, moves and deletes files. What decides the nam
 ### Scripts as files
 A script can be a file of the project, and then its path is its type in scenes and prefabs: `scripts/door.lua`. New projects have a `scripts/` folder. `Lua_Script` runs them ([what a script can do](scripting.md)).
 
+- **What scripts reach.** Components are read and written through the `reflect` and `with_state` of their types (`Lua_Components.cpp`), so a new component needs nothing for scripts. The rest of the scene, events, `require` and the functions of the engine are in `Lua_World.cpp`. Callbacks and events are told when the `Event_Bus` delivers them, and `load_scene` waits for the next pass of `Script_System`, when no script is running.
 - **One state for the project.** `Lua_Runtime` has one Lua state, a table for each file and a table for each object. It is made before the registry, because scripts give their tables back to it.
 - **The values are in C++ while editing** and in the table of the object while it runs. A file that cannot be read keeps what was saved.
 - **Reload** empties and fills the same table of the file, so the objects have the new functions without being made again. `Editor::begin_frame` looks for changes; an exported game does not.

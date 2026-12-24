@@ -260,7 +260,10 @@ namespace engine
                "\r\n"
                "function " + table + ":on_update (dt)   -- every frame; dt is the seconds since the last one\r\n"
                "    self.transform:turn (vec3 (0, 1, 0), 45 * self.speed * dt)\r\n"
-               "end\r\n";
+               "end\r\n"
+               "\r\n"
+               "-- function " + table + ":on_trigger_enter (other)   -- also on_collision, on_click...\r\n"
+               "-- end\r\n";
     }
 
     std::string join_path (const std::string & folder, const std::string & name) { return folder.empty () ? name : folder + "/" + name; }

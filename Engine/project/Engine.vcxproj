@@ -249,6 +249,12 @@
     <ClCompile Include="..\code\sources\scripting\Lua_Vectors.cpp">
       <AdditionalIncludeDirectories>$(EngineRoot)libraries\lua\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Lua_Components.cpp">
+      <AdditionalIncludeDirectories>$(EngineRoot)libraries\lua\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Lua_World.cpp">
+      <AdditionalIncludeDirectories>$(EngineRoot)libraries\lua\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="..\code\sources\systems\Collision_System.cpp">
       <AdditionalIncludeDirectories>$(EngineRoot)libraries\bullet\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>

@@ -7,6 +7,7 @@
 // extern "C", and the library is compiled as C++.
 
 #include "ecs/Entity.hpp"
+#include "events/Event_Bus.hpp"
 #include "scripting/Lua_Runtime.hpp"
 
 #include <lauxlib.h>
@@ -18,7 +19,10 @@
 #include <cstdio>
 #include <exception>
 #include <filesystem>
+#include <functional>
 #include <map>
+#include <memory>
+#include <optional>
 #include <random>
 #include <set>
 #include <string>
@@ -28,7 +32,9 @@
 namespace engine
 {
 
+    class Archive;
     class Input;
+    class Lua_Script;
     class Registry;
 
     /// The table of one file and what was found in it.
@@ -43,16 +49,28 @@ namespace engine
         int                             meta      = LUA_NOREF;      // of the tables of the objects
         int                             version   = 0;      // 0: never read well
         bool                            has_table = false;  // the file called script ()
+        std::set< std::string >         uses;               // the files that it has required
     };
 
     /// What every userdata of the engine begins with. Only the engine makes userdata.
     struct Lua_Box
     {
-        enum class Kind : int { vec2, vec3, quat, transform };
+        enum class Kind : int { vec2, vec3, quat, transform, component };
 
         Kind   kind;
         float  v[4];
         Entity entity;
+        int    type;                                        // of a component, its place in the types
+    };
+
+    /// A file read with require.
+    struct Script_Module
+    {
+        std::filesystem::file_time_type time {};
+        std::uintmax_t                  size    = 0;
+        int                             value   = LUA_NOREF;        // LUA_NOREF if it has none (yet)
+        bool                            running = false;            // to tell files that require each other
+        std::set< std::string >         uses;
     };
 
     struct Lua_Runtime::State
@@ -60,6 +78,29 @@ namespace engine
         lua_State  * lua      = nullptr;
         Registry   * registry = nullptr;
         const Input * input   = nullptr;
+
+        Event_Bus           * events    = nullptr;
+        const Type_Registry * types     = nullptr;
+        Scene               * scene     = nullptr;
+        Script_System       * scripts   = nullptr;
+        Resource_Manager    * resources = nullptr;
+        Physics_System      * physics   = nullptr;
+        Audio               * audio     = nullptr;
+
+        lua_State * active = nullptr;                       // the thread that C++ calls into
+
+        std::chrono::milliseconds limit { 1000 };
+        std::size_t               most_memory = 256u * 1024u * 1024u;
+
+        std::map< const void *, Lua_Script * > owners;      // of the table of each object
+        std::vector< Lua_Script * >            listening;   // the ones that called self:on
+        std::set< lua_State * >                tasks;       // the coroutines of self:run
+        std::set< std::string >                heard;       // events of C++ that are subscribed
+        std::map< std::string, Script_Module > modules;
+        std::set< std::string >              * requiring = nullptr;     // where require writes down the file
+        std::optional< std::string >           next_scene;
+        std::shared_ptr< bool >                alive = std::make_shared< bool >(true);   // for the subscriptions
+        int                                    methods = LUA_NOREF;     // what every script has
 
         std::string                           root;
         std::map< std::string, Script_Class > classes;     // a map does not move them
@@ -75,14 +116,31 @@ namespace engine
         int                                   instances = 0;
         bool                                  watched   = true;
 
-        int metas[4] {};                                    // of each kind of box
+        int metas[5] {};                                    // of each kind of box
         int field_meta = LUA_NOREF;                         // of what whole (), range ()... give
+
+        /// Subscribes to an event of C++ the first time a script asks to hear it.
+        void listen (const std::string & event);
+
+        /// Tells an event to the scripts that asked. `push` leaves it on the stack of `lua`.
+        void tell (const std::string & event, const std::function< void (lua_State *) > & push);
+
+        /// Calls a callback of the scripts of an object.
+        void call_back (Entity entity, const char * function, const std::function< int (lua_State *) > & push);
+
+        void subscribe_engine_events ();
 
         Script_Class & class_of (const std::string & file);
         void           load     (const std::string & file, Script_Class & script);
 
         /// Calls the function and the arguments that are on the stack. False leaves why in `error`.
         bool call (int arguments, std::string & error);
+
+        /// Goes on with a coroutine of self:run, with the same limit of time. What lua_resume says.
+        int resume (lua_State * thread, int arguments, int & results);
+
+        /// Drops the files of require that have changed, and says which files used them.
+        std::set< std::string > forget_changed_modules ();
 
         /// Runs `work (lua)` where an error of Lua, also for lack of memory, cannot end the program.
         template< typename Function >
@@ -115,7 +173,9 @@ namespace engine
     {
         using Work = std::remove_reference_t< Function >;
 
-        lua_pushcfunction (lua, [] (lua_State * state) -> int
+        lua_State * const thread = active ? active : lua;
+
+        lua_pushcfunction (thread, [] (lua_State * state) -> int
         {
             Work & inside = *static_cast< Work * >(lua_touserdata (state, 1));
             char   message[1024];
@@ -134,7 +194,7 @@ namespace engine
 
             return luaL_error (state, "%s", message);
         });
-        lua_pushlightuserdata (lua, &work);
+        lua_pushlightuserdata (thread, &work);
 
         return call (1, error);
     }
@@ -143,6 +203,23 @@ namespace engine
 
     void      open_vectors (lua_State * lua, int globals);
     void      open_api     (lua_State * lua, int globals);
+    void      open_objects (lua_State * lua);                       // Lua_Components.cpp
+    void      open_world   (lua_State * lua, int globals);          // Lua_World.cpp
+
+    /// The functions of an object, by name: get, has, add...
+    int       object_method (lua_State * lua);
+
+    /// Every field of an event of C++ into the table on the top.
+    void      event_to_table (lua_State * lua, const std::function< void (Archive &) > & visit);
+
+    /// Calls `publish` with an archive that reads the table at `index`.
+    void      event_from_table (lua_State * lua, int index, const std::string & event, const std::function< void (Archive &) > & describe,
+                                const std::function< void (Archive &) > & publish);
+
+    bool      read_script_text (const std::filesystem::path & path, std::string & text);
+
+    /// A path that a script gives has to stay inside the assets.
+    bool      stays_inside (const std::string & path);
 
     Lua_Box * to_box       (lua_State * lua, int index);
     Lua_Box * push_box     (lua_State * lua, Lua_Box::Kind kind);

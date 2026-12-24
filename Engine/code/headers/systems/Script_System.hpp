@@ -56,6 +56,12 @@ namespace engine
         void set_physics (Physics_System & given_physics) { physics = &given_physics; }
         void set_lua     (Lua_Runtime      & given_lua    ) { lua     = &given_lua;     }
 
+        /// Gives a script what it needs and calls its on_create, if it has not been done.
+        void prepare (Script & script, Entity entity);
+
+        /// The object and what is under it go away at the end of the pass.
+        void request_destroy (Entity entity);
+
         void execute  (float delta_time) override;
 
         /// Calls on_destroy on every created script (the game is ending).
@@ -63,7 +69,6 @@ namespace engine
 
     private:
 
-        void request_destroy (Entity entity);
         void destroy_requested ();
     };
 

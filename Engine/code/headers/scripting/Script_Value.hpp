@@ -7,6 +7,7 @@
 #include "scene/Archive.hpp"
 
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -30,6 +31,13 @@ namespace engine
                                        Script_Link, std::vector< glm::vec3 > >;
 
     /// A field as the file of the script declares it.
+    /// An event of the scripts that has no type of C++: C++ can publish it and hear it too.
+    struct Script_Event
+    {
+        std::string                                         name;
+        std::vector< std::pair< std::string, Script_Value > > values;
+    };
+
     struct Script_Field
     {
         enum class Kind { toggle, number, whole, text, choice, vec2, vec3, color, rotation, points, object, asset };

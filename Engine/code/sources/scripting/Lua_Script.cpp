@@ -11,6 +11,7 @@
 #include "core/Code_Place.hpp"
 #include "core/Log.hpp"
 #include "ecs/Registry.hpp"
+#include "systems/Script_System.hpp"
 
 #include <glm/vec3.hpp>
 
@@ -191,6 +192,10 @@ namespace engine
             ignored);
 
             for (const Slot & slot : slots) push (slot);
+
+            // Their functions are the ones of the file as it was.
+            clear_tasks     ();
+            clear_listeners ();
         }
 
         return true;
@@ -247,8 +252,10 @@ namespace engine
         ignored);
     }
 
-    void Lua_Script::create ()
+    void Lua_Script::create (Entity entity)
     {
+        holder = entity;
+
         Lua_Runtime::State & state = *runtime.state;
         Script_Class       & script = script_class ();
         std::string          problem;
@@ -262,11 +269,11 @@ namespace engine
             lua_setmetatable (lua, -2);
 
             lua_pushliteral (lua, "entity");
-            push_entity     (lua, entity ());
+            push_entity     (lua, holder);
             lua_rawset      (lua, 1);
 
             lua_pushliteral (lua, "transform");
-            push_transform  (lua, entity ());
+            push_transform  (lua, holder);
             lua_rawset      (lua, 1);
 
             for (const Slot & slot : slots)
@@ -276,6 +283,7 @@ namespace engine
                 lua_rawset     (lua, 1);
             }
 
+            state.owners[lua_topointer (lua, -1)] = this;
             instance = luaL_ref (lua, LUA_REGISTRYINDEX);
         },
         problem);
@@ -286,20 +294,219 @@ namespace engine
 
     void Lua_Script::release ()
     {
+        clear_tasks     ();
+        clear_listeners ();
+
         if (instance == LUA_NOREF) return;
 
-        luaL_unref (runtime.state->lua, LUA_REGISTRYINDEX, instance);
+        Lua_Runtime::State & state = *runtime.state;
+
+        std::erase_if (state.owners, [this] (const auto & each) { return each.second == this; });
+        luaL_unref    (state.lua, LUA_REGISTRYINDEX, instance);
 
         instance = LUA_NOREF;
-        --runtime.state->instances;
+        --state.instances;
+    }
+
+    void Lua_Script::clear_tasks ()
+    {
+        for (const Timer & timer : timers) luaL_unref (runtime.state->lua, LUA_REGISTRYINDEX, timer.function);
+
+        for (const Waiting & each : waiting)
+        {
+            runtime.state->tasks.erase (each.state);
+            luaL_unref (runtime.state->lua, LUA_REGISTRYINDEX, each.thread);      // never closed: nothing of it runs
+        }
+
+        timers .clear ();
+        waiting.clear ();
+        ++cleared;
+    }
+
+    void Lua_Script::clear_listeners ()
+    {
+        for (const Listener & each : listeners) luaL_unref (runtime.state->lua, LUA_REGISTRYINDEX, each.function);
+
+        listeners.clear ();
+        std::erase (runtime.state->listening, this);
+    }
+
+    void Lua_Script::add_timer (int function, float seconds, bool repeats)
+    {
+        timers.push_back ({ function, seconds, repeats ? seconds : 0.f });
+    }
+
+    void Lua_Script::add_listener (std::string event, int function)
+    {
+        if (listeners.empty ()) runtime.state->listening.push_back (this);
+
+        listeners.push_back ({ std::move(event), function });
+    }
+
+    void Lua_Script::attempt (const std::function< void () > & work)
+    {
+        std::string problem;
+
+        if (!runtime.state->protect ([&] (lua_State * ) { work (); }, problem)) fail (problem);
+    }
+
+    void Lua_Script::go_on (int thread, lua_State * state, int arguments)
+    {
+        Lua_Runtime::State & shared = *runtime.state;
+        lua_State * const    from   = shared.active ? shared.active : shared.lua;
+        const unsigned       before = cleared;
+
+        lua_rawgeti (from, LUA_REGISTRYINDEX, thread);             // it cannot be collected while it runs
+
+        int       results = 0;
+        const int status  = shared.resume (state, arguments, results);
+
+        lua_pop (from, 1);
+
+        if (status == LUA_YIELD && cleared == before && !stopped)
+        {
+            const float seconds = results > 0 && lua_isnumber (state, -1) ? float(lua_tonumber (state, -1)) : 0.f;
+
+            lua_settop (state, 0);
+            waiting.push_back ({ thread, state, seconds });
+            return;
+        }
+
+        std::string problem;
+
+        if (status != LUA_OK && status != LUA_YIELD)
+        {
+            problem = lua_type (state, -1) == LUA_TSTRING ? std::string(lua_tostring (state, -1)) : file + ": the error is not a text";
+        }
+
+        shared.tasks.erase (state);
+        luaL_unref (shared.lua, LUA_REGISTRYINDEX, thread);
+
+        if (!problem.empty ()) fail (problem);
+    }
+
+    void Lua_Script::tick (float delta_time)
+    {
+        // What is added from here waits for the next pass.
+        const std::size_t count = timers.size ();
+
+        std::vector< Waiting > due;
+
+        std::erase_if (waiting, [&] (Waiting & each)
+        {
+            if ((each.left -= delta_time) > 0.f) return false;
+
+            due.push_back (each);
+            return true;
+        });
+
+        const unsigned before = cleared;
+
+        for (std::size_t i = 0; i < count && cleared == before && !stopped; ++i)
+        {
+            Timer & timer = timers[i];
+
+            if (timer.function == LUA_NOREF || (timer.left -= delta_time) > 0.f) continue;
+
+            const int  function = timer.function;
+            const bool once     = timer.period == 0.f;
+
+            if (once) timer.function = LUA_NOREF;
+            else if ((timer.left += timer.period) <= 0.f) timer.left = timer.period;
+
+            attempt ([&]
+            {
+                lua_State * const lua = runtime.state->lua;
+
+                lua_rawgeti (lua, LUA_REGISTRYINDEX, function);
+                if (once) luaL_unref (lua, LUA_REGISTRYINDEX, function);
+                lua_rawgeti (lua, LUA_REGISTRYINDEX, instance);
+                lua_call    (lua, 1, 0);
+            });
+        }
+
+        std::erase_if (timers, [] (const Timer & timer) { return timer.function == LUA_NOREF; });
+
+        for (const Waiting & each : due)
+        {
+            if (cleared == before && !stopped) { go_on (each.thread, each.state, 0); continue; }
+
+            runtime.state->tasks.erase (each.state);
+            luaL_unref (runtime.state->lua, LUA_REGISTRYINDEX, each.thread);
+        }
+    }
+
+    bool Lua_Script::wake (Entity entity)
+    {
+        if (runtime.state->scripts) runtime.state->scripts->prepare (*this, entity);
+
+        if (!sync () || stopped) return false;
+        if (!started) start ();
+
+        return !stopped && instance != LUA_NOREF;
+    }
+
+    bool Lua_Script::push_table (Entity entity)
+    {
+        if (instance == LUA_NOREF) wake (entity);
+        if (instance == LUA_NOREF) return false;
+
+        Lua_Runtime::State & state = *runtime.state;
+
+        lua_rawgeti (state.active ? state.active : state.lua, LUA_REGISTRYINDEX, instance);
+        return true;
+    }
+
+    void Lua_Script::callback (const char * function, const std::function< int (lua_State *) > & push)
+    {
+        std::string problem;
+
+        const bool good = runtime.state->protect ([&] (lua_State * lua)
+        {
+            lua_rawgeti (lua, LUA_REGISTRYINDEX, instance);
+
+            if (lua_getfield (lua, 1, function) != LUA_TFUNCTION) return;
+
+            lua_pushvalue (lua, 1);
+            const int arguments = push (lua);
+            lua_call (lua, 1 + arguments, 0);
+        },
+        problem);
+
+        if (!good) fail (problem);
+    }
+
+    void Lua_Script::hear (const std::string & event, const std::function< void (lua_State *) > & push)
+    {
+        if (stopped || instance == LUA_NOREF) return;
+
+        std::vector< int > functions;
+
+        for (const Listener & each : listeners) if (each.event == event) functions.push_back (each.function);
+
+        const unsigned before = cleared;
+
+        for (const int function : functions)
+        {
+            if (stopped || cleared != before) return;
+
+            attempt ([&]
+            {
+                lua_State * const lua = runtime.state->lua;
+
+                lua_rawgeti (lua, LUA_REGISTRYINDEX, function);
+                push        (lua);
+                lua_call    (lua, 1, 0);
+            });
+        }
     }
 
     void Lua_Script::start ()
     {
-        if (instance == LUA_NOREF) create ();
+        if (instance == LUA_NOREF) create (entity ());
         if (stopped) return;
 
-        started = true;
+        started = fresh = true;
         call ("on_create", nullptr);
 
         if (stopped) started = false;                       // it is tried again when the file is saved
@@ -362,6 +569,7 @@ namespace engine
         if (!sync () || stopped) return;
 
         if (!started) start ();
+        if (!stopped && !std::exchange (fresh, false)) tick (delta_time);
         if (!stopped) call ("on_update", &delta_time);
     }
 

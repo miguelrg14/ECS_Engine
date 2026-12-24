@@ -8,13 +8,18 @@
 #include <core/Input.hpp>
 #include <core/Log.hpp>
 #include <core/Platform.hpp>
+#include <events/Collision_Events.hpp>
+#include <events/Ui_Events.hpp>
+#include <resources/Resource_Manager.hpp>
 #include <editor/Asset_Files.hpp>
 #include <scene/Scene.hpp>
 #include <scene/Type_Registry.hpp>
 #include <scripting/Lua_Runtime.hpp>
 #include <scripting/Lua_Script.hpp>
 #include <scripting/Script_Component.hpp>
+#include <systems/Physics_System.hpp>
 #include <systems/Script_System.hpp>
+#include <systems/Transform_System.hpp>
 
 // Without lua.hpp: it says extern "C", and the library is compiled as C++.
 #include <lauxlib.h>
@@ -107,9 +112,12 @@ namespace
         Event_Bus     events;
         Registry      registry;
         Type_Registry types;
-        Scene         scene { registry, events, types };
+        Resource_Manager resources { folder.root () };
+        Scene         scene { registry, events, types, &resources };
         Input         input;
-        Script_System scripts { registry, events, input };
+        Script_System scripts { registry, events, input, nullptr, &resources };
+        Transform_System transforms { registry };
+        Physics_System   physics    { registry, events, transforms };
 
         World ()
         {
@@ -122,7 +130,9 @@ namespace
                 [] (Script & script, Archive & archive) { static_cast< Lua_Script & >(script).reflect (archive); }
             );
 
-            lua.connect ({ registry, input });
+            lua.connect ({ registry, events, types, scene, input, scripts, &resources, &physics });
+            scripts.set_scene   (scene);
+            scripts.set_physics (physics);
             scripts.set_lua (lua);
         }
 
@@ -372,13 +382,17 @@ TEST (a_loop_without_end_is_cut)
     {
         World world;
 
+        CHECK (world.lua.get_time_limit () == std::chrono::seconds (1));      // what games get
+
+        world.lua.set_time_limit (std::chrono::milliseconds (20));
+
         const auto before = std::chrono::steady_clock::now ();
 
         Lua_Script & script = world.run (loop);
 
         CHECK (script.is_stopped ());
         CHECK (find_code_place (script.get_problem ()));    // it says where
-        CHECK (std::chrono::steady_clock::now () - before < std::chrono::seconds (5));
+        CHECK (std::chrono::steady_clock::now () - before < std::chrono::milliseconds (600));
     }
 }
 
@@ -429,11 +443,15 @@ TEST (memory_and_recursion_have_a_limit)
     {
         World world;
 
+        CHECK (world.lua.get_memory_limit () == 256u * 1024u * 1024u);        // what games get
+
+        world.lua.set_memory_limit (16u * 1024u * 1024u);
+
         const auto before = std::chrono::steady_clock::now ();
 
         CHECK (world.run (body).is_stopped ());
         CHECK (std::chrono::steady_clock::now () - before < std::chrono::seconds (5));
-        CHECK (world.lua.get_memory () < 260u * 1024u * 1024u);
+        CHECK (world.lua.get_memory () <= 16u * 1024u * 1024u);
         CHECK (!world.run ("local t = { 1, 2, 3 }", "after").is_stopped ());         // the others go on
     }
 }
@@ -497,12 +515,10 @@ TEST (a_name_that_does_not_exist_is_an_error)
 {
     World world;
 
-    CHECK (contains (world.run ("sped = sped + 1",     "a").get_problem (), "there is nothing called 'sped'"));
-    CHECK (contains (world.run ("find ('Player')",     "b").get_problem (), "not available yet"));
-    CHECK (contains (world.run ("self:get ('Light')",  "c").get_problem (), "not available yet"));
-    CHECK (contains (world.run ("physics.raycast ()",  "d").get_problem (), "not available yet"));
-    CHECK (contains (world.run ("self.entity:add ()",  "e").get_problem (), "not available yet"));
-    CHECK (contains (world.run ("self.transform:fly ()", "f").get_problem (), "a transform has nothing called 'fly'"));
+    CHECK (contains (world.run ("sped = sped + 1",       "a").get_problem (), "there is nothing called 'sped'"));
+    CHECK (contains (world.run ("physics.fly ()",        "b").get_problem (), "there is no function called 'fly'"));
+    CHECK (contains (world.run ("local x = self.entity.colour", "c").get_problem (), "an object has nothing called 'colour'"));
+    CHECK (contains (world.run ("self.transform:fly ()", "d").get_problem (), "a transform has nothing called 'fly'"));
 }
 
 TEST (a_vector_cannot_be_changed_by_parts)
@@ -683,13 +699,12 @@ TEST (new_fields_do_not_make_copies_of_a_prefab_different)
 
     world.folder.write ("scripts/p.lua", "local P = script ()\n P.a = 1\n");
 
-    const std::string prefab = world.folder.root () + "thing.json";
     const Entity      source = world.named ("thing");
 
     world.add (source, "scripts/p.lua");
-    world.scene.save_prefab (source, prefab);
+    world.scene.save_prefab (source, "thing.json");
 
-    const Entity instance = world.scene.instantiate (prefab);
+    const Entity instance = world.scene.instantiate ("thing.json");
 
     world.folder.write ("scripts/p.lua", "local P = script ()\n P.a = 1\n P.b = 2\n");
     world.lua.reload_changed ();
@@ -743,6 +758,508 @@ TEST (the_text_of_a_new_script_runs)
     }
 }
 
+TEST (every_component_can_be_read_by_name)
+{
+    World world;
+
+    int read = 0;
+
+    for (const auto & type : world.types.components ())
+    {
+        if (!type.is_offered) continue;
+
+        // The names are the ones that a wrong one answers with.
+        Lua_Script & script = world.run (
+            "local c = self.entity:add ('" + type.name + "')\n"
+            "assert (self.entity:has ('" + type.name + "'))\n"
+            "if '" + type.name + "' == 'Transform' then return end\n"
+            "local ok, why = pcall (function () return c.nothing end)\n"
+            "assert (not ok)\n"
+            "for name in (why:match ('It has: (.*)') or ''):gmatch ('[%w_]+') do\n"
+            "    local good, value = pcall (function () return c[name] end)\n"
+            "    if good then\n"
+            "        if value ~= nil then c[name] = value end\n"
+            "    else\n"
+            "        assert (value:find ('cannot be read'), value)\n"
+            "    end\n"
+            "end\n", type.name);
+
+        CHECK (script.get_problem ().empty ());
+        ++read;
+    }
+
+    CHECK (read > 15);
+}
+
+TEST (components_are_read_and_written)
+{
+    World world;
+
+    Lua_Script & script = world.run (R"(
+        assert (self:get ('Light') == nil and not self.entity:has ('Light'))
+        local light = self.entity:add ('Light')
+        light.intensity = 3
+        light.color = vec3 (1, 0, 0)
+        assert (self:get ('Light').intensity == 3 and light.color == vec3 (1, 0, 0))
+        self.entity:remove ('Light')
+        assert (not self.entity:has ('Light'))
+        local ok, why = pcall (function () return light.intensity end)
+        assert (not ok and why:find ('has no Light any more'), why)
+        assert (not pcall (self.entity.remove, self.entity, 'Transform'))
+        ok, why = pcall (self.entity.get, self.entity, 'Lamp')
+        assert (not ok and why:find ("there is no component 'Lamp'") and why:find ('Light'), why)
+        local body = self.entity:add ('Character')
+        assert (body.is_grounded == false and body.velocity == vec3 (0, 0, 0))
+    )");
+
+    CHECK (script.get_problem ().empty ());
+
+    CHECK (contains (world.run ("self.entity:add ('Light').intensity = 'much'",   "a").get_problem (), "'intensity' of Light is a number"));
+    const std::string wrong = world.run ("self.entity:add ('Light').intesity = 1", "b").get_problem ();
+    CHECK (contains (wrong, "Light has nothing called 'intesity'") && contains (wrong, "intensity"));
+}
+
+TEST (objects_are_found_and_their_scripts_asked)
+{
+    World world;
+
+    world.folder.write ("scripts/door.lua", "local D = script ()\n D.opened = 0\n function D:on_create () self.ready = true end\n function D:open () self.opened = self.opened + 1 end\n");
+
+    const Entity door  = world.named ("Door");
+    const Entity child = world.named ("Handle");
+
+    set_parent (world.registry, child, door);
+
+    // The one that asks runs first: the door has not started yet.
+    Lua_Script & asker = world.add (world.named ("asker"), "scripts/asker.lua");
+
+    world.folder.write ("scripts/asker.lua", R"(local A = script ()
+        function A:on_create ()
+            local door = find ('Door')
+            assert (door and find ('Nothing') == nil and #find_all ('Door') == 1)
+            assert (door:children ()[1].name == 'Handle' and door:children ()[1].parent == door and door.parent == nil)
+            local other = door:script ('door')
+            assert (other.ready)
+            other:open ()
+            assert (door:script ('scripts/door.lua') == other and door:script ('window') == nil)
+        end)");
+
+    Lua_Script & opened = world.add (door, "scripts/door.lua");
+
+    world.frame ();
+
+    CHECK (asker.get_problem ().empty ());
+    CHECK (number (opened, "opened") == 1);
+}
+
+TEST (objects_are_spawned_and_destroyed)
+{
+    World world;
+
+    const Entity source = world.named ("Coin");
+    world.scene.save_prefab (source, "coin.json");
+    world.registry.destroy (source);
+
+    Lua_Script & script = world.run (R"(
+        local coin = spawn ('coin.json', vec3 (1, 2, 3))
+        assert (coin.name == 'Coin' and coin.transform.position == vec3 (1, 2, 3) and coin.is_alive)
+        destroy (coin)
+        assert (not pcall (spawn, '../coin.json'))
+    )");
+
+    CHECK (script.get_problem ().empty ());
+    CHECK (world.scene.find ("Coin") == null_entity);        // gone at the end of the pass
+}
+
+TEST (destroying_and_spawning_from_any_callback_is_safe)
+{
+    const char * const bodies[]
+    {
+        "function T:on_create () self:destroy () self.transform:move (vec3 (1, 0, 0)) end",
+        "function T:on_update () self:destroy () destroy (self.entity) end",
+        "function T:on_create () self:after (0, function () self:destroy () end) self:every (0.05, function () self:destroy () end) end",
+        "function T:on_create () self:run (function () wait (0.1) self:destroy () wait (0) self:destroy () end) end",
+        "function T:on_create () self:on ('boom', function () self:destroy () end) publish ('boom') end",
+        "function T:on_update () self:destroy () end\n function T:on_destroy () spawn ('coin.json') self:destroy () end",
+    };
+
+    for (const char * body : bodies)
+    {
+        World world;
+
+        world.scene.save_prefab (world.named ("Coin"), "coin.json");
+        world.folder.write ("scripts/t.lua", std::string("local T = script ()\n") + body + "\n");
+
+        const Entity entity = world.named ("t");
+        Lua_Script & script = world.add (entity, "scripts/t.lua");
+
+        CHECK (script.get_problem ().empty ());
+
+        for (int i = 0; i < 6; ++i) { world.frame (); world.events.dispatch (); }
+
+        CHECK (!world.registry.valid (entity));
+        CHECK (world.log.errors.empty ());
+    }
+}
+
+TEST (spawning_in_on_destroy_is_safe_when_the_game_ends)
+{
+    World world;
+
+    world.scene.save_prefab (world.named ("Coin"), "coin.json");
+    world.folder.write ("scripts/t.lua", "local T = script ()\nfunction T:on_destroy () for i = 1, 20 do spawn ('coin.json') end end\n");
+
+    for (int i = 0; i < 20; ++i) world.add (world.named ("t"), "scripts/t.lua");
+
+    world.frame ();
+    world.scripts.finalize ();
+
+    CHECK (world.log.errors.empty ());
+    std::size_t named = 0;
+
+    world.registry.view< Name >().each ([&] (Entity, Name & ) { ++named; });
+
+    CHECK (named == 1 + 20 + 400);
+}
+
+TEST (both_sides_of_a_trigger_are_told)
+{
+    World world;
+
+    world.folder.write ("scripts/s.lua", R"(local S = script ()
+        S.entered = 0
+        S.left = 0
+        S.other = ''
+        function S:on_trigger_enter (other) self.entered = self.entered + 1 self.other = other.name end
+        function S:on_trigger_exit  (other) self.left = self.left + 1 end)");
+
+    const Entity zone = world.named ("zone"), player = world.named ("player");
+
+    Lua_Script & a = world.add (zone,   "scripts/s.lua");
+    Lua_Script & b = world.add (player, "scripts/s.lua");
+
+    world.events.publish (Trigger_Enter{ zone, player });
+    world.events.dispatch ();                                   // before any on_update: they are woken
+
+    CHECK (text (a, "other") == "player" && text (b, "other") == "zone");
+
+    world.events.publish (Trigger_Exit{ zone, player });
+    world.events.dispatch ();
+
+    CHECK (number (a, "left") == 1 && number (b, "left") == 1 && number (a, "entered") == 1);
+}
+
+TEST (one_side_of_a_trigger_can_destroy_the_other)
+{
+    World world;
+
+    world.folder.write ("scripts/kill.lua", "local K = script ()\nfunction K:on_trigger_enter (other) destroy (other) destroy (self.entity) end\n");
+    world.folder.write ("scripts/see.lua",  "local S = script ()\n S.seen = 0\nfunction S:on_trigger_enter (other) self.seen = other.is_alive and 1 or 2 end\n");
+
+    const Entity killer = world.named ("killer"), seen = world.named ("seen");
+
+    world.add (killer, "scripts/kill.lua");
+    world.add (seen,   "scripts/see.lua");
+
+    world.events.publish (Trigger_Enter{ killer, seen });
+    world.events.publish (Trigger_Enter{ killer, seen });
+    world.events.dispatch ();
+    world.frame ();
+
+    CHECK (!world.registry.valid (killer) && !world.registry.valid (seen));
+
+    world.events.publish (Trigger_Enter{ killer, seen });      // about what is gone
+    world.events.dispatch ();
+
+    CHECK (world.log.errors.empty ());
+}
+
+TEST (a_collision_gives_the_normal_from_the_other_one)
+{
+    World world;
+
+    world.folder.write ("scripts/c.lua", "local C = script ()\n C.up = 0\nfunction C:on_collision (other, normal, speed) assert (speed > 0) self.up = normal.y end\n");
+
+    const Entity floor = world.named ("floor"), ball = world.named ("ball");
+
+    world.registry.add< Box_Collider >(floor).half_extents = { 5.f, 0.5f, 5.f };
+    world.registry.add< Box_Collider >(ball);
+    world.registry.add< Rigid_Body   >(ball);
+    world.registry.get< Transform    >(ball).position = { 0.f, 2.f, 0.f };
+
+    Lua_Script & low  = world.add (floor, "scripts/c.lua");
+    Lua_Script & high = world.add (ball,  "scripts/c.lua");
+
+    for (int i = 0; i < 90; ++i)
+    {
+        world.transforms.execute (1.f / 60.f);
+        world.physics   .execute (1.f / 60.f);
+        world.events    .dispatch ();
+    }
+
+    CHECK (world.log.errors.empty ());
+    CHECK (number (high, "up") > 0.9 && number (low, "up") < -0.9);
+}
+
+TEST (clicks_and_changes_reach_the_script)
+{
+    World world;
+
+    world.folder.write ("scripts/u.lua", "local U = script ()\n U.clicks = 0\n U.value = 0\n function U:on_click () self.clicks = self.clicks + 1 end\n function U:on_changed (value) self.value = value end\n");
+
+    const Entity button = world.named ("button");
+    Lua_Script & script = world.add (button, "scripts/u.lua");
+
+    world.events.publish (Ui_Clicked{ button, "go" });
+    world.events.publish (Ui_Changed{ button, 0.5f });
+    world.events.dispatch ();
+
+    CHECK (number (script, "clicks") == 1 && number (script, "value") == 0.5);
+}
+
+TEST (events_go_from_lua_to_cpp_and_back)
+{
+    World world;
+
+    std::vector< std::string > actions;
+    std::vector< Script_Event > sent;
+
+    world.events.subscribe< Ui_Clicked   >([&] (const Ui_Clicked   & event) { actions.push_back (event.action); });
+    world.events.subscribe< Script_Event >([&] (const Script_Event & event) { if (event.name == "picked_up") sent.push_back (event); });
+
+    world.folder.write ("scripts/e.lua", R"(local E = script ()
+        E.action = ''
+        E.points = 0
+        function E:on_create ()
+            self:on ('ui_clicked', function (event) self.action = event.action assert (event.button == self.entity) end)
+            self:on ('scored', function (event) self.points = event.points end)
+            publish ('picked_up', { points = 5, by = self.entity, at = vec3 (1, 2, 3) })
+            publish ('ui_clicked', { action = 'from lua' })
+        end)");
+
+    const Entity entity = world.named ("e");
+    Lua_Script & script = world.add (entity, "scripts/e.lua");
+
+    world.frame ();
+    world.events.dispatch ();
+
+    CHECK (actions.size () == 1 && actions.front () == "from lua");
+    CHECK (sent.size () == 1 && sent.front ().values.size () == 3);
+
+    world.events.publish (Ui_Clicked{ entity, "from cpp" });
+    world.events.publish (Script_Event{ "scored", { { "points", 7.0 } } });
+    world.events.dispatch ();
+
+    CHECK (text (script, "action") == "from cpp" && number (script, "points") == 7);
+    CHECK (world.log.errors.empty ());
+}
+
+TEST (a_mistake_in_a_callback_is_said_and_the_rest_go_on)
+{
+    World world;
+
+    world.folder.write ("scripts/bad.lua",  "local B = script ()\nfunction B:on_create () self:on ('go', function () publish ('ui_clicked', { nothing = 1 }) end) end\n");
+    world.folder.write ("scripts/good.lua", "local G = script ()\n G.heard = 0\nfunction G:on_create () self:on ('go', function () self.heard = self.heard + 1 publish ('after') end)\n"
+                                            "self:on ('after', function () self.entity:add ('Light').intensity = 'x' end) end\n");
+
+    Lua_Script & bad  = world.add (world.named ("bad"),  "scripts/bad.lua");
+    Lua_Script & good = world.add (world.named ("good"), "scripts/good.lua");
+
+    world.frame ();
+
+    for (int i = 0; i < 3; ++i)
+    {
+        world.events.publish (Script_Event{ "go", {} });
+        world.events.dispatch ();
+    }
+
+    CHECK (contains (bad.get_problem (), "scripts/bad.lua:2:") && contains (bad.get_problem (), "has nothing called 'nothing'"));
+    CHECK (number (good, "heard") >= 1 && contains (good.get_problem (), "'intensity' of Light is a number"));
+    CHECK (world.log.errors.size () == 2);
+}
+
+TEST (wait_continues_after_its_time)
+{
+    World world;
+
+    world.folder.write ("scripts/w.lua", R"(local W = script ()
+        W.log = ''
+        function W:on_create ()
+            self.log = self.log .. 'a'
+            self:run (function ()
+                wait (0.25)
+                self.log = self.log .. 'b'
+                wait ()
+                self.log = self.log .. 'c'
+            end)
+            self:after (0.15, function (me) me.log = me.log .. '1' end)
+            self:every (0.2,  function (me) me.log = me.log .. '2' end)
+            assert (not pcall (wait, 1))
+        end)");
+
+    Lua_Script & script = world.add (world.named ("w"), "scripts/w.lua");
+
+    const char * const after[] { "a", "a", "a12", "a12b", "a12b2c", "a12b2c" };
+
+    for (const char * expected : after)
+    {
+        world.frame (0.1f);
+        CHECK (text (script, "log") == expected);
+    }
+
+    CHECK (script.get_problem ().empty ());
+}
+
+TEST (a_mistake_or_a_loop_in_a_task_stops_its_script)
+{
+    const char * const bodies[]
+    {
+        "self:run (function () wait () error ('broken') end)",
+        "self:run (function () wait () while true do end end)",
+        "self:after (0, function () while true do end end)",
+    };
+
+    for (const char * body : bodies)
+    {
+        World world;
+
+        world.lua.set_time_limit (std::chrono::milliseconds (40));
+
+        Lua_Script & script = world.run (body);
+
+        world.frame ();
+        world.frame ();
+
+        CHECK (script.is_stopped () && find_code_place (script.get_problem ()));
+    }
+}
+
+TEST (a_saved_file_forgets_the_timers_of_the_old_one)
+{
+    World world;
+
+    const std::string head = "local T = script ()\n T.count = 0\n";
+
+    world.folder.write ("scripts/t.lua", head + "function T:on_create () self:every (0.05, function () self.count = self.count + 1 end) end\n");
+
+    Lua_Script & script = world.add (world.named ("t"), "scripts/t.lua");
+
+    world.frame ();
+    world.frame ();
+
+    const double before = number (script, "count");
+
+    world.folder.write ("scripts/t.lua", head + "-- without it\n");
+    world.lua.reload_changed ();
+    world.frame ();
+    world.frame ();
+
+    CHECK (before > 0 && number (script, "count") == before);
+}
+
+TEST (require_shares_a_file_and_reloads_the_ones_that_use_it)
+{
+    World world;
+
+    fs::create_directories (world.folder.path / "scripts" / "common");
+
+    world.folder.write ("scripts/common/tools.lua", "local loaded = 0\n return { speed = 1, count = function () loaded = loaded + 1 return loaded end }");
+    world.folder.write ("scripts/user.lua", "local tools = require 'scripts/common/tools'\n local U = script ()\n U.speed = 0\n U.count = 0\n"
+                                            "function U:on_update () self.speed = tools.speed self.count = tools.count () end\n");
+
+    Lua_Script & one = world.add (world.named ("one"), "scripts/user.lua");
+    Lua_Script & two = world.add (world.named ("two"), "scripts/user.lua");
+
+    world.frame ();
+
+    CHECK (number (one, "speed") == 1 && number (one, "count") + number (two, "count") == 3);     // the same one for both
+
+    world.folder.write ("scripts/common/tools.lua", "return { speed = 22, count = function () return 0 end }");
+    CHECK (world.lua.reload_changed ().size () == 2);
+    world.frame ();
+
+    CHECK (number (one, "speed") == 22);
+
+    // A mistake in it leaves the old one, and the fix is seen.
+    world.folder.write ("scripts/common/tools.lua", "return { speed = , }");
+    world.lua.reload_changed ();
+    world.frame ();
+
+    CHECK (number (one, "speed") == 22 && contains (one.get_problem (), "scripts/common/tools.lua:1:"));
+
+    world.folder.write ("scripts/common/tools.lua", "return { speed = 333, count = function () return 0 end }");
+    world.lua.reload_changed ();
+    world.frame ();
+
+    CHECK (number (one, "speed") == 333 && one.get_problem ().empty ());
+}
+
+TEST (require_has_its_limits)
+{
+    World world;
+
+    world.folder.write ("scripts/a.lua", "require 'scripts/b'");
+    world.folder.write ("scripts/b.lua", "require 'scripts/a'");
+
+    CHECK (contains (world.run ("require 'scripts/a'",       "one")  .get_problem (), "requires itself"));
+    CHECK (contains (world.run ("require 'scripts/nothing'", "two")  .get_problem (), "there is no file 'scripts/nothing.lua'"));
+    CHECK (contains (world.run ("require '../secret'",       "three").get_problem (), "not a path inside the assets"));
+    CHECK (contains (world.run ("require 'C:/secret'",       "four") .get_problem (), "not a path inside the assets"));
+}
+
+TEST (load_scene_waits_for_the_next_pass)
+{
+    World world;
+
+    world.folder.write ("two.json", R"({ "entities": [ { "id": 0, "components": { "Name": { "value": "second" } } } ] })");
+    world.folder.write ("scripts/l.lua", "local L = script ()\nfunction L:on_update () load_scene ('two.json') assert (find ('first')) end\n"
+                                         "function L:on_destroy () log ('left') end\n");
+
+    Lua_Script & script = world.add (world.named ("first"), "scripts/l.lua");
+
+    world.frame ();
+
+    CHECK (script.get_problem ().empty () && world.scene.find ("first") != null_entity);
+
+    world.frame ();
+
+    CHECK (world.scene.find ("first") == null_entity && world.scene.find ("second") != null_entity);
+    CHECK (world.scene.get_path () == "two.json");
+    CHECK (contains (world.run ("load_scene ('no.json')").get_problem (), "there is no scene 'no.json'"));
+}
+
+TEST (physics_and_sound_are_reached)
+{
+    World world;
+
+    const Entity wall = world.named ("Wall");
+
+    world.registry.add< Box_Collider >(wall);
+    world.registry.get< Transform    >(wall).position = { 5.f, 0.f, 0.f };
+    world.transforms.execute (0.f);
+    world.folder.write ("beep.wav", "");
+
+    Lua_Script & script = world.run (R"(
+        local hit = physics.raycast (vec3 (), vec3 (2, 0, 0), 100)
+        assert (hit and hit.entity.name == 'Wall' and math.abs (hit.distance - 4.5) < 0.01 and hit.normal.x == -1)
+        assert (physics.raycast (vec3 (), vec3 (1, 0, 0), 100, { ignore = hit.entity }) == nil)
+        assert (physics.overlap (vec3 (5, 0, 0), 1)[1] == hit.entity)
+        assert (#physics.overlap (vec3 (-9, 0, 0), 1) == 0)
+        assert (not pcall (physics.raycast, vec3 (), vec3 (), 1))
+        assert (not pcall (physics.raycast, vec3 (), vec3 (1, 0, 0), 1, { ignored = hit.entity }))
+        local body = self.entity:add ('Rigid_Body')
+        physics.set_velocity (self.entity, vec3 (1, 2, 3))
+        physics.set_turn (self.entity, vec3 (0, 1, 0))
+        physics.push (self.entity, vec3 (0, 1, 0))
+        assert (physics.velocity (self.entity).x ~= nil)
+        sound.play ('beep.wav')
+        sound.play_at ('beep.wav', vec3 (), 0.5, 2)
+        assert (not pcall (sound.play, 'none.wav'))
+    )");
+
+    CHECK (script.get_problem ().empty ());
+}
+
 TEST (a_thousand_scripts_fit_in_a_frame)
 {
     World world;
@@ -764,7 +1281,7 @@ TEST (a_thousand_scripts_fit_in_a_frame)
 
         measured.frame (1.f / 60.f);                        // on_create
 
-        for (int i = 0; i < 300; ++i)
+        for (int i = 0; i < 120; ++i)
         {
             const auto before = std::chrono::steady_clock::now ();
 
@@ -774,8 +1291,8 @@ TEST (a_thousand_scripts_fit_in_a_frame)
         }
 
         std::ranges::sort (times);
-        std::printf ("    1000 %-22s median %.3f ms, worst %.3f ms\n", what, times[150], times.back ());
-        return times[150];
+        std::printf ("    1000 %-22s median %.3f ms, worst %.3f ms\n", what, times[60], times.back ());
+        return times[60];
     };
 
     const double watched = measure (world, "Lua, limit on:");

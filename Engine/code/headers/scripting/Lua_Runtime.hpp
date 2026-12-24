@@ -5,16 +5,25 @@
 
 #include "scripting/Script_Value.hpp"
 
+#include <chrono>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace engine
 {
 
+    class Audio;
+    class Event_Bus;
     class Input;
+    class Physics_System;
     class Registry;
+    class Resource_Manager;
+    class Scene;
+    class Script_System;
+    class Type_Registry;
 
     /// The scripts of a project that are Lua files: it reads them, runs them inside limits and reads
     /// them again when they change. It has to live longer than the scripts that use it.
@@ -23,10 +32,18 @@ namespace engine
     public:
 
         /// What the scripts can reach.
+        /// What scripts reach. The last three can be null: then what needs them does nothing.
         struct Services
         {
-            Registry    & registry;
-            const Input & input;
+            Registry            & registry;
+            Event_Bus           & events;
+            const Type_Registry & types;
+            Scene               & scene;
+            const Input         & input;
+            Script_System       & scripts;
+            Resource_Manager    * resources = nullptr;
+            Physics_System      * physics   = nullptr;
+            Audio               * audio     = nullptr;
         };
 
         struct State;                                       // private to the sources of the engine
@@ -58,6 +75,17 @@ namespace engine
 
         /// The limit of time of each call. Off in a finished game.
         void set_watched (bool value);
+
+        /// How long one call of a script can take before it is stopped: a second.
+        void                      set_time_limit (std::chrono::milliseconds value);
+        std::chrono::milliseconds get_time_limit () const;
+
+        /// How much all the scripts together can hold: 256 MB.
+        void        set_memory_limit (std::size_t bytes);
+        std::size_t get_memory_limit () const;
+
+        /// The scene that a script has asked to load, once.
+        std::optional< std::string > take_scene ();
 
         /// What `time ()` says goes on while the game runs.
         void advance (float delta_time);

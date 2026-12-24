@@ -85,6 +85,7 @@ namespace engine
 
         Mode        mode = Mode::playing;
         Snapshot    before_playing;             // empty when the program started playing
+        std::string edited_path;                // the scene that Stop goes back to: a script can load another
         Free_Camera camera;
         bool        stops_soon      = false;
         std::size_t folders_made    = 0;

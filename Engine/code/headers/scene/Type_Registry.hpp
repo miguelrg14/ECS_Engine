@@ -65,6 +65,9 @@ namespace engine
 
             /// Queues one with the values that are read from the archive.
             std::function< void (Event_Bus &, Archive & values) > publish;
+
+            /// Shows the fields that it has, without sending anything.
+            std::function< void (Archive &) > describe;
         };
 
     private:
@@ -149,6 +152,11 @@ namespace engine
                     T sent {};
                     reflect (values, sent);
                     events.publish (std::move(sent));
+                },
+                [] (Archive & archive)
+                {
+                    T empty {};
+                    reflect (archive, empty);
                 }
             });
         }

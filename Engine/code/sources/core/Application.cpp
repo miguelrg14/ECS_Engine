@@ -67,7 +67,7 @@ namespace engine
             [this] (const std::string & file) { return resources.find_file (file); }
         );
 
-        lua_runtime.connect ({ registry, input });
+        lua_runtime.connect ({ registry, events, types, scene, input, script_system, &resources, &physics_system, &audio });
         lua_runtime.set_watched (!project.is_exported);
 
         script_system.set_lua (lua_runtime);

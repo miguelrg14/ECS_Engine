@@ -87,12 +87,20 @@ namespace engine
 
             if (std::strcmp (key, "transform") == 0) { push_transform (lua, entity); return 1; }
 
-            for (const char * later : { "parent", "children", "get", "has", "add", "remove", "script" })
+            if (std::strcmp (key, "parent") == 0)
             {
-                if (std::strcmp (key, later) == 0) return luaL_error (lua, "'%s' of an object is not available yet", key);
+                const Transform * transform = registry_of (lua).try_get< Transform >(entity);
+
+                if (transform && registry_of (lua).valid (transform->parent)) push_entity (lua, transform->parent);
+                else                                                          lua_pushnil (lua);
+
+                return 1;
             }
 
-            return luaL_error (lua, "an object has nothing called '%s': it has name, is_alive and transform", key);
+            if (object_method (lua)) return 1;
+
+            return luaL_error (lua, "an object has nothing called '%s': it has name, is_alive, transform, parent, "
+                                    "children, get, has, add, remove and script", key);
         }
 
         int entity_newindex (lua_State * lua)
@@ -332,11 +340,6 @@ namespace engine
 
             lua_pushnumber (lua, from + (to - from) * t);
             return 1;
-        }
-
-        int not_yet (lua_State * lua)
-        {
-            return luaL_error (lua, "'%s' is not available yet", lua_tostring (lua, lua_upvalueindex (1)));
         }
 
         // --------------------------------------------------------------------
@@ -889,25 +892,6 @@ namespace engine
         lua_pushcfunction (lua, &guarded< input_mouse_delta  >); lua_setfield (lua, -2, "mouse_delta");
 
         lua_setfield (lua, globals, "input");
-
-        // What comes later says so instead of "nil".
-        for (const char * name : { "find", "find_all", "spawn", "destroy", "publish", "load_scene", "require", "wait" })
-        {
-            lua_pushstring   (lua, name);
-            lua_pushcclosure (lua, &guarded< not_yet >, 1);
-            lua_setfield     (lua, globals, name);
-        }
-
-        for (const char * table : { "physics", "sound" })
-        {
-            lua_newtable     (lua);
-            lua_createtable  (lua, 0, 1);
-            lua_pushstring   (lua, table);
-            lua_pushcclosure (lua, &guarded< not_yet >, 1);
-            lua_setfield     (lua, -2, "__index");
-            lua_setmetatable (lua, -2);
-            lua_setfield     (lua, globals, table);
-        }
     }
 
 }

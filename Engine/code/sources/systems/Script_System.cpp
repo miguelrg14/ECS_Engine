@@ -3,11 +3,13 @@
 
 #include "systems/Script_System.hpp"
 
+#include "core/Log.hpp"
 #include "scene/Scene.hpp"
 #include "scripting/Lua_Runtime.hpp"
 #include "scripting/Script_Component.hpp"
 
 #include <algorithm>
+#include <exception>
 
 namespace engine
 {
@@ -32,7 +34,25 @@ namespace engine
         // List first: running a script can add or remove Script_Components,
         // which may move the pool in memory.
 
-        if (lua) lua->advance (delta_time);
+        if (lua)
+        {
+            // A script asked for another scene: not while the scripts of this one were running.
+            if (const auto next = lua->take_scene (); next && scene)
+            {
+                finalize ();
+
+                try
+                {
+                    scene->load (*next);
+                }
+                catch (const std::exception & exception)
+                {
+                    log_error ("Script: load_scene: %s", exception.what ());
+                }
+            }
+
+            lua->advance (delta_time);
+        }
 
         snapshot.clear ();
 
@@ -57,19 +77,7 @@ namespace engine
 
                 if (!script) continue;
 
-                if (!script->created)
-                {
-                    script->self              = entity;
-                    script->registry_pointer  = &registry;
-                    script->event_bus         = &events;
-                    script->input_pointer     = &input;
-                    script->window_pointer    = window;
-                    script->resources_pointer = resources;
-                    script->owner             = this;
-                    script->created           = true;
-
-                    script->on_create ();
-                }
+                prepare (*script, entity);
 
                 script->on_update (delta_time);
             }
@@ -78,21 +86,49 @@ namespace engine
         destroy_requested ();
     }
 
+    void Script_System::prepare (Script & script, Entity entity)
+    {
+        if (script.created) return;
+
+        script.self              = entity;
+        script.registry_pointer  = &registry;
+        script.event_bus         = &events;
+        script.input_pointer     = &input;
+        script.window_pointer    = window;
+        script.resources_pointer = resources;
+        script.owner             = this;
+        script.created           = true;
+        script.on_create ();
+    }
+
     void Script_System::finalize ()
     {
         destroy_requested ();
 
-        registry.view< Script_Component >().each ([] (Script_Component & component)
+        // A copy: on_destroy can spawn something.
+        std::vector< Entity > ending;
+
+        registry.view< Script_Component >().each ([&ending] (Entity entity, Script_Component & ) { ending.push_back (entity); });
+
+        for (const Entity entity : ending)
         {
-            for (auto & script : component.scripts)
+            for (std::size_t i = 0; ; ++i)
             {
+                Script_Component * component = registry.try_get< Script_Component >(entity);
+
+                if (!component || i >= component->scripts.size ()) break;
+
+                Script * script = component->scripts[i].get ();
+
                 if (script && script->created)
                 {
-                    script->on_destroy ();
                     script->created = false;
+                    script->on_destroy ();
                 }
             }
-        });
+        }
+
+        destroy_requested ();
     }
 
     void Script_System::request_destroy (Entity entity)

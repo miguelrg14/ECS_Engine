@@ -6,8 +6,11 @@
 #include "scripting/Lua_Runtime.hpp"
 #include "scripting/Script.hpp"
 
+#include <functional>
 #include <string>
 #include <vector>
+
+struct lua_State;
 
 namespace engine
 {
@@ -23,6 +26,17 @@ namespace engine
             Script_Field field;
             Script_Value value;
         };
+
+        struct Timer    { int function; float left; float period; };      // period 0: only once
+        struct Waiting  { int thread;   lua_State * state; float left; }; // of self:run
+        struct Listener { std::string event; int function; };
+
+        std::vector< Timer    > timers;
+        std::vector< Waiting  > waiting;
+        std::vector< Listener > listeners;
+        bool                    fresh   = false;            // on_create ran in this pass: its waits start in the next one
+        unsigned                cleared = 0;                // times that they have been forgotten
+        Entity                  holder = null_entity;       // of its table
 
         Lua_Runtime       & runtime;
         std::string         file;
@@ -56,13 +70,39 @@ namespace engine
 
         bool is_stopped () const { return stopped; }
 
+        // For the runtime. The numbers are references kept inside its state.
+
+        Entity get_holder () const { return holder; }
+
+        void add_timer    (int function, float seconds, bool repeats);
+        /// Runs a coroutine of self:run until it waits or ends. `thread` is the reference of `state`.
+        void go_on (int thread, lua_State * state, int arguments);
+        void add_listener (std::string event, int function);
+
+        /// Before something is told to it from outside: on_create runs first. False if it does not run.
+        bool wake (Entity entity);
+
+        /// Calls `function` if the file has it. `push` leaves the arguments and says how many.
+        void callback (const char * function, const std::function< int (lua_State *) > & push);
+
+        /// To what self:on asked to hear that. `push` leaves the event.
+        void hear (const std::string & event, const std::function< void (lua_State *) > & push);
+
+        /// Its table, made now if another script asks for it before on_create. False if it cannot.
+        bool push_table (Entity entity);
+
     private:
+
+        void tick  (float delta_time);                  // the timers and what is waiting
+        void clear_tasks     ();
+        void clear_listeners ();
+        void attempt (const std::function< void () > & work);
 
         Script_Class & script_class ();             // of the file
         bool sync    ();                            // false if the file cannot be used
         void start   ();
         void call    (const char * function, const float * delta_time);
-        void create  ();                            // its table
+        void create  (Entity entity);               // its table
         void release ();
         void pull    ();                            // from the table to the slots
         void push    (const Slot & slot);

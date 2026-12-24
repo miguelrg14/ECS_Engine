@@ -179,7 +179,14 @@ namespace engine
 
     void Editor::play ()
     {
-        if (mode == Mode::editing) { record_changes (); before_playing = take_snapshot (); edit_camera = camera; has_edit_camera = true; }
+        if (mode == Mode::editing)
+        {
+            record_changes ();
+            before_playing  = take_snapshot ();
+            edit_camera     = camera;
+            has_edit_camera = true;
+            edited_path     = scene.get_path ();
+        }
 
         mark_folders (registry, false);                  // the first image of the game is complete
 
@@ -219,11 +226,21 @@ namespace engine
         window.set_mouse_captured (false);
         debug_ui.set_visible (true);
 
-        next_frame = [this]
+        if (scripts) (void) scripts->take_scene ();             // one asked for and not loaded yet
+
+        next_frame = [this, path = std::exchange (edited_path, {})]
         {
             // The program starts playing: then what comes back is the file.
-            if (before_playing.scene.empty ()) scene.reload ();
-            else                               restore (before_playing);
+            if (before_playing.scene.empty ())
+            {
+                if (path.empty ()) scene.reload ();
+                else               scene.load   (path);
+            }
+            else
+            {
+                restore        (before_playing);
+                scene.set_path (path);
+            }
 
             current = take_snapshot ();
 
@@ -249,6 +266,8 @@ namespace engine
         {
             scene    .load           (path);
             resources.load_materials ("materials.json");
+
+            if (mode != Mode::editing) edited_path = scene.get_path ();
 
             undo_steps.clear ();
             redo_steps.clear ();
@@ -426,6 +445,9 @@ namespace engine
         }
 
         if (std::exchange (stops_soon, false)) stop ();          // here the camera of the game has already been used once
+
+        // A program that starts playing: this is the scene it started with.
+        if (mode != Mode::editing && edited_path.empty () && before_playing.scene.empty ()) edited_path = scene.get_path ();
 
         reload_timer += delta_time;
 
