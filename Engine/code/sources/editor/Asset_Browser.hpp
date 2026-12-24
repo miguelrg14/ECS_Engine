@@ -183,6 +183,10 @@ namespace engine
 
         // The window (Asset_Browser.cpp).
 
+        std::ptrdiff_t files_of_type (Asset_Type type) const;
+        void show_type    (std::optional< Asset_Type > type);      // in a flat list; without one, every file
+        void draw_types   ();
+        void draw_folders ();
         void draw_left    ();
         void draw_bar     ();
         void draw_path    (float width);

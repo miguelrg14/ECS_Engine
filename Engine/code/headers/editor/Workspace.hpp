@@ -291,6 +291,9 @@ namespace engine
         void use_asset  (const Asset & asset);
 
         /// The window of the material, with that one.
+        /// Opens a file of code (its full path) with the code editor of the user, at a line (0: none).
+        void edit_code (const std::string & file, int line = 0);
+
         void show_material (const std::string & name);
 
         /// Asks what takes their place, and deletes them.

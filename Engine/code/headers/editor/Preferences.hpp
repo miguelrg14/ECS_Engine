@@ -23,6 +23,8 @@ namespace engine
         float       spacing = 1.f;                          // from 0.7 to 1.4
         bool        less_motion = false;
 
+        std::string code_editor;                            // the program that opens scripts and shaders; empty: found
+
         bool                       saw_first_steps = false; // the window opened by itself once
         std::vector< std::string > first_steps;             // the ones done
 
@@ -33,6 +35,7 @@ namespace engine
         std::map< std::string, std::vector< std::string > > favourite_folders;
         std::string asset_sort           = "name";           // "name", "type", "date" or "size"
         bool        asset_sort_backwards = false;
+        std::string asset_column         = "folders";        // what the column at its left shows, or "types"
 
         std::string to_text () const;
 

@@ -109,6 +109,18 @@ namespace engine::ui
 
     // ---- Buttons and text
 
+    /// One of the parts of a segmented control.
+    struct Segment
+    {
+        const char * name;
+        Icon         icon;
+        Tint         tint;
+    };
+
+    /// Buttons side by side over the whole width, of which one is chosen. When their names do not fit they
+    /// show only the icon, and the name in a tooltip. True when another one is chosen.
+    bool segmented   (const char * id, int & chosen, const Segment * segments, int count);
+
     bool icon_button (const char * id, Icon icon, Tint tint, const char * tooltip = nullptr, bool active = false, float size = 0.f);
 
     /// A button that stands out, with an icon and a text. With `to_red` its colour is that far from

@@ -3,6 +3,8 @@
 
 #include "core/Platform.hpp"
 
+#include "core/Log.hpp"
+
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -167,9 +169,7 @@ namespace engine::platform
 
     bool launch (const std::filesystem::path & executable, const std::vector< std::string > & arguments, const std::filesystem::path & working_folder)
     {
-        std::wstring line = quote (executable.wstring ());
-
-        for (const std::string & argument : arguments) line += L' ' + quote (from_utf8 (argument).wstring ());
+        std::wstring line = make_command_line (executable, arguments);
 
         STARTUPINFOW        start {};
         PROCESS_INFORMATION process {};
@@ -181,6 +181,75 @@ namespace engine::platform
         CloseHandle (process.hThread);
         CloseHandle (process.hProcess);
         return true;
+    }
+
+    std::wstring make_command_line (const std::filesystem::path & program, const std::vector< std::string > & arguments)
+    {
+        std::wstring line = quote (program.wstring ());
+
+        for (const std::string & argument : arguments) line += L' ' + quote (from_utf8 (argument).wstring ());
+
+        return line;
+    }
+
+    Code_Command find_code_command (const std::string & editor, const std::filesystem::path & file, int line, const std::filesystem::path & project)
+    {
+        namespace fs = std::filesystem;
+
+        const auto native = [] (const fs::path & path)
+        {
+            const std::u8string text = fs::path(shell_path (path.empty () ? fs::path(".") : path)).u8string ();
+
+            return std::string(text.begin (), text.end ());
+        };
+
+        Code_Command command { from_utf8 (editor), {} };
+
+        if (editor.empty ())
+        {
+            std::error_code error;
+
+            for (const fs::path & folder : { fs::path(read_variable (L"LOCALAPPDATA")) / "Programs", fs::path(read_variable (L"ProgramFiles")) })
+            {
+                if (command.program.empty () && fs::exists (folder / "Microsoft VS Code" / "Code.exe", error)) command.program = folder / "Microsoft VS Code" / "Code.exe";
+            }
+
+            if (command.program.empty ()) command.program = fs::path(read_variable (L"SystemRoot")) / "System32" / "notepad.exe";
+        }
+
+        std::string name = to_utf8 (command.program.stem ());
+        for (char & c : name) if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+
+        // Each program says the line in its own way; with the ones that are not known, only the file.
+        if (name == "code" || name == "code - insiders" || name == "codium" || name == "vscodium" || name == "cursor")
+        {
+            command.arguments.push_back (native (project));
+
+            if (line > 0) command.arguments.insert (command.arguments.end (), { "--goto", native (file) + ':' + std::to_string (line) });
+            else          command.arguments.push_back (native (file));
+        }
+        else
+        {
+            if (name == "notepad++" && line > 0) command.arguments.push_back ("-n" + std::to_string (line));
+
+            command.arguments.push_back (native (file));
+        }
+
+        return command;
+    }
+
+    bool open_code (const std::string & editor, const std::filesystem::path & file, int line, const std::filesystem::path & project)
+    {
+        const Code_Command command = find_code_command (editor, file, line, project);
+
+        std::wstring extension = command.program.extension ().wstring ();
+        for (wchar_t & c : extension) if (c >= L'A' && c <= L'Z') c = wchar_t(c - L'A' + L'a');
+
+        std::error_code error;
+
+        if (extension != L".exe" || !std::filesystem::is_regular_file (command.program, error)) return false;
+
+        return launch (command.program, command.arguments, shell_path (project.empty () ? std::filesystem::path(".") : project));
     }
 
     std::optional< std::filesystem::path > pick_folder (const std::string & title)
@@ -268,25 +337,53 @@ namespace engine::platform
         return file;
     }
 
+    std::wstring shell_path (const std::filesystem::path & path)
+    {
+        std::error_code error;
+
+        if (path.empty ()) return {};
+
+        std::filesystem::path full = std::filesystem::absolute (path, error);
+
+        std::wstring text = (error ? path : full).lexically_normal ().make_preferred ().wstring ();
+
+        // "C:\" keeps it: "C:" is the folder where the program is on that drive.
+        while (text.size () > 3 && text.back () == L'\\') text.pop_back ();
+
+        return text;
+    }
+
     void show_file (const std::filesystem::path & file)
     {
         const HRESULT started = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
-        const std::wstring path = std::filesystem::absolute (file).lexically_normal ().make_preferred ().wstring ();
+        const std::wstring path = shell_path (file);
         PIDLIST_ABSOLUTE   item = nullptr;
 
-        if (SUCCEEDED (SHParseDisplayName (path.c_str (), nullptr, &item, 0, nullptr)))
+        HRESULT result = SHParseDisplayName (path.c_str (), nullptr, &item, 0, nullptr);
+
+        if (SUCCEEDED (result))
         {
-            SHOpenFolderAndSelectItems (item, 0, nullptr, 0);
+            result = SHOpenFolderAndSelectItems (item, 0, nullptr, 0);
             CoTaskMemFree (item);
         }
+
+        if (FAILED (result)) log_warning ("Windows cannot show %s (error 0x%08X)", to_utf8 (file).c_str (), unsigned(result));
 
         if (SUCCEEDED (started)) CoUninitialize ();
     }
 
     void show_folder (const std::filesystem::path & folder)
     {
-        ShellExecuteW (nullptr, L"open", folder.c_str (), nullptr, nullptr, SW_SHOWNORMAL);
+        const HRESULT started = CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+
+        // "explore" and not "open": only a folder can be explored, so nothing is ever run.
+        const auto result = reinterpret_cast< INT_PTR >(ShellExecuteW (nullptr, L"explore", shell_path (folder).c_str (), nullptr, nullptr, SW_SHOWNORMAL));
+
+        // Up to 32 is not a handle but the reason of the failure.
+        if (result <= 32) log_warning ("Windows cannot open the folder %s (error %d)", to_utf8 (folder).c_str (), int(result));
+
+        if (SUCCEEDED (started)) CoUninitialize ();
     }
 
 }

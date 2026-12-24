@@ -534,6 +534,12 @@ namespace engine
         Json parse_like (const Json & current, const std::string & text)
         {
             if (current.is_string  ()) return text;
+
+            // A link to an entity, or a material: an object with one value, written without the braces.
+            if (current.is_object () && current.size () == 1 && !text.starts_with ('{'))
+            {
+                return Json{ { current.begin ().key (), parse_like (current.begin ().value (), text) } };
+            }
             if (current.is_boolean ()) return Console::to_bool (text);
 
             // Curves and gradients are written as they are in the files.
@@ -566,7 +572,14 @@ namespace engine
 
         std::pair< std::string, std::string > split_path (const std::string & path)
         {
-            const std::size_t dot = path.find ('.');
+            std::size_t dot = path.find ('.');
+
+            // A script that is a file has a dot in its name: "scripts/door.lua.speed".
+            const std::string_view extension = ".lua";
+            const std::size_t      found     = path.find (extension);
+            const std::size_t      end       = found == std::string::npos ? std::string::npos : found + extension.size ();
+
+            if (end == path.size () || (end != std::string::npos && path[end] == '.')) dot = end < path.size () ? end : std::string::npos;
 
             return { path.substr (0, dot), dot == std::string::npos ? "" : path.substr (dot + 1) };
         }

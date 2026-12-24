@@ -560,12 +560,18 @@ namespace engine
 
                 auto & current = context.registry.get< Script_Component >(entity).scripts;
 
+                // One that nobody knows is loaded too, with its fields as they are: saving must not lose them.
+                const auto type_of = [&] (const std::string & script_name) -> const Type_Registry::Script_Type &
+                {
+                    const Type_Registry::Script_Type * known = context.types.find_script (script_name);
+                    return known ? *known : context.types.kept_script (script_name);
+                };
+
                 // In a copy of a prefab, the ones that are already there receive what is different.
 
                 const bool are_the_same = !current.empty () && std::ranges::equal (current, object, [&] (const std::unique_ptr< Script > & script, const Json & item)
                 {
-                    const Type_Registry::Script_Type * type = script ? context.types.find_script (*script) : nullptr;
-                    return type && type->name == item.at ("type").get< std::string >();
+                    return script && context.types.find_script (*script) == &type_of (item.at ("type").get< std::string >());
                 });
 
                 std::vector< std::unique_ptr< Script > > scripts;
@@ -575,14 +581,14 @@ namespace engine
                     const Json      & item        = object[i];
                     const std::string script_name = item.at ("type").get< std::string >();
 
-                    const Type_Registry::Script_Type * type = context.types.find_script (script_name);
+                    const Type_Registry::Script_Type & type = type_of (script_name);
 
-                    if (!type) { log_warning ("Scene: unknown script '%s'", script_name.c_str ()); continue; }
+                    if (!context.types.find_script (script_name)) log_warning ("Scene: unknown script '%s': its values are kept", script_name.c_str ());
 
-                    scripts.push_back (are_the_same ? std::move(current[i]) : type->make ());
+                    scripts.push_back (are_the_same ? std::move(current[i]) : type.make ());
 
                     Json_Reader reader (item, context.resources, entity_of);
-                    type->visit (*scripts.back (), reader);
+                    type.visit (*scripts.back (), reader);
                 }
 
                 current = std::move(scripts);

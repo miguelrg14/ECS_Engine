@@ -116,6 +116,7 @@ namespace engine
             case Asset_Type::sound:    return { Icon::sound,    Tint::yellow };
             case Asset_Type::shader:   return { Icon::shader,   Tint::violet };
             case Asset_Type::font:     return { Icon::text,     Tint::yellow };
+            case Asset_Type::script:   return { Icon::script,   Tint::red    };
             case Asset_Type::other:    break;
         }
 

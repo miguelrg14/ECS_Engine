@@ -68,6 +68,9 @@ namespace engine
         virtual void on_update  (float delta_time) { (void)delta_time; }
         virtual void on_destroy ()                 {}
 
+        /// The file it comes from, "scripts/door.lua". Empty for the ones written in C++.
+        virtual const std::string & get_file () const;
+
     protected:
 
         Entity             entity    () const { return self; }

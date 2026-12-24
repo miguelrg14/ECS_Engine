@@ -89,6 +89,9 @@
     <ClCompile Include="..\code\Test_Registry.cpp" />
     <ClCompile Include="..\code\Test_Systems.cpp" />
     <ClCompile Include="..\code\main.cpp" />
+    <ClCompile Include="..\code\Test_Lua.cpp">
+      <AdditionalIncludeDirectories>$(EngineRoot)libraries\lua\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="..\code\Test_Renderer.cpp" />
     <ClCompile Include="..\code\Test_Scene.cpp" />
     <ClCompile Include="..\code\Test_Editor.cpp" />
@@ -109,6 +112,7 @@
     <ClCompile Include="..\code\Test_Curves.cpp" />
     <ClCompile Include="..\code\Test_First_Steps.cpp" />
     <ClCompile Include="..\code\Test_Motion.cpp" />
+    <ClCompile Include="..\code\Test_Script_Files.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Engine\project\Engine.vcxproj">

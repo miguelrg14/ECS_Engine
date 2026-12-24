@@ -516,6 +516,56 @@ namespace engine::ui
     // ------------------------------------------------------------------------
     // Buttons and text
 
+    bool segmented (const char * id, int & chosen, const Segment * segments, int count)
+    {
+        const float unit  = em ();
+        const float gap   = unit * 0.3f;
+        const float width = std::floor ((ImGui::GetContentRegionAvail ().x - gap * float(count - 1)) / float(count)), height = std::floor (unit * 1.9f);
+
+        // All with their name, or none: a mix would look like another thing.
+        bool named = true;
+        for (int i = 0; i < count; ++i) named = named && ImGui::CalcTextSize (segments[i].name).x + unit * 2.f <= width;
+
+        bool changed = false;
+
+        ImGui::PushID (id);
+
+        for (int i = 0; i < count; ++i)
+        {
+            const Segment & segment = segments[i];
+            const ImVec2    corner  = ImGui::GetCursorScreenPos ();
+
+            ImGui::PushID (i);
+
+            if (ImGui::InvisibleButton ("segment", { width, height }) && chosen != i) { chosen = i; changed = true; }
+
+            if (!named) tooltip (segment.name);
+
+            const bool  active  = chosen == i;
+            const float opacity = animate (ImGui::GetItemID (), active ? 1.f : ImGui::IsItemHovered () ? 0.3f : 0.13f);
+
+            ImGui::PopID ();
+
+            ImDrawList & list = *ImGui::GetWindowDrawList ();
+
+            list.AddRectFilled (corner, { corner.x + width, corner.y + height }, color (segment.tint, opacity), height * 0.5f * roundness ());
+
+            const ImU32  front = color (active ? choose_text_color (theme ().get (segment.tint)) : theme ().text);
+            const ImVec2 text  = named ? ImGui::CalcTextSize (segment.name) : ImVec2 (0.f, 0.f);
+            const float  left  = corner.x + (width - unit - (named ? text.x + unit * 0.4f : 0.f)) * 0.5f;
+
+            draw_icon (list, segment.icon, { left, corner.y + (height - unit) * 0.5f }, unit, active ? front : color (segment.tint));
+
+            if (named) list.AddText ({ left + unit * 1.4f, corner.y + (height - text.y) * 0.5f }, front, segment.name);
+
+            if (i + 1 < count) ImGui::SameLine (0.f, gap);
+        }
+
+        ImGui::PopID ();
+
+        return changed;
+    }
+
     bool icon_button (const char * id, Icon icon, Tint tint, const char * help, bool active, float size)
     {
         const float  side   = size > 0.f ? size : ImGui::GetFrameHeight ();

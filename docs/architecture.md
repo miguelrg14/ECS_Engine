@@ -17,7 +17,7 @@ Engine (static library)
    └── Renderer          OpenGL 3.3: shaders, meshes, textures, materials     (phases 1, 3)
                          It does not know about the ECS; Render_System translates.
    ▼
-libraries/               SDL2 · GLAD · GLM · stb_image · tinyobjloader · Dear ImGui · Bullet
+libraries/               SDL2 · GLAD · GLM · stb_image · tinyobjloader · Dear ImGui · Bullet · Lua
 ```
 
 ## Design rules
@@ -600,7 +600,7 @@ Keys and preferences belong to the person, not to the project: they are in `%APP
 `make_theme` builds a whole theme, dark or light, from one colour: backgrounds, gradient, accent and the eight tints in OKLCH, so that all of them look equally light. `find_problems` says in plain words what cannot be read, and `fix_contrast` moves colours a little at a time until it can. `Theme_Library` keeps the built-in themes and one JSON file for each of the user in `themes/`, and a file with a mistake is reported and left out. While a theme that cannot be read is edited, the editor is shown with its text put right, so there is always a way back.
 
 ### Preferences
-One window (`Preferences_View`, `Ctrl+,`) with four pages: appearance, your theme, keys and layouts. It only asks `Workspace` to change things, which applies them between frames, because a style or a layout cannot change in the middle of one. An `editor.ini` of an older version, with `Theme=` and `Size=`, is read once if there are no preferences yet.
+One window (`Preferences_View`, `Ctrl+,`) with five pages: appearance, your theme, keys, layouts and code editor. It only asks `Workspace` to change things, which applies them between frames, because a style or a layout cannot change in the middle of one. An `editor.ini` of an older version, with `Theme=` and `Size=`, is read once if there are no preferences yet.
 
 ### Layouts of the user
 A layout with a name is the text that Dear ImGui writes for its windows and docks, in `layouts/`. `find_layout_problem` checks it before it is loaded, and a broken one changes nothing and says why. It keeps `Screen=`, so it is resized on a screen with another scale.
@@ -640,6 +640,16 @@ The asset browser creates, copies, moves and deletes files. What decides the nam
 - **Deleting goes to the recycle bin**, after saying what uses the files. Undo does not bring them back. The open scene and the folders that the engine needs stay. The function that recycles is a parameter, so the tests never touch the real bin.
 - **The keys follow the focus.** `Delete`, `Ctrl+C`, `Ctrl+V`, `Ctrl+D` and `Ctrl+A` act on files only when the assets window had the focus in the last frame, and never while a text is written or a popup is open.
 - **Files from Windows** arrive as SDL events and are added to the folder under the mouse, or to the open one. Not while the game is playing.
+- **The column at the left** shows the folders (with the favourites) or the types, chosen with `ui::segmented` and kept in the preferences. While a type is chosen, the folders say so in their first row, and going into a folder takes it away.
+- **The shell of Windows** only receives paths made by `platform::shell_path` (absolute, with backslashes), and a refusal is written as a warning.
+
+### Scripts as files
+A script can be a file of the project, and then its path is its type in scenes and prefabs: `scripts/door.lua`. New projects have a `scripts/` folder. Lua 5.4.9 is compiled from `libraries/lua` and only the tests use it: **nothing runs these files yet**.
+
+- **A script that nobody knows is kept.** A `Kept_Script` stands in its place and saves the values as they were, so opening and saving a scene without the file, or without the C++ class, loses nothing. Links to entities and materials are kept as links.
+- **Files are a kind of asset**, so renaming and moving them changes the scenes and prefabs that use them.
+- **The code editor** is chosen in the preferences. `platform::open_code` starts a `.exe` with `CreateProcessW`, without a shell, and never asks Windows to *open* a script, which could run it. A message of the console that names `file.lua:12` opens that line.
+- **What a language will need** is described in `Type_Registry`: the state of a component that scripts can read and is not saved (`with_state`), and events by name (`event`).
 
 ### Curves and gradients
 `core/Curve` is a line of keys joined by cubic Hermite pieces (smooth, straight, step or with free tangents). `core/Gradient` has colour stops, mixed in linear space, and opacity stops of their own. Both are plain values: the JSON archives, undo, prefabs and the console treat them like any other field.

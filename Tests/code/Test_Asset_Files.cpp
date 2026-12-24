@@ -3,6 +3,7 @@
 
 #include "Test_Framework.hpp"
 
+#include <core/Platform.hpp>
 #include <editor/Asset_Files.hpp>
 #include <resources/Asset_Paths.hpp>
 
@@ -371,4 +372,20 @@ TEST (the_problem_of_a_move_is_known_before_doing_it)
     CHECK (paths.find_problem ("models", "meshes").empty ());
 
     CHECK (files.has ("textures/wood.png") && files.has ("models/fox.gltf") && !files.has ("meshes"));
+}
+TEST (the_shell_receives_a_path_that_it_understands)
+{
+    const fs::path here = fs::current_path ();
+
+    // As the file explorer gives them: relative, with '/', and a folder with one at the end.
+    CHECK (platform::shell_path ("assets/textures") == (here / "assets" / "textures").wstring ());
+    CHECK (platform::shell_path ("assets/")         == (here / "assets").wstring ());
+    CHECK (platform::shell_path ("assets/./models/../sounds//") == (here / "assets" / "sounds").wstring ());
+
+    const fs::path spaced = fs::temp_directory_path () / L"My games \u00e1 & co" / L"\u00f1 (1).png";
+    CHECK (platform::shell_path (spaced) == fs::path(spaced).make_preferred ().wstring ());
+    CHECK (platform::shell_path (spaced).find (L'/') == std::wstring::npos);
+
+    CHECK (platform::shell_path ("C:/") == L"C:\\");
+    CHECK (platform::shell_path ({}).empty ());
 }

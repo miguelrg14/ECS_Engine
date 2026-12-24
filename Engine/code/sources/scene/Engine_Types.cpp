@@ -3,7 +3,11 @@
 
 #include "scene/Type_Registry.hpp"
 
+#include "../scripting/Kept_Script.hpp"
+
 #include "components.hpp"
+#include "events/Collision_Events.hpp"
+#include "events/Ui_Events.hpp"
 #include "renderer/Material.hpp"
 
 #include <algorithm>
@@ -304,8 +308,66 @@ namespace engine
         archive.field ("emission",        material.emission       );
     }
 
+    // What the components have that is not saved, but that scripts need.
+
+    static void reflect_state (Archive & archive, Character & character)
+    {
+        archive.field  ("velocity",      character.velocity);
+        archive.field  ("is_grounded",   character.is_grounded);
+        archive.field  ("ground_normal", character.ground_normal);
+        archive.entity ("ground",        character.ground);
+        archive.field  ("landing_speed", character.landing_speed);
+    }
+
+    // The events of the engine.
+
+    static void reflect (Archive & archive, Trigger_Enter & event)
+    {
+        archive.entity ("trigger", event.trigger);
+        archive.entity ("other",   event.other);
+    }
+
+    static void reflect (Archive & archive, Trigger_Exit & event)
+    {
+        archive.entity ("trigger", event.trigger);
+        archive.entity ("other",   event.other);
+    }
+
+    static void reflect (Archive & archive, Collision_Enter & event)
+    {
+        archive.entity ("a",            event.a);
+        archive.entity ("b",            event.b);
+        archive.field  ("normal",       event.normal);
+        archive.field  ("impact_speed", event.impact_speed);
+    }
+
+    static void reflect (Archive & archive, Joint_Broken & event)
+    {
+        archive.entity ("entity", event.entity);
+        archive.entity ("other",  event.other);
+    }
+
+    static void reflect (Archive & archive, Ui_Clicked & event)
+    {
+        archive.entity ("button", event.button);
+        archive.field  ("action", event.action);
+    }
+
+    static void reflect (Archive & archive, Ui_Changed & event)
+    {
+        archive.entity ("bar",   event.bar);
+        archive.field  ("value", event.value);
+    }
+
     void register_engine_types (Type_Registry & types)
     {
+        types.event< Trigger_Enter   > ("trigger_enter");
+        types.event< Trigger_Exit    > ("trigger_exit");
+        types.event< Collision_Enter > ("collision_enter");
+        types.event< Joint_Broken    > ("joint_broken");
+        types.event< Ui_Clicked      > ("ui_clicked");
+        types.event< Ui_Changed      > ("ui_changed");
+
         types.component< Name             >("Name");
         types.component< Transform        >("Transform");
         types.component< Velocity         >("Velocity");
@@ -334,6 +396,14 @@ namespace engine
         // The hierarchy shows them in its own way.
         types.component< Scene_Folder     >("Scene_Folder", false);
         types.component< In_Folder        >("In_Folder",    false);
+
+        types.with_state< Character > ("Character", reflect_state);
+    }
+
+    const Type_Registry::Event_Type * Type_Registry::find_event (const std::string & name) const
+    {
+        const auto found = std::ranges::find (event_types, name, &Event_Type::name);
+        return found != event_types.end () ? &*found : nullptr;
     }
 
     const Type_Registry::Component_Type * Type_Registry::find_component (const std::string & name) const
@@ -342,14 +412,60 @@ namespace engine
         return found != component_types.end () ? &*found : nullptr;
     }
 
+    void Type_Registry::set_script_files (std::string extension, std::function< std::unique_ptr< Script > (const std::string &) > make,
+                                          std::function< void (Script &, Archive &) > visit, std::function< std::string (const std::string &) > find)
+    {
+        script_files = { std::move(extension), std::move(make), std::move(visit), std::move(find) };
+        file_types.clear ();
+    }
+
+    const Type_Registry::Script_Type & Type_Registry::file_script (const std::string & file) const
+    {
+        if (const auto found = file_types.find (file); found != file_types.end ()) return found->second;
+
+        return file_types.emplace (file, Script_Type
+        {
+            file, typeid(Script),
+            [make = script_files.make, file] () { return make (file); },
+            script_files.visit
+        })
+        .first->second;
+    }
+
+    const Type_Registry::Script_Type & Type_Registry::kept_script (const std::string & name) const
+    {
+        if (const auto found = kept_types.find (name); found != kept_types.end ()) return found->second;
+
+        return kept_types.emplace (name, Script_Type
+        {
+            name, typeid(Kept_Script),
+            [name] () -> std::unique_ptr< Script > { return std::make_unique< Kept_Script >(name); },
+            [] (Script & script, Archive & archive) { archive.keep (static_cast< Kept_Script & >(script).fields); }
+        })
+        .first->second;
+    }
+
     const Type_Registry::Script_Type * Type_Registry::find_script (const std::string & name) const
     {
         const auto found = std::ranges::find (script_types, name, &Script_Type::name);
-        return found != script_types.end () ? &*found : nullptr;
+
+        if (found != script_types.end ()) return &*found;
+
+        if (script_files.extension.empty () || !name.ends_with (script_files.extension)) return nullptr;
+
+        return &file_script (script_files.find ? script_files.find (name) : name);
     }
 
     const Type_Registry::Script_Type * Type_Registry::find_script (const Script & script) const
     {
+        if (const auto * kept = dynamic_cast< const Kept_Script * >(&script)) return &kept_script (kept->name);
+
+        // All the files are of one class of C++: the file says which one it is.
+        if (const std::string & file = script.get_file (); !file.empty ())
+        {
+            return script_files.extension.empty () ? nullptr : &file_script (file);
+        }
+
         const auto found = std::ranges::find (script_types, std::type_index(typeid(script)), &Script_Type::type);
         return found != script_types.end () ? &*found : nullptr;
     }

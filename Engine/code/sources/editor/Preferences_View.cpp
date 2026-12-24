@@ -38,6 +38,7 @@ namespace engine
             { "Your theme",    "Make one of your own. It is seen while you do it",  Icon::palette, Tint::pink   },
             { "Keys",          "Click the keys of anything to change them",         Icon::button,  Tint::yellow },
             { "Layouts",       "Where the windows are",                             Icon::layout,  Tint::violet },
+            { "Code editor",   "The program that opens scripts and shaders",        Icon::script,  Tint::red    },
         };
 
         bool matches (std::string_view filter, std::string_view text) { return filter.empty () || fuzzy_match (filter, text).has_value (); }
@@ -260,7 +261,8 @@ namespace engine
             else if (page == Page::appearance) draw_appearance ();
             else if (page == Page::theme)      draw_theme      ();
             else if (page == Page::keys)       draw_keys       ();
-            else                               draw_layouts    ();
+            else if (page == Page::layouts)    draw_layouts    ();
+            else                               draw_code       ();
 
             ImGui::EndChild ();
 
@@ -1067,6 +1069,49 @@ namespace engine
         draw_theme_cards (filter);
         draw_own_layouts (filter);
         draw_key_rows    (filter);
+        draw_code_editor (filter);
+    }
+
+    // ------------------------------------------------------------------------
+    // Code editor
+
+    void Preferences_View::draw_code ()
+    {
+        ui::hint (pages[std::size_t(Page::code)].help);
+        section  ("Program");
+        draw_code_editor ({});
+    }
+
+    void Preferences_View::draw_code_editor (std::string_view filter)
+    {
+        if (!matches (filter, "Code editor")) return;
+
+        Preferences & preferences = workspace.get_preferences ();
+
+        ui::property ("Code editor", 20.f);
+
+        if (ui::edit_text ("##code_editor", preferences.code_editor, "Automatic")) workspace.change_preferences ();
+
+        if (ui::big_button ("Browse...", Icon::folder, Tint::teal))
+        {
+            if (const auto chosen = platform::pick_file_to_open ("Choose a code editor", "Programs", ".exe"))
+            {
+                preferences.code_editor = platform::to_utf8 (*chosen);
+                workspace.change_preferences ();
+            }
+        }
+
+        ImGui::SameLine ();
+
+        if (ui::big_button ("Automatic", Icon::undo, Tint::violet) && !preferences.code_editor.empty ())
+        {
+            preferences.code_editor.clear ();
+            workspace.change_preferences ();
+        }
+
+        ImGui::Dummy ({ 0.f, ui::em () * 0.4f });
+        ui::hint ("Automatic is Visual Studio Code if it is installed, or the notepad. Visual Studio Code also opens the folder of the project.");
+        ui::hint ("A double click on a script or a shader opens it, and so does a message of the console that names its line.");
     }
 
 }

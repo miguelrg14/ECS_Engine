@@ -129,6 +129,18 @@ namespace engine
                 ImGui::TextUnformatted (entry.text.c_str ());
                 ImGui::PopStyleColor ();
 
+                // A message with a file and a line takes to them.
+                if (const auto place = ImGui::IsItemHovered () ? find_code_place (entry.text) : std::nullopt)
+                {
+                    const ImVec2 from = ImGui::GetItemRectMin (), to = ImGui::GetItemRectMax ();
+
+                    ImGui::GetWindowDrawList ()->AddLine ({ from.x, to.y }, to, ImGui::GetColorU32 (color), ui::px (1.f));
+                    ImGui::SetMouseCursor (ImGuiMouseCursor_Hand);
+                    ImGui::SetTooltip     ("Click to open %s at line %d", place->file.c_str (), place->line);
+
+                    if (ImGui::IsItemClicked () && open_place) open_place (*place);
+                }
+
                 if (entry.count > 1) { ImGui::SameLine (); ImGui::TextDisabled ("x%u", entry.count); }
             }
 

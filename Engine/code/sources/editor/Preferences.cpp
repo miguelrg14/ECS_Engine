@@ -36,6 +36,7 @@ namespace engine
             { "corners",         corners         },
             { "spacing",         spacing         },
             { "less_motion",     less_motion     },
+            { "code_editor",     code_editor     },
             { "saw_first_steps", saw_first_steps },
             { "first_steps",     first_steps     },
             { "recent_projects", recent_projects },
@@ -43,6 +44,7 @@ namespace engine
             { "favourite_folders",    favourite_folders    },
             { "asset_sort",           asset_sort           },
             { "asset_sort_backwards", asset_sort_backwards },
+            { "asset_column",         asset_column         },
         };
 
         return file.dump (4, ' ', false, nlohmann::json::error_handler_t::replace);
@@ -61,6 +63,7 @@ namespace engine
         read (file, "corners",         preferences.corners);
         read (file, "spacing",         preferences.spacing);
         read (file, "less_motion",     preferences.less_motion);
+        read (file, "code_editor",     preferences.code_editor);
         read (file, "saw_first_steps", preferences.saw_first_steps);
         read (file, "first_steps",     preferences.first_steps);
         read (file, "recent_projects", preferences.recent_projects);
@@ -68,6 +71,9 @@ namespace engine
         read (file, "favourite_folders",    preferences.favourite_folders);
         read (file, "asset_sort",           preferences.asset_sort);
         read (file, "asset_sort_backwards", preferences.asset_sort_backwards);
+        read (file, "asset_column",         preferences.asset_column);
+
+        if (preferences.asset_column != "types") preferences.asset_column = "folders";
 
         preferences.scale   = std::clamp (preferences.scale,   0.7f, 2.f);
         preferences.corners = std::clamp (preferences.corners, 0.f,  1.6f);

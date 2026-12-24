@@ -811,7 +811,11 @@ namespace engine
 
             bool more = false;
 
-            if (ui::begin_card (to_label (name).c_str (), Icon::script, look_of_script (name).tint, &more, is_different))
+            // A script that is a file is called like it: "scripts/door.lua" is Door.
+            const bool        is_file = asset_type_of (name) == Asset_Type::script;
+            const std::string label   = to_label (is_file ? Asset{ name, Asset_Type::script }.get_name () : name);
+
+            if (ui::begin_card (label.c_str (), Icon::script, look_of_script (name).tint, &more, is_different))
             {
                 if (type)
                 {

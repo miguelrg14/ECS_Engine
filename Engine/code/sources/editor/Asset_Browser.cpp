@@ -34,7 +34,8 @@ namespace engine
     {
 
         constexpr Asset_Type listed_types[] { Asset_Type::model, Asset_Type::material, Asset_Type::texture, Asset_Type::prefab,
-                                              Asset_Type::scene, Asset_Type::sound,    Asset_Type::font,    Asset_Type::shader };
+                                              Asset_Type::scene, Asset_Type::sound,    Asset_Type::font,    Asset_Type::shader,
+                                              Asset_Type::script };
 
         ImTextureRef picture_of (std::uint32_t texture) { return ImTextureRef(ImTextureID(texture)); }
 
@@ -55,6 +56,8 @@ namespace engine
 
             ui::draw_icon (list, icon, { left + ui::em () * 0.4f, corner.y + ui::em () * 0.33f }, ui::em () * 1.1f, ui::color (tint));
 
+            if (ImGui::IsItemHovered () && left + ui::em () * 1.9f + ImGui::CalcTextSize (name.c_str ()).x > corner.x + width) ImGui::SetTooltip ("%s", name.c_str ());
+
             list.PushClipRect (corner, { corner.x + width, corner.y + height }, true);
             list.AddText      ({ left + ui::em () * 1.9f, text_y }, ui::color (ui::theme ().text), name.c_str ());
             list.PopClipRect  ();
@@ -62,7 +65,10 @@ namespace engine
             if (count < 0) return pressed;
 
             const std::string number = std::to_string (count);
-            list.AddText ({ corner.x + width - ImGui::CalcTextSize (number.c_str ()).x - ui::em () * 0.4f, text_y }, ui::color (ui::theme ().dim), number.c_str ());
+            const float at = corner.x + width - ImGui::CalcTextSize (number.c_str ()).x - ui::em () * 0.4f;
+
+            // In a narrow column the name matters more than the number.
+            if (at >= left + ui::em () * 2.4f + ImGui::CalcTextSize (name.c_str ()).x) list.AddText ({ at, text_y }, ui::color (ui::theme ().dim), number.c_str ());
 
             return pressed;
         }
@@ -208,7 +214,10 @@ namespace engine
         scan        ();
         handle_keys ();
 
-        ImGui::BeginChild ("left", { ui::em () * 9.4f, 0.f }, ImGuiChildFlags_NavFlattened);
+        // In a narrow window the column gives room to the files.
+        const float column = std::clamp (ImGui::GetContentRegionAvail ().x * 0.3f, ui::em () * 5.f, ui::em () * 9.4f);
+
+        ImGui::BeginChild ("left", { column, 0.f }, ImGuiChildFlags_NavFlattened);
         draw_left ();
         ImGui::EndChild ();
 
@@ -301,8 +310,70 @@ namespace engine
 
     void Asset_Browser::draw_left ()
     {
+        static constexpr ui::Segment segments[] { { "Folders", Icon::folder, Tint::yellow }, { "Types", Icon::tag, Tint::violet } };
+
+        Preferences & preferences = workspace.get_preferences ();
+
+        int chosen_column = preferences.asset_column == "types" ? 1 : 0;
+
+        if (ui::segmented ("column", chosen_column, segments, 2))
+        {
+            preferences.asset_column = chosen_column ? "types" : "folders";
+            workspace.change_preferences ();
+        }
+
+        ImGui::Spacing ();
+
+        // Each one keeps its own scroll, and the buttons stay where they are.
+        ImGui::BeginChild (chosen_column ? "types" : "folders", { 0.f, 0.f }, ImGuiChildFlags_NavFlattened);
         ImGui::PushStyleVar (ImGuiStyleVar_ItemSpacing, { 0.f, 2.f });
 
+        if (chosen_column) draw_types ();
+        else               draw_folders ();
+
+        ImGui::PopStyleVar ();
+
+        if (ImGui::BeginPopupContextWindow ("space", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
+        {
+            draw_folder_menu (folder (), true);
+            ImGui::EndPopup ();
+        }
+
+        ImGui::EndChild ();
+    }
+
+    std::ptrdiff_t Asset_Browser::files_of_type (Asset_Type type) const
+    {
+        if (type == Asset_Type::material) return std::ptrdiff_t(material_list.size ());
+
+        return std::ranges::count_if (entries, [type] (const Asset_Entry & entry) { return !entry.is_folder && entry.type == type; });
+    }
+
+    void Asset_Browser::show_type (std::optional< Asset_Type > type)
+    {
+        history.visit (std::string{});
+        shown      = type;
+        everything = !type;
+        folder_changed ();
+    }
+
+    void Asset_Browser::draw_types ()
+    {
+        std::ptrdiff_t usable = 0;
+        for (const Asset_Type type : listed_types) usable += files_of_type (type);
+
+        if (row (Icon::assets, Tint::orange, "Everything", usable, everything && !shown)) show_type (std::nullopt);
+
+        for (const Asset_Type type : listed_types)
+        {
+            const Look look = look_of (type);
+
+            if (row (look.icon, look.tint, plural (type), files_of_type (type), shown == type)) show_type (type);
+        }
+    }
+
+    void Asset_Browser::draw_folders ()
+    {
         const auto menu = [this] (const std::string & path)
         {
             if (!ImGui::BeginPopupContextItem ("menu")) return;
@@ -310,6 +381,19 @@ namespace engine
             draw_folder_menu (path);
             ImGui::EndPopup ();
         };
+
+        // A type that was chosen goes on: what is being seen is not a folder. A folder takes it away.
+
+        if (shown || everything)
+        {
+            const Look        look = shown ? look_of (*shown) : Look{ Icon::assets, Tint::orange };
+            const std::string name = shown ? "Only " + to_small (plural (*shown)) : "Every file";
+
+            if (row (look.icon, look.tint, name, -1, true)) go (folder ());
+            if (ImGui::IsItemHovered ()) ImGui::SetTooltip ("%s, of all the folders.\nClick to see the folders again.", name.c_str ());
+
+            ImGui::Separator ();
+        }
 
         // Favourite folders.
 
@@ -339,54 +423,15 @@ namespace engine
             }
 
             ImGui::PopID ();
+
+            heading ("All");
         }
 
-        // Types, in a flat list.
-
-        heading ("Types");
-
-        const auto count = [this] (Asset_Type type)
-        {
-            if (type == Asset_Type::material) return std::ptrdiff_t(material_list.size ());
-
-            return std::ranges::count_if (entries, [type] (const Asset_Entry & entry) { return !entry.is_folder && entry.type == type; });
-        };
-
-        std::ptrdiff_t usable = 0;
-        for (const Asset_Type type : listed_types) usable += count (type);
-
-        const auto show_type = [this] (std::optional< Asset_Type > type)
-        {
-            history.visit (std::string{});
-            shown      = type;
-            everything = !type;
-            folder_changed ();
-        };
-
-        if (row (Icon::assets, Tint::orange, "Everything", usable, everything && !shown)) show_type (std::nullopt);
-
-        for (const Asset_Type type : listed_types)
-        {
-            const Look look = look_of (type);
-
-            if (row (look.icon, look.tint, plural (type), count (type), shown == type)) show_type (type);
-        }
-
-        // Folders.
-
-        heading ("Folders");
         ImGui::PushID ("folders");
 
-        // With a type, a folder narrows the list; else it is opened.
-        const auto open_folder = [this] (const std::string & path)
-        {
-            if (shown && *shown != Asset_Type::material) { history.visit (path); folder_changed (); }
-            else go (path);
-        };
+        const bool marks = !is_flat ();
 
-        const bool marks = !everything && (!shown || *shown != Asset_Type::material);
-
-        if (row (Icon::folder, Tint::yellow, "assets", -1, marks && folder ().empty ())) open_folder ("");
+        if (row (Icon::folder, Tint::yellow, "assets", -1, marks && folder ().empty ())) go ("");
         menu           ("");
         drop_on_folder ("");
 
@@ -398,7 +443,7 @@ namespace engine
 
             const float depth = 1.f + float(std::ranges::count (entry.path, '/'));
 
-            if (row (Icon::folder, Tint::yellow, file_of (entry.path), -1, marks && folder () == entry.path, depth * ui::em () * 0.7f)) open_folder (entry.path);
+            if (row (Icon::folder, Tint::yellow, file_of (entry.path), -1, marks && folder () == entry.path, depth * ui::em () * 0.7f)) go (entry.path);
 
             offer_folder   (entry.path);
             menu           (entry.path);
@@ -407,14 +452,7 @@ namespace engine
             ImGui::PopID ();
         }
 
-        ImGui::PopID       ();
-        ImGui::PopStyleVar ();
-
-        if (ImGui::BeginPopupContextWindow ("space", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
-        {
-            draw_folder_menu (folder (), true);
-            ImGui::EndPopup ();
-        }
+        ImGui::PopID ();
     }
 
     void Asset_Browser::draw_path (float width)
@@ -872,6 +910,9 @@ namespace engine
 
             case Asset_Type::material: workspace.show_material (asset.path); break;
 
+            case Asset_Type::shader:
+            case Asset_Type::script: workspace.edit_code (get_root () + asset.path); break;
+
             default: break;
         }
     }
@@ -955,7 +996,11 @@ namespace engine
                 case Asset_Type::prefab: if (ui::big_button ("Place in the scene", Icon::plus, look.tint, { -1.f, ui::em () * 2.2f })) activate (asset); break;
                 case Asset_Type::scene:  if (ui::big_button ("Open",               Icon::play, look.tint, { -1.f, ui::em () * 2.2f })) activate (asset); break;
 
-                case Asset_Type::shader: ui::hint ("It is loaded again by itself when the file changes."); break;
+                case Asset_Type::shader:
+                case Asset_Type::script:
+                    if (ui::big_button ("Edit code", Icon::pencil, look.tint, { -1.f, ui::em () * 2.2f })) activate (asset);
+                    if (asset.type == Asset_Type::shader) ui::hint ("It is loaded again by itself when the file changes.");
+                    break;
 
                 default: break;
             }

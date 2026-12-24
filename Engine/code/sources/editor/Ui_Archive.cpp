@@ -51,6 +51,18 @@ namespace engine
     void Ui_Archive::field (const char * name, glm::vec3   & value) { ui::edit       (to_label (name).c_str (), value); }
     void Ui_Archive::color (const char * name, glm::vec3   & value) { ui::edit_color (to_label (name).c_str (), value); }
 
+    void Ui_Archive::range (const char * name, float & value, float min, float max) { ui::slider (to_label (name).c_str (), value, min, max); }
+
+    void Ui_Archive::asset (const char * name, std::string & path, Asset_Type type)
+    {
+        if (!resources) { ui::edit (to_label (name).c_str (), path); return; }
+
+        // The materials are not files: their names are in a library.
+        choose (name, type, path, type == Asset_Type::material ? resources->material_names () : std::vector< std::string >{});
+    }
+
+    void Ui_Archive::keep (Kept_Fields & ) { ui::hint ("This script is not available. Its values are kept as they are."); }
+
     void Ui_Archive::choice (const char * name, int & value, const std::vector< const char * > & names)
     {
         // "sphere" in the files, "Sphere" here.

@@ -96,6 +96,7 @@
     <ClInclude Include="..\code\headers\core\Color.hpp" />
     <ClInclude Include="..\code\headers\core\Curve.hpp" />
     <ClInclude Include="..\code\headers\core\Gradient.hpp" />
+    <ClInclude Include="..\code\headers\core\Code_Place.hpp" />
     <ClInclude Include="..\code\headers\ecs\Component_Pool.hpp" />
     <ClInclude Include="..\code\headers\ecs\Entity.hpp" />
     <ClInclude Include="..\code\headers\ecs\Registry.hpp" />
@@ -194,6 +195,7 @@
     <ClInclude Include="..\code\headers\ui\Ui_Renderer.hpp" />
     <ClInclude Include="..\code\sources\systems\Character_Mover.hpp" />
     <ClInclude Include="..\code\sources\systems\Physics_Shapes.hpp" />
+    <ClInclude Include="..\code\sources\scripting\Kept_Script.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp" />
@@ -213,6 +215,7 @@
     <ClCompile Include="..\code\sources\core\Color.cpp" />
     <ClCompile Include="..\code\sources\core\Curve.cpp" />
     <ClCompile Include="..\code\sources\core\Gradient.cpp" />
+    <ClCompile Include="..\code\sources\core\Code_Place.cpp" />
     <ClCompile Include="..\code\sources\ecs\Registry.cpp" />
     <ClCompile Include="..\code\sources\renderer\Camera.cpp" />
     <ClCompile Include="..\code\sources\renderer\Mesh.cpp" />
@@ -348,6 +351,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\libraries\bullet\project\Bullet.vcxproj">
       <Project>{4C0E1B52-7D5B-4B0E-9C53-2E6B8E0D9A31}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\..\libraries\lua\project\Lua.vcxproj">
+      <Project>{8A2F4C61-3D97-4E58-B1A0-7C6E2D5F9B44}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

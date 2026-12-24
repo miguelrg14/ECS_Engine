@@ -20,6 +20,12 @@ namespace engine
         }
     }
 
+    const std::string & Script::get_file () const
+    {
+        static const std::string none;
+        return none;
+    }
+
     Physics_System * Script::physics () const { return owner ? owner->physics : nullptr; }
 
     Entity Script::spawn (const std::string & prefab) const

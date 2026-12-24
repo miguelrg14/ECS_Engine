@@ -216,6 +216,9 @@
     <ClInclude Include="..\code\headers\core\Gradient.hpp">
       <Filter>code\headers\core</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\core\Code_Place.hpp">
+      <Filter>code\headers\core</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\ecs\Component_Pool.hpp">
       <Filter>code\headers\ecs</Filter>
     </ClInclude>
@@ -510,6 +513,9 @@
     <ClInclude Include="..\code\sources\systems\Physics_Shapes.hpp">
       <Filter>code\sources\systems</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\sources\scripting\Kept_Script.hpp">
+      <Filter>code\sources\scripting</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp">
@@ -561,6 +567,9 @@
       <Filter>code\sources\core</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\core\Gradient.cpp">
+      <Filter>code\sources\core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\core\Code_Place.cpp">
       <Filter>code\sources\core</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\ecs\Registry.cpp">

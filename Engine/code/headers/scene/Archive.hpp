@@ -16,6 +16,7 @@
 namespace engine
 {
 
+    enum class Asset_Type;
     enum class Texture_Use;
 
     class Curve;
@@ -28,6 +29,13 @@ namespace engine
     struct Material;
     struct Model;
     struct Sound;
+
+    /// The fields of a script that cannot be read, kept as they were to be written back.
+    struct Kept_Fields
+    {
+        std::string           json = "{}";              // an entity is { "entity": its place in links }
+        std::vector< Entity > links;
+    };
 
     /// Visits the fields of a component or a script. Each type describes itself once:
     ///
@@ -77,6 +85,18 @@ namespace engine
 
         /// Like `field` for a vec3, with the hint that it is a colour.
         virtual void color  (const char * name, glm::vec3 & value) { field (name, value); }
+
+        /// Like `field` for a float, with the limits that an editor keeps to.
+        virtual void range (const char * name, float & value, float /*min*/, float /*max*/) { field (name, value); }
+
+        /// The path of a file of the assets, or the name of a material.
+        virtual void asset (const char * name, std::string & path, Asset_Type /*type*/) { field (name, path); }
+
+        /// Like `entity`, but a file says by itself that it is one: who reads it may not know the script.
+        virtual void link (const char * name, Entity & value) { entity (name, value); }
+
+        /// All the fields of a script that nobody can describe. Only the archives of files and the editor care.
+        virtual void keep (Kept_Fields & /*fields*/) {}
 
         /// Fields that files had before. Only a reader looks for them. True if it was there.
         virtual bool old_field (const char * , float     & ) { return false; }

@@ -65,6 +65,9 @@ namespace engine
         void entity (const char * name, Entity & value) override;
         void color  (const char * name, glm::vec3 & value) override;
         void choice (const char * name, int & value, const std::vector< const char * > & names) override;
+        void range  (const char * name, float & value, float min, float max) override;
+        void asset  (const char * name, std::string & path, Asset_Type type) override;
+        void keep   (Kept_Fields & fields) override;
 
     private:
 

@@ -62,6 +62,9 @@ namespace engine
         void field  (const char * name, std::shared_ptr< Font     > & value) override;
         void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) override;
         void entity (const char * name, Entity & value) override;
+        void asset  (const char * name, std::string & path, Asset_Type type) override;
+        void link   (const char * name, Entity & value) override;
+        void keep   (Kept_Fields & fields) override;
     };
 
     /// Compares the visited fields with what Json_Writer wrote, without making another object: in a big
@@ -99,6 +102,9 @@ namespace engine
         void field  (const char * name, std::shared_ptr< Font     > & value) override;
         void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) override;
         void entity (const char * name, Entity & value) override;
+        void asset  (const char * name, std::string & path, Asset_Type type) override;
+        void link   (const char * name, Entity & value) override;
+        void keep   (Kept_Fields & fields) override;
 
     private:
 
@@ -139,6 +145,9 @@ namespace engine
         void field  (const char * name, std::shared_ptr< Font     > & value) override;
         void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) override;
         void entity (const char * name, Entity & value) override;
+        void asset  (const char * name, std::string & path, Asset_Type type) override;
+        void link   (const char * name, Entity & value) override;
+        void keep   (Kept_Fields & fields) override;
 
         bool old_field (const char * name, float     & value) override;
         bool old_field (const char * name, glm::vec3 & value) override;

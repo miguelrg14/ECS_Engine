@@ -56,7 +56,7 @@ namespace engine
 
         const std::vector< std::string > & added_extensions ()
         {
-            static const std::vector< std::string > list { ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".obj", ".glb", ".gltf", ".wav", ".ttf", ".otf", ".json", ".vert", ".frag" };
+            static const std::vector< std::string > list { ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".obj", ".glb", ".gltf", ".wav", ".ttf", ".otf", ".json", ".vert", ".frag", ".lua" };
             return list;
         }
 
@@ -205,11 +205,13 @@ namespace engine
     {
         const Asset asset { item.path, item.type };
 
-        const char * const action = item.type == Asset_Type::scene ? "Open" : item.type == Asset_Type::sound ? "Play" : item.type == Asset_Type::model || item.type == Asset_Type::prefab ? "Place in the scene" : item.type == Asset_Type::texture ? "Place in the interface" : item.type == Asset_Type::material ? "Edit" : nullptr;
+        const char * const action = item.type == Asset_Type::scene ? "Open" : item.type == Asset_Type::sound ? "Play" : item.type == Asset_Type::model || item.type == Asset_Type::prefab ? "Place in the scene" : item.type == Asset_Type::texture ? "Place in the interface" : item.type == Asset_Type::material ? "Edit" : item.type == Asset_Type::shader || item.type == Asset_Type::script ? "Edit code" : nullptr;
 
         ImGui::TextDisabled ("%s", item.path.c_str ());
 
-        if (action && ui::menu_item (item.is_material () ? Icon::pencil : Icon::play, Tint::green, action)) activate (asset);
+        const bool edits = item.is_material () || item.type == Asset_Type::shader || item.type == Asset_Type::script;
+
+        if (action && ui::menu_item (edits ? Icon::pencil : Icon::play, Tint::green, action)) activate (asset);
         if (ui::menu_item (Icon::inspector, Tint::pink, "Show in the inspector")) { select (asset); workspace.focus (Workspace::Panel::inspector); }
 
         const bool is_material = item.is_material ();

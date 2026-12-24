@@ -3,6 +3,7 @@
 
 #include "Json_Archive.hpp"
 
+#include "editor/Asset_List.hpp"
 #include "resources/Resource_Manager.hpp"
 
 #include <algorithm>
@@ -33,6 +34,39 @@ namespace engine
         glm::vec3 to_vec3 (const Json & json)
         {
             return { json.at (0).get< float >(), json.at (1).get< float >(), json.at (2).get< float >() };
+        }
+
+        /// A material is not a path: the field says what it is, and renaming a material looks for that.
+        Json asset_to_json (const std::string & path, Asset_Type type)
+        {
+            return type == Asset_Type::material ? Json{ { "material", path } } : Json(path);
+        }
+
+        /// A kept link: an object with only "entity".
+        bool is_link (const Json & json) { return json.is_object () && json.size () == 1 && json.contains ("entity"); }
+
+        /// A copy of the value in which the content of every link is replaced.
+        template< typename Function >
+        Json with_links (const Json & json, const Function & change)
+        {
+            if (is_link (json)) return { { "entity", change (json.at ("entity")) } };
+
+            Json result = json;
+
+            if (result.is_structured ()) for (auto & item : result) item = with_links (item, change);
+
+            return result;
+        }
+
+        /// A kept value as it is written to a file, with the identifiers that the entities have there.
+        Json to_file (const Json & value, const std::vector< Entity > & links, const std::function< int (Entity) > & id_of)
+        {
+            return with_links (value, [&] (const Json & place)
+            {
+                const int id = place.is_number_unsigned () && place.get< std::size_t >() < links.size () && id_of ? id_of (links[place.get< std::size_t >()]) : -1;
+
+                return id >= 0 ? Json(id) : Json(nullptr);
+            });
         }
 
         template< typename T >
@@ -177,6 +211,28 @@ namespace engine
         if (id >= 0) object[name] = id;
     }
 
+    void Json_Writer::asset (const char * name, std::string & path, Asset_Type type) { object[name] = asset_to_json (path, type); }
+
+    void Json_Writer::link (const char * name, Entity & value)
+    {
+        if (only && !only->contains (name)) return;
+
+        const int id = id_of ? id_of (value) : -1;
+
+        if (id >= 0) object[name] = { { "entity", id } };
+    }
+
+    void Json_Writer::keep (Kept_Fields & fields)
+    {
+        const Json all = Json::parse (fields.json);         // named: items () does not keep a temporary alive
+
+        for (const auto & [name, value] : all.items ())
+        {
+            // An identifier is only asked for what is written: asking gives a part of a prefab one.
+            if (!only || only->contains (name)) object[name] = to_file (value, fields.links, id_of);
+        }
+    }
+
     namespace
     {
 
@@ -273,6 +329,27 @@ namespace engine
         if (const Json * other = find (name)) same = *other == id;
     }
 
+    void Json_Comparer::asset (const char * name, std::string & path, Asset_Type type) { if (const Json * other = find (name)) same = *other == asset_to_json (path, type); }
+
+    void Json_Comparer::link (const char * name, Entity & value)
+    {
+        const int id = id_of ? id_of (value) : -1;
+
+        if (id < 0) return;
+
+        if (const Json * other = find (name)) same = *other == Json{ { "entity", id } };
+    }
+
+    void Json_Comparer::keep (Kept_Fields & fields)
+    {
+        const Json all = Json::parse (fields.json);         // named: items () does not keep a temporary alive
+
+        for (const auto & [name, value] : all.items ())
+        {
+            if (const Json * other = find (name.c_str ())) same = *other == to_file (value, fields.links, id_of);
+        }
+    }
+
     Json_Reader::Json_Reader (const Json & given_object, Resource_Manager * given_resources, std::function< Entity (int) > given_entity_of)
     :
         object   (given_object   ),
@@ -364,6 +441,68 @@ namespace engine
     void Json_Reader::entity (const char * name, Entity & value)
     {
         if (entity_of && object.contains (name)) value = object[name].is_null () ? null_entity : entity_of (object[name].get< int >());
+    }
+
+    void Json_Reader::asset (const char * name, std::string & path, Asset_Type type)
+    {
+        if (!object.contains (name)) return;
+
+        const Json & stored = object[name];
+        const bool   is_material = type == Asset_Type::material && stored.is_object () && stored.contains ("material");
+        const Json & text = is_material ? stored["material"] : stored;
+
+        if (text.is_null   ()) path.clear ();
+        if (text.is_string ()) path = text.get< std::string >();
+    }
+
+    void Json_Reader::link (const char * name, Entity & value)
+    {
+        if (!object.contains (name)) return;
+
+        const Json & stored = object[name];
+        const bool   is_known = is_link (stored) && stored["entity"].is_number_integer ();
+
+        value = is_known && entity_of ? entity_of (stored["entity"].get< int >()) : null_entity;
+    }
+
+    void Json_Reader::keep (Kept_Fields & fields)
+    {
+        Json all = Json::parse (fields.json);
+
+        // Only the fields that are there change. A null takes one away: a copy of a prefab says so like that.
+        std::vector< Entity > links;
+
+        const auto place_of = [&links] (Entity entity)
+        {
+            links.push_back (entity);
+            return Json(links.size () - 1);
+        };
+
+        for (auto & [name, value] : all.items ())
+        {
+            if (object.contains (name)) continue;
+
+            value = with_links (value, [&] (const Json & place)
+            {
+                const bool is_known = place.is_number_unsigned () && place.get< std::size_t >() < fields.links.size ();
+                return place_of (is_known ? fields.links[place.get< std::size_t >()] : null_entity);
+            });
+        }
+
+        for (const auto & [name, value] : object.items ())
+        {
+            if (name == "type") continue;
+
+            if (value.is_null ()) { all.erase (name); continue; }
+
+            all[name] = with_links (value, [&] (const Json & id)
+            {
+                return place_of (id.is_number_integer () && entity_of ? entity_of (id.get< int >()) : null_entity);
+            });
+        }
+
+        fields.json  = all.dump ();
+        fields.links = std::move(links);
     }
 
     Json read_json_file (const std::string & path)

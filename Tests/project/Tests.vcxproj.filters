@@ -26,6 +26,9 @@
     <ClCompile Include="..\code\Test_Systems.cpp">
       <Filter>code</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\Test_Lua.cpp">
+      <Filter>code</Filter>
+    </ClCompile>
     <ClCompile Include="..\code\main.cpp">
       <Filter>code</Filter>
     </ClCompile>
@@ -87,6 +90,9 @@
       <Filter>code</Filter>
     </ClCompile>
     <ClCompile Include="..\code\Test_Motion.cpp">
+      <Filter>code</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\Test_Script_Files.cpp">
       <Filter>code</Filter>
     </ClCompile>
   </ItemGroup>

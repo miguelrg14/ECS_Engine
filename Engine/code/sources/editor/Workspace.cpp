@@ -142,7 +142,10 @@ namespace engine
         stats_view     = std::make_unique< Stats_View     >(services);
         asset_browser  = std::make_unique< Asset_Browser  >(services, *this, *thumbnails);
         inspector_view = std::make_unique< Inspector_View >(services, *asset_browser, *thumbnails);
-        console_view   = std::make_unique< Console_View   >(services.console, services.log);
+        console_view   = std::make_unique< Console_View   >(services.console, services.log, [this] (const Code_Place & place)
+        {
+            edit_code (services.resources.get_root () + place.file, place.line);
+        });
         profiler_view  = std::make_unique< Profiler_View  >();
         project_view   = std::make_unique< Project_View   >(services, *this);
         palette        = std::make_unique< Palette_View   >(services, *this);
@@ -616,8 +619,26 @@ namespace engine
             case Asset_Type::prefab:
             case Asset_Type::model:
             case Asset_Type::texture:
-            case Asset_Type::material: asset_browser->activate (asset); break;
+            case Asset_Type::material:
+            case Asset_Type::shader:
+            case Asset_Type::script:   asset_browser->activate (asset); break;
             default:                  show_asset (asset);             break;
+        }
+    }
+
+    void Workspace::edit_code (const std::string & file, int line)
+    {
+        const std::filesystem::path path = platform::from_utf8 (file);
+        std::error_code             error;
+
+        // The folder of the project is the one above the assets, which are given relative to it: "assets/".
+        const std::filesystem::path project = std::filesystem::absolute (platform::from_utf8 (services.resources.get_root ()), error).parent_path ().parent_path ();
+
+        if (!std::filesystem::exists (path, error)) { log_warning ("Editor: there is no %s", file.c_str ()); return; }
+
+        if (!platform::open_code (preferences.code_editor, path, line, project))
+        {
+            log_error ("Editor: the code editor could not start. Choose a program (.exe) in Preferences > Code editor");
         }
     }
 

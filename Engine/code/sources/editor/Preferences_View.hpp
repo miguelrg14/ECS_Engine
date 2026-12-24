@@ -25,7 +25,7 @@ namespace engine
     {
     public:
 
-        enum class Page { appearance, theme, keys, layouts, count };
+        enum class Page { appearance, theme, keys, layouts, code, count };
 
     private:
 
@@ -80,6 +80,7 @@ namespace engine
         void draw_theme      ();
         void draw_keys       ();
         void draw_layouts    ();
+        void draw_code       ();
         void draw_search     ();
         void draw_capture    ();
 
@@ -87,6 +88,7 @@ namespace engine
         void draw_shape       (std::string_view filter);
         void draw_key_rows    (std::string_view filter);
         void draw_own_layouts (std::string_view filter);
+        void draw_code_editor (std::string_view filter);
 
         void start_draft   ();
         void change_draft  (const Theme & theme);

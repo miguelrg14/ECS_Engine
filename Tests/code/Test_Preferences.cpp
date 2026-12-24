@@ -283,3 +283,15 @@ TEST (old_preferences_have_not_seen_the_first_steps)
     CHECK (!read.saw_first_steps);
     CHECK ( read.first_steps.empty ());
 }
+
+TEST (preferences_keep_what_the_column_of_the_assets_shows)
+{
+    Preferences preferences;
+
+    CHECK (preferences.asset_column == "folders");
+
+    preferences.asset_column = "types";
+
+    CHECK (Preferences::from_text (preferences.to_text ()).asset_column == "types");
+    CHECK (Preferences::from_text (R"({ "asset_column": "both" })").asset_column == "folders");
+}
