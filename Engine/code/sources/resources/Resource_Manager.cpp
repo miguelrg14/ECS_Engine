@@ -5,6 +5,7 @@
 
 #include "../scene/Json_Archive.hpp"
 #include "core/Log.hpp"
+#include "editor/Asset_List.hpp"
 #include "core/Platform.hpp"
 #include "renderer/Model_Loader.hpp"
 #include "ui/Font.hpp"
@@ -228,6 +229,32 @@ namespace engine
         return fonts.emplace (path, Font::from_file (root + path)).first->second;
     }
 
+    std::shared_ptr< Animation_Graph > Resource_Manager::animation (const std::string & path)
+    {
+        if (auto found = animations.find (path); found != animations.end ()) return found->second;
+
+        // Only to another animation: a scene with the same name is not where it went.
+        if (const std::string now = find_file (path); now != path && asset_type_of (now) == Asset_Type::animation) return animation (now);
+
+        auto graph = std::make_shared< Animation_Graph >();
+
+        try
+        {
+            *graph = graph_from_text (read_text_file (root + path));
+
+            log_info ("Resources: animation %s", path.c_str ());
+        }
+        catch (const std::exception & exception)
+        {
+            const std::string why = exception.what ();
+
+            graph->problem = why.starts_with ("Resources:") ? why : "Resources: " + path + " " + why;
+            log_error ("%s", graph->problem.c_str ());
+        }
+
+        return animations.emplace (path, std::move(graph)).first->second;
+    }
+
     std::shared_ptr< Material > Resource_Manager::material (const std::string & name)
     {
         if (auto found = materials.find (name); found != materials.end ()) return found->second;
@@ -255,6 +282,10 @@ namespace engine
         rename_keys (models, from, to);
         rename_keys (sounds, from, to);
         rename_keys (fonts,  from, to);
+        rename_keys (animations, from, to);
+
+        // What the loaded graphs name too, as their files now say.
+        for (auto & [path, graph] : animations) graph->model = follow_move (graph->model, from, to);
 
         file_times.clear ();                        // they are taken again
     }
@@ -413,12 +444,14 @@ namespace engine
     std::string Resource_Manager::name_of (const Model    & model   ) const { return key_of (models,    model   ); }
     std::string Resource_Manager::name_of (const Sound    & sound   ) const { return key_of (sounds,    sound   ); }
     std::string Resource_Manager::name_of (const Font     & font    ) const { return key_of (fonts,     font    ); }
+    std::string Resource_Manager::name_of (const Animation_Graph & graph) const { return key_of (animations, graph); }
     std::string Resource_Manager::name_of (const Material & material) const { return key_of (materials, material); }
 
     std::vector< std::string > Resource_Manager::material_names () const { return sorted_keys (materials); }
     std::vector< std::string > Resource_Manager::model_names    () const { return sorted_keys (models);    }
     std::vector< std::string > Resource_Manager::sound_names    () const { return sorted_keys (sounds);    }
     std::vector< std::string > Resource_Manager::font_names     () const { return sorted_keys (fonts);     }
+    std::vector< std::string > Resource_Manager::animation_names () const { return sorted_keys (animations); }
     std::vector< std::string > Resource_Manager::mesh_names     () const { return sorted_keys (meshes);    }
     std::vector< std::string > Resource_Manager::texture_names  (Texture_Use use) const { return sorted_keys (textures[std::size_t(use)]); }
 
@@ -429,6 +462,7 @@ namespace engine
         models   .clear ();
         sounds   .clear ();
         fonts    .clear ();
+        animations.clear ();
         shaders  .clear ();
         for (auto & cache : textures) cache.clear ();
         meshes   .clear ();

@@ -20,6 +20,9 @@ namespace engine
 
     using Json = nlohmann::ordered_json;            // keeps the fields in the order they are described
 
+    /// The double with the fewest digits that is still the same float: 0.3, not 0.30000001192092896.
+    double shortest (float value);
+
     /// A curve is a list of keys, each one a list: [time, value], with the shape after them if it is not
     /// smooth, and the slopes if it is free. Reading throws if it is not that.
     Json  curve_to_json   (const Curve & curve);
@@ -61,6 +64,7 @@ namespace engine
         void field  (const char * name, std::shared_ptr< Shader   > & value) override;
         void field  (const char * name, std::shared_ptr< Font     > & value) override;
         void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) override;
+        void field  (const char * name, std::shared_ptr< Animation_Graph > & value) override;
         void entity (const char * name, Entity & value) override;
         void asset  (const char * name, std::string & path, Asset_Type type) override;
         void link   (const char * name, Entity & value) override;
@@ -101,6 +105,7 @@ namespace engine
         void field  (const char * name, std::shared_ptr< Shader   > & value) override;
         void field  (const char * name, std::shared_ptr< Font     > & value) override;
         void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) override;
+        void field  (const char * name, std::shared_ptr< Animation_Graph > & value) override;
         void entity (const char * name, Entity & value) override;
         void asset  (const char * name, std::string & path, Asset_Type type) override;
         void link   (const char * name, Entity & value) override;
@@ -144,6 +149,7 @@ namespace engine
         void field  (const char * name, std::shared_ptr< Shader   > & value) override;
         void field  (const char * name, std::shared_ptr< Font     > & value) override;
         void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) override;
+        void field  (const char * name, std::shared_ptr< Animation_Graph > & value) override;
         void entity (const char * name, Entity & value) override;
         void asset  (const char * name, std::string & path, Asset_Type type) override;
         void link   (const char * name, Entity & value) override;

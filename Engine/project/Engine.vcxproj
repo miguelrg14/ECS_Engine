@@ -105,6 +105,7 @@
     <ClInclude Include="..\code\headers\events\Collision_Events.hpp" />
     <ClInclude Include="..\code\headers\events\Event_Bus.hpp" />
     <ClInclude Include="..\code\headers\events\Ui_Events.hpp" />
+    <ClInclude Include="..\code\headers\events\Animation_Events.hpp" />
     <ClInclude Include="..\code\headers\renderer\Camera.hpp" />
     <ClInclude Include="..\code\headers\renderer\Material.hpp" />
     <ClInclude Include="..\code\headers\renderer\Mesh.hpp" />
@@ -168,6 +169,8 @@
     <ClInclude Include="..\code\headers\editor\Toolbar_Fit.hpp" />
     <ClInclude Include="..\code\headers\animation\Model.hpp" />
     <ClInclude Include="..\code\headers\animation\Skeleton.hpp" />
+    <ClInclude Include="..\code\headers\animation\Animation_Graph.hpp" />
+    <ClInclude Include="..\code\headers\animation\Animation_Player.hpp" />
     <ClInclude Include="..\code\headers\audio\Audio.hpp" />
     <ClInclude Include="..\code\headers\audio\Mixer.hpp" />
     <ClInclude Include="..\code\sources\renderer\Screen_Pass.hpp" />
@@ -203,6 +206,7 @@
     <ClInclude Include="..\code\sources\systems\Physics_Shapes.hpp" />
     <ClInclude Include="..\code\sources\scripting\Kept_Script.hpp" />
     <ClInclude Include="..\code\sources\scripting\Lua_State.hpp" />
+    <ClInclude Include="..\code\sources\animation\Graph_Binding.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\code\sources\components\Transform.cpp" />
@@ -340,6 +344,10 @@
     <ClCompile Include="..\code\sources\editor\Script_Help_View.cpp" />
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp" />
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp" />
+    <ClCompile Include="..\code\sources\animation\Animation_Graph.cpp" />
+    <ClCompile Include="..\code\sources\animation\Animation_Player.cpp" />
+    <ClCompile Include="..\code\sources\animation\Graph_Binding.cpp" />
+    <ClCompile Include="..\code\sources\animation\Graph_File.cpp" />
     <ClCompile Include="..\code\sources\audio\Audio.cpp" />
     <ClCompile Include="..\code\sources\audio\Mixer.cpp" />
     <ClCompile Include="..\code\sources\ui\Font.cpp" />

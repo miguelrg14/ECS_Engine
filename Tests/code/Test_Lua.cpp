@@ -3,6 +3,8 @@
 
 #include "Test_Framework.hpp"
 
+#include <animation/Animation_Graph.hpp>
+#include <systems/Animation_System.hpp>
 #include <components.hpp>
 #include <core/Code_Place.hpp>
 #include <core/Input.hpp>
@@ -1543,4 +1545,110 @@ TEST (the_scripts_of_the_demo_run_in_its_scene)
     CHECK (number (walks, "speed") == 2.5);
     CHECK (!opens.is_stopped () && !walks.is_stopped ());
     CHECK (world.log.errors.empty ());
+}
+
+namespace
+{
+
+    /// A fox with its model below, as in the demo: "Fox" has the script and "Fox body" the Animator.
+    struct Animated_World : World
+    {
+        Animation_System animations { registry, events };
+        Entity           fox = named ("Fox"), body = named ("Fox body");
+
+        Animated_World ()
+        {
+            registry.get< Transform >(body).parent = fox;
+
+            auto model = std::make_shared< Model >();
+            model->skeleton.parents      = { -1 };
+            model->skeleton.rest         = Pose (1);
+            model->skeleton.joints       = { 0 };
+            model->skeleton.inverse_bind = { glm::mat4(1.f) };
+            model->clips                 = { { "idle", 1.f, {} }, { "walk", 1.f, {} } };
+
+            auto graph = std::make_shared< Animation_Graph >();
+            graph->parameters = { { "speed" }, { "look", Animation_Graph::Kind::trigger }, { "ready", Animation_Graph::Kind::toggle } };
+            graph->events     = { { "walk", 0.5f, "step" } };
+            graph->layers     = { { .name = "Body", .first = "Rest",
+                                    .states      = { { .name = "Rest", .clips = { { "idle" } } }, { .name = "Move", .clips = { { "walk" } } } },
+                                    .transitions = { { .from = "Rest", .to = "Move", .fade = 0.f, .conditions = { { "speed", Animation_Graph::Test::greater, 1.f } } } } } };
+
+            Animator & animator = registry.add< Animator >(body);
+            animator.model = model;
+            animator.graph = graph;
+        }
+
+        void tick (float delta_time = 0.1f)
+        {
+            frame (delta_time);
+            animations.execute (delta_time);
+            animations.complete ();
+            events.dispatch ();
+        }
+    };
+
+}
+
+TEST (lua_drives_an_animation)
+{
+    Animated_World world;
+
+    world.folder.write ("scripts/drive.lua",
+        "local T = script ()\n"
+        "T.first, T.now, T.read = '', '', ''\n"
+        "function T:on_create ()\n"
+        "  self.first = animation.state (self.entity)\n"
+        "  animation.set (self.entity, 'speed', 3) animation.set (self.entity, 'ready', true) animation.trigger (self.entity, 'look')\n"
+        "  self.read = string.format ('%g %s %s', animation.get (self.entity, 'speed'), animation.get (self.entity, 'ready'), animation.get (self.entity, 'look'))\n"
+        "end\n"
+        "function T:on_update ()\n"
+        "  self.now = animation.state (self.entity, 'Body')\n"
+        "  if time () > 0.55 then animation.play (self.entity, 'Rest', 0) animation.set (self.entity, 'speed', 0) end\n"
+        "end\n");
+
+    Lua_Script & script = world.add (world.fox, "scripts/drive.lua");
+
+    for (int i = 0; i < 3; ++i) world.tick ();
+
+    CHECK (world.log.errors.empty ());
+    CHECK (text (script, "first") == "Rest" && text (script, "now") == "Move");
+    CHECK (text (script, "read") == "3 true true");
+
+    for (int i = 0; i < 6; ++i) { world.lua.advance (0.1f); world.tick (); }
+
+    CHECK (world.registry.get< Animator >(world.body).player.get_state (*world.registry.get< Animator >(world.body).graph) == "Rest");
+}
+
+TEST (lua_hears_the_events_of_a_child)
+{
+    Animated_World world;
+
+    world.folder.write ("scripts/hear.lua",
+        "local T = script ()\n"
+        "T.steps = 0\n"
+        "T.listened = 0\n"
+        "function T:on_create ()\n"
+        "  animation.set (self.entity, 'speed', 3)\n"
+        "  self:on ('animation_event', function (event) if event.name == 'step' and event.state == 'Move' then self.listened = self.listened + 1 end end)\n"
+        "end\n"
+        "function T:on_animation_event (name) if name == 'step' then self.steps = self.steps + 1 end end\n");
+
+    Lua_Script & script = world.add (world.fox, "scripts/hear.lua");
+
+    for (int i = 0; i < 25; ++i) world.tick ();
+
+    CHECK (world.log.errors.empty ());
+    CHECK (number (script, "steps") == 2.0 && number (script, "listened") == 2.0);
+}
+
+TEST (a_wrong_parameter_says_the_ones_there_are)
+{
+    Animated_World world;
+
+    world.folder.write ("scripts/wrong.lua", "local T = script ()\nfunction T:on_create () animation.set (self.entity, 'sped', 1) end\n");
+    world.add (world.fox, "scripts/wrong.lua");
+    world.tick ();
+
+    CHECK (!world.log.errors.empty () && contains (world.log.errors.front (), "the animation of Fox has no parameter 'sped'. It has: speed, look, ready"));
 }

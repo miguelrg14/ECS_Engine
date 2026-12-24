@@ -17,7 +17,7 @@ namespace engine
     /// against what Lua really has.
     struct Script_Help
     {
-        enum class Group { callbacks, object, transform, vectors, rotations, input, world, components, events, time, physics, sound, fields, files, other };
+        enum class Group { callbacks, object, transform, vectors, rotations, input, world, components, events, time, physics, sound, animation, fields, files, other };
 
         Group        group;
         const char * name;              // "find", "input.is_down", "self:after", "object.name", "vec:length"

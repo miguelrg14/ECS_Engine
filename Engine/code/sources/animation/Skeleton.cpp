@@ -12,6 +12,13 @@
 namespace engine
 {
 
+    int find_node (const Skeleton & skeleton, const std::string & name)
+    {
+        const auto found = std::ranges::find (skeleton.names, name);
+
+        return found == skeleton.names.end () ? -1 : int(found - skeleton.names.begin ());
+    }
+
     void sample (const Animation_Clip & clip, float time, Pose & pose)
     {
         for (const Animation_Clip::Track & track : clip.tracks)
@@ -54,10 +61,24 @@ namespace engine
         }
     }
 
-    void compute_bones (const Skeleton & skeleton, const Pose & pose, std::vector< glm::mat4 > & bones)
+    void blend (Pose & pose, const Pose & other, float amount, const std::vector< float > & mask)
     {
-        thread_local std::vector< glm::mat4 > nodes;            // kept to reuse its memory
+        if (mask.empty ()) { blend (pose, other, amount); return; }
 
+        for (std::size_t i = 0; i < std::min ({ pose.size (), other.size (), mask.size () }); ++i)
+        {
+            if (mask[i] <= 0.f) continue;
+
+            const float part = amount * mask[i];
+
+            pose[i].position = glm::mix   (pose[i].position, other[i].position, part);
+            pose[i].scale    = glm::mix   (pose[i].scale,    other[i].scale,    part);
+            pose[i].rotation = glm::slerp (pose[i].rotation, other[i].rotation, part);
+        }
+    }
+
+    void compute_nodes (const Skeleton & skeleton, const Pose & pose, std::vector< glm::mat4 > & nodes)
+    {
         nodes.resize (pose.size ());
 
         for (std::size_t i = 0; i < pose.size (); ++i)
@@ -66,10 +87,21 @@ namespace engine
 
             nodes[i] = skeleton.parents[i] >= 0 ? nodes[std::size_t(skeleton.parents[i])] * local : local;
         }
+    }
 
+    void compute_bones_from (const Skeleton & skeleton, const std::vector< glm::mat4 > & nodes, std::vector< glm::mat4 > & bones)
+    {
         bones.resize (skeleton.joints.size ());
 
         for (std::size_t i = 0; i < bones.size (); ++i) bones[i] = nodes[std::size_t(skeleton.joints[i])] * skeleton.inverse_bind[i];
+    }
+
+    void compute_bones (const Skeleton & skeleton, const Pose & pose, std::vector< glm::mat4 > & bones)
+    {
+        thread_local std::vector< glm::mat4 > nodes;            // kept to reuse its memory
+
+        compute_nodes      (skeleton, pose, nodes);
+        compute_bones_from (skeleton, nodes, bones);
     }
 
 }

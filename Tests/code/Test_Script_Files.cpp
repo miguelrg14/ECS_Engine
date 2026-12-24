@@ -397,6 +397,7 @@ TEST (events_and_state_are_reached_by_name)
         void field  (const char * n, std::shared_ptr< Shader   > &) override { note (n); }
         void field  (const char * n, std::shared_ptr< Font     > &) override { note (n); }
         void field  (const char * n, std::shared_ptr< Texture  > &, Texture_Use) override { note (n); }
+        void field  (const char * n, std::shared_ptr< Animation_Graph > &) override { note (n); }
         void entity (const char * n, Entity & value) override { note (n); value = Entity(n[0]); }
     };
 

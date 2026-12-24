@@ -39,6 +39,7 @@ namespace engine
         {
             { "sound", Asset_Type::sound }, { "prefab",   Asset_Type::prefab   }, { "texture", Asset_Type::texture },
             { "model", Asset_Type::model }, { "material", Asset_Type::material }, { "scene",   Asset_Type::scene   },
+            { "animation", Asset_Type::animation },
         };
 
         /// What can be read of an object after a dot.

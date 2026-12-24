@@ -6,6 +6,7 @@
 #include "../scripting/Kept_Script.hpp"
 
 #include "components.hpp"
+#include "events/Animation_Events.hpp"
 #include "events/Collision_Events.hpp"
 #include "events/Ui_Events.hpp"
 #include "renderer/Material.hpp"
@@ -141,6 +142,7 @@ namespace engine
     static void reflect (Archive & archive, Animator & animator)
     {
         archive.field ("model",        animator.model       );
+        archive.field ("graph",        animator.graph       );
         archive.field ("clip",         animator.clip        );
         archive.field ("speed",        animator.speed       );
         archive.field ("fade_seconds", animator.fade_seconds);
@@ -359,6 +361,13 @@ namespace engine
         archive.field  ("value", event.value);
     }
 
+    static void reflect (Archive & archive, Animation_Event & event)
+    {
+        archive.entity ("entity", event.entity);
+        archive.field  ("name",   event.name);
+        archive.field  ("state",  event.state);
+    }
+
     void register_engine_types (Type_Registry & types)
     {
         types.event< Trigger_Enter   > ("trigger_enter");
@@ -367,6 +376,7 @@ namespace engine
         types.event< Joint_Broken    > ("joint_broken");
         types.event< Ui_Clicked      > ("ui_clicked");
         types.event< Ui_Changed      > ("ui_changed");
+        types.event< Animation_Event > ("animation_event");
 
         types.component< Name             >("Name");
         types.component< Transform        >("Transform");

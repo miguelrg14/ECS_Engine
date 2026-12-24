@@ -141,6 +141,7 @@ namespace engine
             void field (const char * name, std::shared_ptr< Sound    > & value) override { resource (name, value); }
             void field (const char * name, std::shared_ptr< Shader   > & value) override { resource (name, value); }
             void field (const char * name, std::shared_ptr< Font     > & value) override { resource (name, value); }
+            void field (const char * name, std::shared_ptr< Animation_Graph > & value) override { resource (name, value); }
 
             void field (const char * name, std::shared_ptr< Texture > & value, Texture_Use use) override
             {

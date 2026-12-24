@@ -243,6 +243,9 @@
     <ClInclude Include="..\code\headers\events\Ui_Events.hpp">
       <Filter>code\headers\events</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\events\Animation_Events.hpp">
+      <Filter>code\headers\events</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\renderer\Camera.hpp">
       <Filter>code\headers\renderer</Filter>
     </ClInclude>
@@ -432,6 +435,12 @@
     <ClInclude Include="..\code\headers\animation\Skeleton.hpp">
       <Filter>code\headers\animation</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\headers\animation\Animation_Graph.hpp">
+      <Filter>code\headers\animation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\headers\animation\Animation_Player.hpp">
+      <Filter>code\headers\animation</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\audio\Audio.hpp">
       <Filter>code\headers\audio</Filter>
     </ClInclude>
@@ -536,6 +545,9 @@
     </ClInclude>
     <ClInclude Include="..\code\sources\scripting\Lua_State.hpp">
       <Filter>code\sources\scripting</Filter>
+    </ClInclude>
+    <ClInclude Include="..\code\sources\animation\Graph_Binding.hpp">
+      <Filter>code\sources\animation</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -855,6 +867,18 @@
       <Filter>code\sources\animation</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp">
+      <Filter>code\sources\animation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\animation\Animation_Graph.cpp">
+      <Filter>code\sources\animation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\animation\Animation_Player.cpp">
+      <Filter>code\sources\animation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\animation\Graph_Binding.cpp">
+      <Filter>code\sources\animation</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\animation\Graph_File.cpp">
       <Filter>code\sources\animation</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\audio\Audio.cpp">

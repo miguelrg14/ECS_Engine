@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "animation/Animation_Player.hpp"
 #include "animation/Model.hpp"
 
 #include <memory>
@@ -15,10 +16,13 @@ namespace engine
 {
 
     /// Moves the skeleton of the entity's mesh. The Mesh_Renderer has to use the mesh of the
-    /// same model. Change `clip` at any moment: Animation_System fades from the old one.
+    /// same model. With a `graph`, its parameters choose what plays:
+    /// animator.player.set (*animator.graph, "speed", 3.f). Without one it plays `clip`: change it
+    /// at any moment and Animation_System fades from the old one.
     struct Animator
     {
-        std::shared_ptr< Model > model;
+        std::shared_ptr< Model >           model;
+        std::shared_ptr< Animation_Graph > graph;           // null or without layers: plays `clip`
 
         std::string clip;
         float       speed        = 1.f;
@@ -31,6 +35,10 @@ namespace engine
         float                  time          = 0.f;
         float                  previous_time = 0.f;
         float                  fade          = 1.f;         // 1: the new clip only
+
+        Animation_Player                       player;
+        std::shared_ptr< const Graph_Binding > binding;
+        std::vector< Animation_Player::Told >  told;        // events of this frame
 
         std::vector< glm::mat4 > bones;                     // empty until the first update
     };

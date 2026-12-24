@@ -35,7 +35,7 @@ namespace engine
 
         constexpr Asset_Type listed_types[] { Asset_Type::model, Asset_Type::material, Asset_Type::texture, Asset_Type::prefab,
                                               Asset_Type::scene, Asset_Type::sound,    Asset_Type::font,    Asset_Type::shader,
-                                              Asset_Type::script };
+                                              Asset_Type::script, Asset_Type::animation };
 
         ImTextureRef picture_of (std::uint32_t texture) { return ImTextureRef(ImTextureID(texture)); }
 

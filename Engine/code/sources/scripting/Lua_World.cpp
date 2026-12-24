@@ -7,12 +7,14 @@
 #include "Lua_State.hpp"
 
 #include "audio/Audio.hpp"
+#include "components/Animator.hpp"
 #include "components/Name.hpp"
 #include "components/Scene_Tags.hpp"
 #include "components/Transform.hpp"
 #include "core/Collision_Layers.hpp"
 #include "core/Platform.hpp"
 #include "ecs/Registry.hpp"
+#include "events/Animation_Events.hpp"
 #include "events/Collision_Events.hpp"
 #include "events/Ui_Events.hpp"
 #include "resources/Resource_Manager.hpp"
@@ -608,6 +610,150 @@ namespace engine
             return 0;
         }
 
+        // --------------------------------------------------------------------
+        // animation
+
+        /// The object of the first argument, or the first one under it that has an Animator: a
+        /// model is usually a child of what moves it.
+        struct Animated { Animator & animator; std::string name; };
+
+        Animated animated (lua_State * lua)
+        {
+            const Entity entity   = living (lua, 1);
+            Registry   & registry = *playing (lua).registry;
+
+            const Name * const found = registry.try_get< Name >(entity);
+            const std::string  name  = found ? found->value : "the object";
+
+            for (const Entity each : everything_under (registry, entity))
+            {
+                if (Animator * animator = registry.try_get< Animator >(each)) return { *animator, name };
+            }
+
+            throw std::runtime_error (name + " has no Animator, nor anything under it");
+        }
+
+        bool has_graph (const Animator & animator) { return animator.graph && !animator.graph->layers.empty (); }
+
+        /// The graph, for what only works with one.
+        const Animation_Graph & graph_of (const Animated & target)
+        {
+            const auto & graph = target.animator.graph;
+
+            if (graph && !graph->problem.empty ()) throw std::runtime_error ("the animation of " + target.name + " could not be read. " + graph->problem);
+            if (!graph)                            throw std::runtime_error (target.name + " has no animation graph: give one to its Animator");
+
+            return *graph;
+        }
+
+        /// What the player says of a name, with whose it is.
+        template< typename Function >
+        auto of (const Animated & target, Function && function)
+        {
+            try
+            {
+                return function ();
+            }
+            catch (const std::runtime_error & error)
+            {
+                throw std::runtime_error ("the animation of " + target.name + " has " + error.what ());
+            }
+        }
+
+        Animation_Graph::Kind kind_of (const Animation_Graph & graph, const std::string & name)
+        {
+            for (const Animation_Graph::Parameter & parameter : graph.parameters) if (parameter.name == name) return parameter.kind;
+
+            return Animation_Graph::Kind::number;               // the player says that there is none
+        }
+
+        int animation_set (lua_State * lua)
+        {
+            const Animated          target = animated (lua);
+            const std::string       name   = luaL_checkstring (lua, 2);
+            const Animation_Graph & graph  = graph_of (target);
+
+            if (kind_of (graph, name) == Animation_Graph::Kind::trigger) throw std::runtime_error ("'" + name + "' is a trigger: fire it with animation.trigger");
+
+            const float value = lua_isboolean (lua, 3) ? float(lua_toboolean (lua, 3)) : float(luaL_checknumber (lua, 3));
+
+            of (target, [&] { target.animator.player.set (graph, name, value); });
+            return 0;
+        }
+
+        int animation_get (lua_State * lua)
+        {
+            const Animated          target = animated (lua);
+            const std::string       name   = luaL_checkstring (lua, 2);
+            const Animation_Graph & graph  = graph_of (target);
+            const float             value  = of (target, [&] { return target.animator.player.get (graph, name); });
+
+            if (kind_of (graph, name) == Animation_Graph::Kind::number) lua_pushnumber  (lua, value);
+            else                                                        lua_pushboolean (lua, value != 0.f);
+
+            return 1;
+        }
+
+        int animation_trigger (lua_State * lua)
+        {
+            const Animated          target = animated (lua);
+            const std::string       name   = luaL_checkstring (lua, 2);
+            const Animation_Graph & graph  = graph_of (target);
+
+            if (kind_of (graph, name) != Animation_Graph::Kind::trigger) throw std::runtime_error ("'" + name + "' is not a trigger of the animation of " + target.name);
+
+            of (target, [&] { target.animator.player.set (graph, name, 1.f); });
+            return 0;
+        }
+
+        int animation_play (lua_State * lua)
+        {
+            const Animated    target = animated (lua);
+            const std::string state  = luaL_checkstring (lua, 2);
+            Animator        & animator = target.animator;
+
+            if (has_graph (animator))
+            {
+                const float fade = float(luaL_optnumber (lua, 3, 0.2));
+
+                of (target, [&] { animator.player.play (*animator.graph, state, fade); });
+                return 0;
+            }
+
+            if (!animator.model || !animator.model->find_clip (state)) throw std::runtime_error ("the model of " + target.name + " has no clip '" + state + "'");
+
+            animator.clip         = state;
+            animator.fade_seconds = float(luaL_optnumber (lua, 3, animator.fade_seconds));
+            return 0;
+        }
+
+        int animation_state (lua_State * lua)
+        {
+            const Animated target = animated (lua);
+            Animator     & animator = target.animator;
+
+            if (!has_graph (animator)) { lua_pushlstring (lua, animator.clip.data (), animator.clip.size ()); return 1; }
+
+            const auto & layers = animator.graph->layers;
+            std::size_t  layer  = 0;
+
+            if (!lua_isnoneornil (lua, 2))
+            {
+                const std::string wanted = luaL_checkstring (lua, 2);
+
+                while (layer < layers.size () && layers[layer].name != wanted) ++layer;
+
+                if (layer == layers.size ()) throw std::runtime_error ("the animation of " + target.name + " has no layer '" + wanted + "'");
+            }
+
+            // Before the first update: the one it begins with.
+            const std::string & current = animator.player.get_state (*animator.graph, layer);
+            const std::string & name    = current.empty () ? layers[layer].first : current;
+
+            lua_pushlstring (lua, name.data (), name.size ());
+            return 1;
+        }
+
         void set_functions (lua_State * lua, int table, std::initializer_list< std::pair< const char *, lua_CFunction > > functions)
         {
             for (const auto & [name, function] : functions)
@@ -661,6 +807,14 @@ namespace engine
         lua_newtable (lua);
         set_functions (lua, lua_gettop (lua), { { "play", &guarded< sound_play > }, { "play_at", &guarded< sound_play_at > } });
         lua_setfield (lua, globals, "sound");
+
+        lua_newtable (lua);
+        set_functions (lua, lua_gettop (lua),
+        {
+            { "set",  &guarded< animation_set  > }, { "get",   &guarded< animation_get   > }, { "trigger", &guarded< animation_trigger > },
+            { "play", &guarded< animation_play > }, { "state", &guarded< animation_state > },
+        });
+        lua_setfield (lua, globals, "animation");
     }
 
     // ------------------------------------------------------------------------
@@ -780,6 +934,22 @@ namespace engine
 
             call_back (event.a, callback::collision, side (event.b,  1.f));
             call_back (event.b, callback::collision, side (event.a, -1.f));
+        });
+
+        events->subscribe< Animation_Event >([this, living_state] (const Animation_Event & event)
+        {
+            if (living_state.expired ()) return;
+
+            // Also what it hangs from: the script is usually there, and the model below.
+            for (Entity entity = event.entity; registry->valid (entity); )
+            {
+                const Transform * const transform = registry->try_get< Transform >(entity);
+                const Entity            parent    = transform ? transform->parent : null_entity;
+
+                call_back (entity, callback::animation_event, [&event] (lua_State * state) { lua_pushlstring (state, event.name.data (), event.name.size ()); return 1; });
+
+                entity = parent;
+            }
         });
 
         events->subscribe< Ui_Clicked >([this, living_state] (const Ui_Clicked & event)

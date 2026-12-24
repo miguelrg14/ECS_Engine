@@ -15,19 +15,18 @@
 namespace engine
 {
 
+    double shortest (float value)
+    {
+        char text[32];
+        const auto written = std::to_chars (text, text + sizeof(text), value);
+
+        double result = 0.0;
+        std::from_chars (text, written.ptr, result);
+        return result;
+    }
+
     namespace
     {
-
-        /// The double with the fewest digits that is still the same float: 0.3, not 0.30000001192092896.
-        double shortest (float value)
-        {
-            char text[32];
-            const auto written = std::to_chars (text, text + sizeof(text), value);
-
-            double result = 0.0;
-            std::from_chars (text, written.ptr, result);
-            return result;
-        }
 
         Json to_json (const glm::vec3 & v) { return Json::array ({ shortest (v.x), shortest (v.y), shortest (v.z) }); }
 
@@ -202,6 +201,8 @@ namespace engine
     void Json_Writer::field (const char * name, std::shared_ptr< Font     > & value) { write_resource (object, name, value, resources); }
     void Json_Writer::field (const char * name, std::shared_ptr< Texture  > & value, Texture_Use ) { write_resource (object, name, value, resources); }
 
+    void Json_Writer::field (const char * name, std::shared_ptr< Animation_Graph > & value) { write_resource (object, name, value, resources); }
+
     void Json_Writer::entity (const char * name, Entity & value)
     {
         if (only && !only->contains (name)) return;
@@ -320,6 +321,8 @@ namespace engine
     void Json_Comparer::field (const char * name, std::shared_ptr< Font     > & value) { compare_resource (name, value); }
     void Json_Comparer::field (const char * name, std::shared_ptr< Texture  > & value, Texture_Use ) { compare_resource (name, value); }
 
+    void Json_Comparer::field (const char * name, std::shared_ptr< Animation_Graph > & value) { compare_resource (name, value); }
+
     void Json_Comparer::entity (const char * name, Entity & value)
     {
         const int id = id_of ? id_of (value) : -1;
@@ -436,6 +439,11 @@ namespace engine
     void Json_Reader::field (const char * name, std::shared_ptr< Texture > & value, Texture_Use use)
     {
         if (resources && object.contains (name)) value = object[name].is_null () ? nullptr : resources->texture (object[name].get< std::string >(), use);
+    }
+
+    void Json_Reader::field (const char * name, std::shared_ptr< Animation_Graph > & value)
+    {
+        if (resources && object.contains (name)) value = object[name].is_null () ? nullptr : resources->animation (object[name].get< std::string >());
     }
 
     void Json_Reader::entity (const char * name, Entity & value)

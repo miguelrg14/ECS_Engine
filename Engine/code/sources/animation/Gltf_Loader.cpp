@@ -187,6 +187,7 @@ namespace engine
 
             skeleton.parents.push_back (parent);
             skeleton.rest   .push_back (rest);
+            skeleton.names  .push_back (node.name ? node.name : "");
             indices.emplace (&node, index);
 
             for (cgltf_size i = 0; i < node.children_count; ++i) add_node (*node.children[i], index, skeleton, indices);

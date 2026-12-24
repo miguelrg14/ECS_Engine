@@ -278,6 +278,13 @@ namespace engine
         if (choose (name, Asset_Type::texture, current, resources->texture_names (use))) assign (value, current, [&] (const std::string & path) { return resources->texture (path, use); });
     }
 
+    void Ui_Archive::field (const char * name, std::shared_ptr< Animation_Graph > & value)
+    {
+        if (!resources) return;
+        std::string current = value ? resources->name_of (*value) : "";
+        if (choose (name, Asset_Type::animation, current, resources->animation_names ())) assign (value, current, [&] (const std::string & path) { return resources->animation (path); });
+    }
+
     void Ui_Archive::entity (const char * name, Entity & value)
     {
         ui::property  (to_label (name).c_str ());

@@ -742,6 +742,9 @@
             "run_distance": 4.5,
             "walk_speed": 2.2,
             "run_speed": 7.0
+          },
+          {
+            "type": "scripts/fox_steps.lua"
           }
         ]
       }
@@ -765,6 +768,7 @@
         },
         "Animator": {
           "model": "models/Fox.glb",
+          "graph": "animations/fox.json",
           "clip": "Survey",
           "speed": 1.0,
           "fade_seconds": 0.25

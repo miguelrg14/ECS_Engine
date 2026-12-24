@@ -115,6 +115,7 @@ A script has the ones it writes, and both objects are told:
 | `on_collision (other, normal, speed)` | two solids begin to touch; the normal points from the other one to this one |
 | `on_click ()` | its button is clicked |
 | `on_changed (value)` | the player moves its bar |
+| `on_animation_event (name)` | a mark of a clip goes by, on the object or one under it |
 
 ## Time
 
@@ -138,6 +139,20 @@ They go on only while the object exists and the script has no error.
 | `sound.play_at (file, position, volume, pitch)` | from a place |
 
 The options are `{ ignore = object, only_static = true, layers = { "Default" } }`.
+
+## Animation
+
+An animation is a file of `animations/`: states that play clips, arrows with conditions on parameters, layers for parts of the body and events in the clips. The object can be the one with the `Animator` or any above it.
+
+| Written | Does |
+| --- | --- |
+| `animation.set (object, "speed", 3)` | a number or a toggle |
+| `animation.get (object, "speed")` | its value |
+| `animation.trigger (object, "look")` | fires a trigger, which waits half a second for an arrow |
+| `animation.play (object, "Rest", fade)` | goes to a state; without a graph, to a clip |
+| `animation.state (object, "Head")` | the state of a layer; without it, of the first |
+
+`on_animation_event (name)` and `self:on ("animation_event", ...)` (with `entity`, `name` and `state`) hear the events. From C++: `animator.player.set (*animator.graph, "speed", 3.f)`.
 
 ## More files and other scenes
 

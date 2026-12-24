@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Asset_Paths.hpp"
+#include "animation/Animation_Graph.hpp"
 #include "animation/Model.hpp"
 #include "audio/Mixer.hpp"
 #include "core/Job_System.hpp"
@@ -42,6 +43,7 @@ namespace engine
         std::unordered_map< std::string, std::shared_ptr< Model    > > models;
         std::unordered_map< std::string, std::shared_ptr< Sound    > > sounds;
         std::unordered_map< std::string, std::shared_ptr< Font     > > fonts;
+        std::unordered_map< std::string, std::shared_ptr< Animation_Graph > > animations;
 
         /// A texture that is still blank, and its image on the way.
         struct Load
@@ -98,6 +100,10 @@ namespace engine
         /// A TrueType font: "fonts/Title.ttf"
         std::shared_ptr< Font    > font    (const std::string & path);
 
+        /// "animations/fox.json". It never throws: a file that is missing or wrong gives a graph without
+        /// layers that says why in `problem`, so that the scene still opens and keeps the path.
+        std::shared_ptr< Animation_Graph > animation (const std::string & path);
+
         /// A material of the library, or added with add_material. Throws if there is none.
         std::shared_ptr< Material > material (const std::string & name);
 
@@ -124,6 +130,7 @@ namespace engine
         std::string name_of (const Model    & model   ) const;
         std::string name_of (const Sound    & sound   ) const;
         std::string name_of (const Font     & font    ) const;
+        std::string name_of (const Animation_Graph & graph) const;
 
         std::vector< std::string > material_names () const;       // sorted
         std::vector< std::string > mesh_names     () const;
@@ -131,6 +138,7 @@ namespace engine
         std::vector< std::string > sound_names    () const;
         std::vector< std::string > font_names     () const;
         std::vector< std::string > texture_names  (Texture_Use use) const;
+        std::vector< std::string > animation_names () const;
 
         /// Releases every cached asset. Objects still held elsewhere stay alive.
         void clear ();

@@ -229,7 +229,7 @@ namespace engine
 
         const fs::path assets = folder / "assets";
 
-        for (const char * inside : { "models", "prefabs", "scenes", "scripts", "sounds", "textures" }) fs::create_directories (assets / inside);
+        for (const char * inside : { "animations", "models", "prefabs", "scenes", "scripts", "sounds", "textures" }) fs::create_directories (assets / inside);
 
         fs::copy (engine_assets / "shaders", assets / "shaders", fs::copy_options::recursive);
 

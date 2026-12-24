@@ -95,5 +95,8 @@
     <ClCompile Include="..\code\Test_Script_Files.cpp">
       <Filter>code</Filter>
     </ClCompile>
+    <ClCompile Include="..\code\Test_Animation_Graph.cpp">
+      <Filter>code</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

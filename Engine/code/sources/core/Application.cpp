@@ -35,7 +35,7 @@ namespace engine
         input_system    (input, window, kernel),
         script_system   (registry, events, input, &window, &resources),
         movement_system (registry),
-        animation_system(registry),
+        animation_system(registry, events),
         transform_system(registry),
         physics_system  (registry, events, transform_system),
         collision_system(registry, events, transform_system),

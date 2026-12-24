@@ -622,7 +622,7 @@ namespace engine
         state->names.insert ("self.entity");                 // in the table of each object
         state->names.insert ("self.transform");
 
-        for (const char * name : { "math", "string", "table", "utf8", "coroutine", "input", "quat", "physics", "sound" }) share (lua, globals, name);
+        for (const char * name : { "math", "string", "table", "utf8", "coroutine", "input", "quat", "physics", "sound", "animation" }) share (lua, globals, name);
 
         // Texts have their own way to the library, which getmetatable must not give.
         lua_pushliteral  (lua, "");

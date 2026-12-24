@@ -62,6 +62,7 @@ namespace engine
         void field  (const char * name, std::shared_ptr< Shader   > & value) override;
         void field  (const char * name, std::shared_ptr< Font     > & value) override;
         void field  (const char * name, std::shared_ptr< Texture  > & value, Texture_Use use) override;
+        void field  (const char * name, std::shared_ptr< Animation_Graph > & value) override;
         void entity (const char * name, Entity & value) override;
         void color  (const char * name, glm::vec3 & value) override;
         void choice (const char * name, int & value, const std::vector< const char * > & names) override;

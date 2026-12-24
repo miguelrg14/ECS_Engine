@@ -58,7 +58,7 @@ namespace engine
         }
 
         /// The folders whose name says what is inside.
-        bool is_fixed (const std::string & path) { return path == "scenes" || path == "prefabs" || path == "shaders"; }
+        bool is_fixed (const std::string & path) { return path == "scenes" || path == "prefabs" || path == "animations" || path == "shaders"; }
 
         bool is_valid_path (const std::string & path)
         {
@@ -284,7 +284,12 @@ namespace engine
             const Asset_Type type = asset_type_of (old_path);
 
             if (type == Asset_Type::shader || (type == Asset_Type::other && !is_folder)) return "Assets: " + old_path + " has to stay where it is";
-            if (type != asset_type_of (new_path))                                        return std::string("Assets: a ") + (type == Asset_Type::scene ? "scene has to be in scenes/" : "prefab has to be in prefabs/");
+            if (type != asset_type_of (new_path))
+            {
+                return std::string("Assets: ") + (type == Asset_Type::scene     ? "a scene has to be in scenes/"
+                                                : type == Asset_Type::animation ? "an animation has to be in animations/"
+                                                :                                 "a prefab has to be in prefabs/");
+            }
         }
 
         return {};

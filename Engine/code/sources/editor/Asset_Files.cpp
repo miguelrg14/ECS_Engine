@@ -72,7 +72,7 @@ namespace engine
 
             if (extension == ".json")
             {
-                if (type != Asset_Type::scene && type != Asset_Type::prefab) return "scenes only go to scenes/ and prefabs to prefabs/";
+                if (type != Asset_Type::scene && type != Asset_Type::prefab && type != Asset_Type::animation) return "scenes only go to scenes/, prefabs to prefabs/ and animations to animations/";
                 if (!Json::accept (read_all (from)))                         return "it is not a valid JSON file";
                 return {};
             }

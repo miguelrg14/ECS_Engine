@@ -34,7 +34,7 @@ namespace engine
         namespace fs = std::filesystem;
 
         /// The folders whose name says what is inside, and the root.
-        bool is_fixed (const std::string & path) { return path.empty () || path == "scenes" || path == "prefabs" || path == "shaders"; }
+        bool is_fixed (const std::string & path) { return path.empty () || path == "scenes" || path == "prefabs" || path == "animations" || path == "shaders"; }
 
         bool is_at (const std::string & path, const std::string & folder) { return path == folder || path.starts_with (folder + "/"); }
 

@@ -52,6 +52,8 @@ namespace engine
 
             // ---- Objects
 
+            { Group::callbacks, "on_animation_event", "name: string", "", "A mark of a clip went by, on this object or one under it.",
+              "function Fox:on_animation_event (name)\n    if name == \"step\" then sound.play (\"sounds/land.wav\", 0.1) end\nend" },
             { Group::object, "self.entity", nullptr, "Object", "The object that has the script.",
               "log (self.entity.name)" },
             { Group::object, "self.transform", nullptr, "Transform", "Its place, turn and size.",
@@ -217,6 +219,17 @@ namespace engine
 
             // ---- Fields of the inspector
 
+            { Group::animation, "animation.set", "object: Object, parameter: string, value: number|boolean", "", "Changes a number or a toggle of the animation.",
+              "animation.set (self.entity, \"speed\", 3)" },
+            { Group::animation, "animation.get", "object: Object, parameter: string", "number|boolean", "The value of a parameter.",
+              "if animation.get (self.entity, \"speed\") > 4 then log (\"running\") end" },
+            { Group::animation, "animation.trigger", "object: Object, parameter: string", "", "Fires a trigger; it waits half a second for an arrow that uses it.",
+              "animation.trigger (self.entity, \"look\")" },
+            { Group::animation, "animation.play", "object: Object, state: string, fade?: number", "", "Goes to a state; without a graph, to a clip.",
+              "animation.play (self.entity, \"Rest\", 0.3)" },
+            { Group::animation, "animation.state", "object: Object, layer?: string", "string", "The name of the state of a layer; without it, of the first.",
+              "if animation.state (self.entity) == \"Rest\" then log (\"resting\") end" },
+
             { Group::fields, "script", "", "Script", "The table of the file: what is left in it, apart from functions, is a field.",
               "local Door = script ()\nDoor.speed = 2" },
             { Group::fields, "whole", "value?: number", "integer", "A field for a whole number.",
@@ -229,7 +242,7 @@ namespace engine
               "Door.way = choice (\"slide\", \"turn\")" },
             { Group::fields, "object", "", "Object?", "Another object of the scene, chosen in the inspector.",
               "Door.door = object ()" },
-            { Group::fields, "asset", "kind: \"sound\"|\"prefab\"|\"texture\"|\"model\"|\"material\"|\"scene\", path?: string", "string", "A file of the project.",
+            { Group::fields, "asset", "kind: \"sound\"|\"prefab\"|\"texture\"|\"model\"|\"material\"|\"scene\"|\"animation\", path?: string", "string", "A file of the project.",
               "Door.noise = asset (\"sound\", \"sounds/knock.wav\")" },
             { Group::fields, "points", "list?: vec3[]", "vec3[]", "A list of points.",
               "Door.path = points { vec3 (-4, 0, 0), vec3 (4, 0, 0) }" },
@@ -365,6 +378,7 @@ namespace engine
             void field (const char * name, std::shared_ptr< Sound    > & ) override { add (name, "string?"); }
             void field (const char * name, std::shared_ptr< Shader   > & ) override { add (name, "string?"); }
             void field (const char * name, std::shared_ptr< Font     > & ) override { add (name, "string?"); }
+            void field (const char * name, std::shared_ptr< Animation_Graph > & ) override { add (name, "string?"); }
 
             void field (const char * name, std::shared_ptr< Texture > & , Texture_Use) override { add (name, "string?"); }
 
@@ -431,6 +445,7 @@ namespace engine
             { Group::time,       "Time",         "Later, again and again, step by step." },
             { Group::physics,    "Physics",      "Rays, blows and speeds." },
             { Group::sound,      "Sound",        "Files of sound." },
+            { Group::animation,  "Animation",    "The state machine of a character, from its object or one above it." },
             { Group::vectors,    "Vectors",      "vec2 and vec3." },
             { Group::rotations,  "Rotations",    "quat." },
             { Group::files,      "Other files",  "Code shared by scripts." },

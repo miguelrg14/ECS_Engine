@@ -27,6 +27,8 @@ void Companion::on_update (float delta_time)
 
     const float distance = glm::length (to_goal);
 
+    const bool was_moving = moving;
+
     // Starts a bit further than it stops, so it does not hesitate at the limit.
     if      (distance < near_distance)        moving = false;
     else if (distance > near_distance * 1.4f) moving = true;
@@ -48,11 +50,23 @@ void Companion::on_update (float delta_time)
 
     transform.position.y = std::max (transform.position.y - 4.f * delta_time, 0.f);
 
-    if (Animator * animator = registry ().try_get< Animator >(body))
-    {
-        const bool running = speed > (walk_speed + run_speed) * 0.5f;
+    Animator * const animator = registry ().try_get< Animator >(body);
 
-        animator->clip  = speed < 0.3f ? "Survey" : running ? "Run" : "Walk";
-        animator->speed = speed < 0.3f ? 1.f : running ? speed / run_speed * 1.2f : std::max (speed / walk_speed, 0.4f) * 1.3f;
+    if (!animator) return;
+
+    if (animator->graph && !animator->graph->layers.empty ())
+    {
+        // The graph chooses between resting, walking and running; here, only how fast the steps go.
+        animator->player.set (*animator->graph, "speed", speed);
+        animator->speed = speed < walk_speed && speed >= 0.3f ? std::max (speed / walk_speed, 0.4f) : 1.f;
+
+        // It has just arrived: it looks around.
+        if (was_moving && !moving) animator->player.set (*animator->graph, "look", 1.f);
+        return;
     }
+
+    const bool running = speed > (walk_speed + run_speed) * 0.5f;
+
+    animator->clip  = speed < 0.3f ? "Survey" : running ? "Run" : "Walk";
+    animator->speed = speed < 0.3f ? 1.f : running ? speed / run_speed * 1.2f : std::max (speed / walk_speed, 0.4f) * 1.3f;
 }

@@ -49,8 +49,9 @@ namespace engine
         inline constexpr const char * collision     = "on_collision";
         inline constexpr const char * click         = "on_click";
         inline constexpr const char * changed       = "on_changed";
+        inline constexpr const char * animation_event = "on_animation_event";
 
-        inline constexpr const char * all[] { create, update, destroy, reload, trigger_enter, trigger_exit, collision, click, changed };
+        inline constexpr const char * all[] { create, update, destroy, reload, trigger_enter, trigger_exit, collision, click, changed, animation_event };
     }
 
     /// The table of one file and what was found in it.
