@@ -293,6 +293,8 @@ namespace engine
                 }
             }
 
+            note_names (lua, lua_gettop (lua), "vec", ':', state_of (lua).names);
+
             lua_pushcclosure (lua, index, 1);
             lua_setfield     (lua, -2, "__index");
 

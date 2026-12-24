@@ -181,7 +181,7 @@ namespace engine
 
             ImGui::PushID (i);
 
-            ui::icon_text  (is_done ? Icon::save : info.icon, is_done ? Tint::green : info.tint, info.name);
+            ui::icon_text  (is_done ? Icon::check : info.icon, is_done ? Tint::green : info.tint, info.name);
 
             if (button > 0.f)
             {

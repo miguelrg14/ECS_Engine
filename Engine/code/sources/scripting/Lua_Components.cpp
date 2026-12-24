@@ -547,18 +547,28 @@ namespace engine
 
     // ------------------------------------------------------------------------
 
-    int object_method (lua_State * lua)
+    namespace
     {
-        constexpr std::pair< const char *, lua_CFunction > methods[]
+
+        constexpr std::pair< const char *, lua_CFunction > object_methods[]
         {
             { "get",    &guarded< object_get    > }, { "has",      &guarded< object_has      > },
             { "add",    &guarded< object_add    > }, { "remove",   &guarded< object_remove   > },
             { "script", &guarded< object_script > }, { "children", &guarded< object_children > },
         };
 
+    }
+
+    void note_object_names (std::set< std::string > & names)
+    {
+        for (const auto & each : object_methods) names.insert (std::string("object:") + each.first);
+    }
+
+    int object_method (lua_State * lua)
+    {
         const char * const key = lua_tostring (lua, 2);
 
-        for (const auto & [name, function] : methods)
+        for (const auto & [name, function] : object_methods)
         {
             if (std::strcmp (key, name) == 0) { lua_pushcfunction (lua, function); return 1; }
         }

@@ -49,6 +49,35 @@ TEST (text_can_be_read_in_every_theme)
     }
 }
 
+TEST (folders_of_light_themes_are_gold_and_not_olive)
+{
+    for (const Theme & theme : get_themes ())
+    {
+        if (!theme.is_light ()) continue;
+
+        const glm::vec3 gold = theme.get (Tint::yellow);
+
+        // Olive has nearly as much green as red.
+        CHECK (gold.g < gold.r * 0.75f && gold.b < gold.g * 0.5f);
+        CHECK (compute_contrast (gold, theme.window) >= 3.f);
+    }
+
+    const Theme made = make_theme ("Made", { 0.3f, 0.5f, 0.9f }, true);
+
+    CHECK (made.get (Tint::yellow).g < made.get (Tint::yellow).r * 0.8f);
+}
+
+TEST (icons_over_the_scene_can_be_seen_in_every_theme)
+{
+    // The pill over a white scene, the worst that can be behind it.
+    const glm::vec3 behind = glm::mix (glm::vec3(1.f), scene_label_color, scene_label_opacity);
+
+    for (const Theme & theme : get_themes ())
+    {
+        for (std::size_t i = 0; i < tint_count; ++i) CHECK (compute_contrast (tint_over_scene (theme, Tint(i)), behind) >= 3.f);
+    }
+}
+
 TEST (menus_can_be_read_over_the_paint)
 {
     // Whatever the paint has behind, the text is on glass.

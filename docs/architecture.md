@@ -491,7 +491,7 @@ Until here the engine opened one game, its demo. Now a game is a folder with `as
 
 **Build game.** `export_project` copies the program with the name of the game, its libraries and their licenses, and the assets, and marks the copy as `exported`. The program then starts with the first scene and `Debug_UI_System` locked: no editor, no console, no `editor.ini`. It only writes in an empty folder or over a game that it exported before, never over anything else.
 
-Limits: the code of the editor is still inside the program, although it cannot be opened. All the assets are copied, also the ones that no scene uses. A new project has the C++ scripts that were compiled into the program, which are those of the demo, until there is a scripting language (phase 24). The folder dialogs are the ones of Windows.
+Limits: the code of the editor is still inside the program, although it cannot be opened. All the assets are copied, also the ones that no scene uses. A new project has the C++ scripts that were compiled into the program, which are those of the demo; its own logic is written in Lua (phase 24). The folder dialogs are the ones of Windows.
 
 ## Game interface (phase 20)
 
@@ -681,6 +681,18 @@ Backgrounds of buttons and rows fade, the arrow of a card turns, *Play* changes 
 
 The toolbar gives up, in order, the text of *Play* and the groups that are used less, which go to a menu with three dots (`editor/Toolbar_Fit`). In a narrow place the tabs that are not in front show only their icon.
 
+## Scripts in Lua (phase 24)
+
+A script of the project is a `.lua` file of its assets ([how to write one](scripting.md)). `Lua_Script` is one more subclass of `Script`, so order, deferred destruction, undo, prefabs and copies work as for the C++ ones, and the two kinds hear the same events. Its type in a scene is its path.
+
+**One state, a table for each file and one for each object.** What the file leaves in its table is a field. Values live in C++ while the game is stopped and in the table of the object while it runs. A script whose file cannot be read keeps its values as text, and saving the scene does not lose them.
+
+**Safety.** Only the libraries that cannot reach the disk or the program are opened. A count hook stops a call after a second and the allocator stops at 256 MB; the limit of time is off in an exported game. Lua is compiled as C++, so its errors run destructors.
+
+**One description of the API.** The table in `scripting/Script_Help.cpp` is the source of the help window and of the annotations for the Lua language server, together with what each component says in `reflect`. A test compares its names with what the Lua state really has, so that a new function cannot be left out.
+
+**Reloading** fills the same table of the file again, so objects have the new functions at once. What was asked for with functions of the old file (timers, tasks, listeners) is dropped, and `on_reload` lets the script ask again.
+
 ## Modules so far
 
 | Module | Files | Responsibility |
@@ -733,6 +745,8 @@ The toolbar gives up, in order, the text of *Play* and the groups that are used 
 | `editor/*` | `Editor`, `Gizmo`, `Ui_Archive` | Level editor. |
 | `editor/Scene_Folders` | `Scene_Folders.hpp/.cpp` | What the folders of the hierarchy do: moving, removing, marks and kinds. |
 | `editor/Workspace` | `Scene_View`, `Hierarchy_View`, `Inspector_View`, `World_View`, `Stats_View`, `Console_View`, `Profiler_View`, `Asset_Browser` | Main window of the editor and what is docked in it. |
+| `scripting/Lua_*` | `Lua_Runtime`, `Lua_Script` | The state of Lua, what scripts can reach, and the scripts that are files. |
+| `scripting/Script_Help`, `editor/Script_Help_View` | `.hpp/.cpp` | What scripts can use, the window that shows it and the files for code completion. |
 | `editor/Theme`, `Icons`, `Widgets`, `Look` | | Colours, icons, widgets, and which ones each kind of thing has. |
 | `editor/Paints` | `.hpp/.cpp` | The textures of the gradients and of the liquid paint. |
 | `editor/Theme_Library`, `Layout_Text` | | Themes of the user as files, and the check of a saved layout. |

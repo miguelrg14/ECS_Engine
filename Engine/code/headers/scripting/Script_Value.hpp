@@ -6,6 +6,7 @@
 #include "ecs/Entity.hpp"
 #include "scene/Archive.hpp"
 
+#include <cstdint>
 #include <string>
 #include <utility>
 #include <variant>
@@ -26,11 +27,11 @@ namespace engine
         bool operator == (const Script_Link & ) const = default;
     };
 
-    /// What a field of a script file can hold.
+    /// What a field of a script file, or a value of an event, can hold. A field keeps its numbers as
+    /// double; in an event a whole number of Lua stays whole, as std::int64_t.
     using Script_Value = std::variant< std::monostate, bool, double, std::string, glm::vec2, glm::vec3, glm::quat,
-                                       Script_Link, std::vector< glm::vec3 > >;
+                                       Script_Link, std::vector< glm::vec3 >, std::int64_t >;
 
-    /// A field as the file of the script declares it.
     /// An event of the scripts that has no type of C++: C++ can publish it and hear it too.
     struct Script_Event
     {
@@ -38,6 +39,7 @@ namespace engine
         std::vector< std::pair< std::string, Script_Value > > values;
     };
 
+    /// A field as the file of the script declares it.
     struct Script_Field
     {
         enum class Kind { toggle, number, whole, text, choice, vec2, vec3, color, rotation, points, object, asset };

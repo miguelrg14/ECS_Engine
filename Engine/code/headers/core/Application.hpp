@@ -101,6 +101,7 @@ namespace engine
         void quit () { kernel.stop (); }
 
         Project          & get_project   ()       { return project;   }
+        Lua_Runtime      & get_lua       ()       { return lua_runtime; }
         Window           & get_window    ()       { return window;    }
         Resource_Manager & get_resources ()       { return resources; }
         Renderer         & get_renderer  ()       { return renderer;  }

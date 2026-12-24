@@ -1021,8 +1021,22 @@ namespace engine::ui
             list.PopClipRect  ();
         }
 
+        // The mark of the value. Where the number is, in the middle, only its two ends: it would read "5|00".
         const float line = corner.x + std::clamp (width * place, 2.f, width - 2.f);
-        list.AddLine ({ line, corner.y + px (3.f) }, { line, corner.y + height - px (3.f) }, color (theme ().text, 0.9f), px (2.f));
+
+        char number[64];
+        std::snprintf (number, sizeof(number), format, double(value));
+
+        const ImU32 mark = color (theme ().text, 0.9f);
+
+        if (std::abs (line - (corner.x + width * 0.5f)) < ImGui::CalcTextSize (number).x * 0.5f + px (3.f))
+        {
+            const float end = ImGui::GetStyle ().FramePadding.y + px (1.f);
+
+            list.AddLine ({ line, corner.y + px (1.f) },          { line, corner.y + end },                mark, px (2.f));
+            list.AddLine ({ line, corner.y + height - end },      { line, corner.y + height - px (1.f) },  mark, px (2.f));
+        }
+        else list.AddLine ({ line, corner.y + px (3.f) }, { line, corner.y + height - px (3.f) }, mark, px (2.f));
 
         for (const ImGuiCol place_of_color : { ImGuiCol_FrameBg, ImGuiCol_FrameBgHovered, ImGuiCol_FrameBgActive, ImGuiCol_SliderGrab, ImGuiCol_SliderGrabActive })
         {

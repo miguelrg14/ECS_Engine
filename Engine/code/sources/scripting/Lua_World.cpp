@@ -281,7 +281,11 @@ namespace engine
             switch (lua_type (lua, index))
             {
                 case LUA_TBOOLEAN: return lua_toboolean (lua, index) != 0;
-                case LUA_TNUMBER:  return double(lua_tonumber (lua, index));
+                case LUA_TNUMBER:
+
+                    if (lua_isinteger (lua, index)) return std::int64_t(lua_tointeger (lua, index));
+                    return double(lua_tonumber (lua, index));
+
                 case LUA_TSTRING:
                 {
                     std::size_t        size = 0;
@@ -350,6 +354,7 @@ namespace engine
         {
             if      (const bool        * flag   = std::get_if< bool        >(&value)) lua_pushboolean (lua, *flag);
             else if (const double      * number = std::get_if< double      >(&value)) lua_pushnumber  (lua, *number);
+            else if (const auto        * whole  = std::get_if< std::int64_t >(&value)) lua_pushinteger (lua, lua_Integer(*whole));
             else if (const std::string * text   = std::get_if< std::string >(&value)) lua_pushlstring (lua, text->data (), text->size ());
             else if (const glm::vec2   * two    = std::get_if< glm::vec2   >(&value)) push_vec2       (lua, two->x, two->y);
             else if (const glm::vec3   * three  = std::get_if< glm::vec3   >(&value)) push_vec3       (lua, three->x, three->y, three->z);
@@ -632,6 +637,8 @@ namespace engine
             { "after",   &guarded< self_after   > }, { "every", &guarded< self_every > }, { "run", &guarded< self_run > },
         });
 
+        note_names (lua, lua_gettop (lua), "self", ':', state_of (lua).names);
+
         state_of (lua).methods = luaL_ref (lua, LUA_REGISTRYINDEX);
 
         set_functions (lua, globals,
@@ -743,16 +750,16 @@ namespace engine
         {
             if (living_state.expired ()) return;
 
-            call_back (event.trigger, "on_trigger_enter", other_of (event.other));
-            call_back (event.other,   "on_trigger_enter", other_of (event.trigger));
+            call_back (event.trigger, callback::trigger_enter, other_of (event.other));
+            call_back (event.other,   callback::trigger_enter, other_of (event.trigger));
         });
 
         events->subscribe< Trigger_Exit >([this, living_state, other_of] (const Trigger_Exit & event)
         {
             if (living_state.expired ()) return;
 
-            call_back (event.trigger, "on_trigger_exit", other_of (event.other));
-            call_back (event.other,   "on_trigger_exit", other_of (event.trigger));
+            call_back (event.trigger, callback::trigger_exit, other_of (event.other));
+            call_back (event.other,   callback::trigger_exit, other_of (event.trigger));
         });
 
         events->subscribe< Collision_Enter >([this, living_state] (const Collision_Enter & event)
@@ -771,22 +778,22 @@ namespace engine
                 };
             };
 
-            call_back (event.a, "on_collision", side (event.b,  1.f));
-            call_back (event.b, "on_collision", side (event.a, -1.f));
+            call_back (event.a, callback::collision, side (event.b,  1.f));
+            call_back (event.b, callback::collision, side (event.a, -1.f));
         });
 
         events->subscribe< Ui_Clicked >([this, living_state] (const Ui_Clicked & event)
         {
             if (living_state.expired ()) return;
 
-            call_back (event.button, "on_click", [] (lua_State * ) { return 0; });
+            call_back (event.button, callback::click, [] (lua_State * ) { return 0; });
         });
 
         events->subscribe< Ui_Changed >([this, living_state] (const Ui_Changed & event)
         {
             if (living_state.expired ()) return;
 
-            call_back (event.bar, "on_changed", [&event] (lua_State * state) { lua_pushnumber (state, event.value); return 1; });
+            call_back (event.bar, callback::changed, [&event] (lua_State * state) { lua_pushnumber (state, event.value); return 1; });
         });
     }
 

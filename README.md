@@ -41,7 +41,7 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 | **Profiler** | What each thread and the graphics card did in each of the last 300 frames, with a pause at the first slow one. Traces open in Perfetto. |
 | **Console** | Log and commands with completion: open scenes, spawn prefabs, read and change any field of an entity. The game adds its own. |
 | **Asset browser** | Thumbnails of models, materials and textures, dragged to the scene or to a field; a material is edited with a double click and deleted after choosing what takes its place. Folders with a menu on the right button to create, add, copy, move and delete, favourites, sorting, back and forward, and files dropped from Windows. What is moved or renamed is changed in everything that uses it; what is deleted goes to the recycle bin. |
-| **Tests and CI** | 384 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
+| **Tests and CI** | 394 unit tests run after every build; GitHub Actions builds Debug and Release with Visual Studio 2026 on every push. |
 
 <p align="center">
   <img src="docs/images/editor.png" alt="The editor: a bar of liquid paint in many colours, the hierarchy at the left, the arena in the middle with the handles of the selected object, the inspector at the right with a coloured card for each component, and the materials as spheres at the bottom" width="900">
@@ -71,6 +71,27 @@ It revisits the final assignment of the *Graphics Engines and Plugins* course (G
 <p align="center">
   <img src="docs/images/sky.png" alt="The arena at midday and at sunset: in the second image the sun is low over the horizon, the sky is orange around it, the shadows are long and the wood of the floor shines" width="800">
   <br><em>The same scene with the sun in two places: sky, ambient light, fog and shadows follow it</em>
+</p>
+
+---
+
+## Scripts in Lua
+
+A script is a file of the project. What it leaves in its table is shown in the inspector, saving it changes the running game, and the editor has the help of everything that it can use, with examples. VS Code completes the same names. More in **[docs/scripting.md](docs/scripting.md)**.
+
+```lua
+local Spinner = script ()
+
+Spinner.speed = range (90, 0, 360)
+
+function Spinner:on_update (dt)
+    self.transform:turn (vec3 (0, 1, 0), self.speed * dt)
+end
+```
+
+<p align="center">
+  <img src="docs/images/scripts.png" alt="The window of script help over the editor, with the groups at the left and the fields a script can declare with their examples; at the right, the inspector shows the fields of the script of a door" width="900">
+  <br><em>The help of the scripts, and the fields of one of them in the inspector</em>
 </p>
 
 ---
@@ -274,8 +295,8 @@ Genesis_Engine/
 | 21 · Editor for large scenes | Several objects at once, prefabs with differences in any part, folders and assets that can be moved | ✅ |
 | 22 · Physics and characters | More shapes, joints, layers, a character that climbs steps and slopes | ✅ |
 | 23 · Interface of the editor | Themes and layouts of the user, keys that can be changed, a palette of commands, visual editors, first steps | ✅ |
-| 24 · Scripting language | Scripts in Lua, reloaded while the game runs | Next |
-| 25 · Animation | State machine with blending, events in the clips, inverse kinematics | |
+| 24 · Scripting language | Scripts in Lua, reloaded while the game runs | ✅ |
+| 25 · Animation | State machine with blending, events in the clips, inverse kinematics | Next |
 
 Later come navigation, a launcher, other platforms, and a graphics layer with Vulkan, DirectX 12, ray tracing and path tracing. The whole plan is in **[docs/roadmap.md](docs/roadmap.md)**.
 

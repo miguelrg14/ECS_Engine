@@ -2021,6 +2021,204 @@
           "layer": 0
         }
       }
+    },
+    {
+      "id": 69,
+      "components": {
+        "Name": {
+          "value": "Door frame left"
+        },
+        "Transform": {
+          "position": [-4.4,1.2,5.2],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [0.3,2.4,0.4]
+        },
+        "Mesh_Renderer": {
+          "mesh": "cube",
+          "material": "crate",
+          "visible": true
+        },
+        "Box_Collider": {
+          "half_extents": [0.5,0.5,0.5],
+          "offset": [0.0,0.0,0.0],
+          "is_trigger": false,
+          "is_static": true,
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 70,
+      "components": {
+        "Name": {
+          "value": "Door frame right"
+        },
+        "Transform": {
+          "position": [-2.4,1.2,5.2],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [0.3,2.4,0.4]
+        },
+        "Mesh_Renderer": {
+          "mesh": "cube",
+          "material": "crate",
+          "visible": true
+        },
+        "Box_Collider": {
+          "half_extents": [0.5,0.5,0.5],
+          "offset": [0.0,0.0,0.0],
+          "is_trigger": false,
+          "is_static": true,
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 71,
+      "components": {
+        "Name": {
+          "value": "Door"
+        },
+        "Transform": {
+          "position": [-3.4,1.1,5.2],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.7,2.2,0.2]
+        },
+        "Mesh_Renderer": {
+          "mesh": "cube",
+          "material": "tower light",
+          "visible": true
+        },
+        "Box_Collider": {
+          "half_extents": [0.5,0.5,0.5],
+          "offset": [0.0,0.0,0.0],
+          "is_trigger": false,
+          "is_static": true,
+          "layer": 0
+        }
+      }
+    },
+    {
+      "id": 72,
+      "components": {
+        "Name": {
+          "value": "Door trigger"
+        },
+        "Transform": {
+          "position": [-3.4,1.0,5.2],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0]
+        },
+        "Box_Collider": {
+          "half_extents": [0.85,1.0,1.4],
+          "offset": [0.0,0.0,0.0],
+          "is_trigger": true,
+          "is_static": true,
+          "layer": 0
+        },
+        "Scripts": [
+          {
+            "type": "scripts/door.lua",
+            "door": { "entity": 71 },
+            "opening": [0.0,-2.15,0.0],
+            "seconds": 0.6,
+            "noise": "sounds/knock.wav"
+          }
+        ]
+      }
+    },
+    {
+      "id": 73,
+      "components": {
+        "Name": {
+          "value": "Gem"
+        },
+        "Transform": {
+          "position": [-3.4,0.8,3.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [0.35,0.35,0.35]
+        },
+        "Mesh_Renderer": {
+          "mesh": "cube",
+          "material": "light bulb",
+          "visible": true
+        },
+        "Box_Collider": {
+          "half_extents": [0.9,1.2,0.9],
+          "offset": [0.0,0.0,0.0],
+          "is_trigger": true,
+          "is_static": true,
+          "layer": 0
+        },
+        "Scripts": [
+          {
+            "type": "scripts/pickup.lua",
+            "points": 1,
+            "turn": 90.0,
+            "effect": "prefabs/orb_burst.json",
+            "noise": "sounds/orb.wav"
+          }
+        ]
+      }
+    },
+    {
+      "id": 74,
+      "components": {
+        "Name": {
+          "value": "Sentry"
+        },
+        "Transform": {
+          "position": [-5.0,0.0,-6.5],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [1.0,1.0,1.0]
+        },
+        "Scripts": [
+          {
+            "type": "scripts/sentry.lua",
+            "path": [[-5.0,0.0,-6.5],[4.5,0.0,-6.5]],
+            "speed": 2.0,
+            "sight": 7.0,
+            "close": 1.6
+          }
+        ]
+      }
+    },
+    {
+      "id": 75,
+      "components": {
+        "Name": {
+          "value": "Sentry body"
+        },
+        "Transform": {
+          "position": [0.0,0.6,0.0],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [0.7,1.2,0.7],
+          "parent": 74
+        },
+        "Mesh_Renderer": {
+          "mesh": "cylinder",
+          "material": "tower dark",
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": 76,
+      "components": {
+        "Name": {
+          "value": "Sentry eye"
+        },
+        "Transform": {
+          "position": [0.0,0.95,-0.33],
+          "rotation": [0.0,0.0,0.0,1.0],
+          "scale": [0.4,0.16,0.14],
+          "parent": 74
+        },
+        "Mesh_Renderer": {
+          "mesh": "cube",
+          "material": "light bulb",
+          "visible": true
+        }
+      }
     }
   ]
 }

@@ -16,6 +16,7 @@
 #include <scene/Type_Registry.hpp>
 #include <scripting/Lua_Runtime.hpp>
 #include <scripting/Lua_Script.hpp>
+#include <scripting/Script_Help.hpp>
 #include <scripting/Script_Component.hpp>
 #include <systems/Physics_System.hpp>
 #include <systems/Script_System.hpp>
@@ -1309,4 +1310,237 @@ TEST (a_thousand_scripts_fit_in_a_frame)
 #else
     (void)watched;
 #endif
+}
+
+TEST (the_help_has_every_name_that_lua_gives_and_no_other)
+{
+    World world;
+
+    const std::vector< std::string > names = world.lua.get_names ();
+
+    std::vector< std::string > helped;
+
+    for (const Script_Help & each : get_script_help ()) helped.emplace_back (each.name);
+
+    std::ranges::sort (helped);
+
+    for (const std::string & name : names ) if (!std::ranges::binary_search (helped, name)) std::printf ("  no help: %s\n", name.c_str ());
+    for (const std::string & name : helped) if (!std::ranges::binary_search (names,  name)) std::printf ("  not in Lua: %s\n", name.c_str ());
+
+    CHECK (names == helped);
+}
+
+TEST (every_example_of_the_help_is_lua)
+{
+    lua_State * const state = luaL_newstate ();
+
+    std::string bad;
+
+    for (const Script_Help & each : get_script_help ())
+    {
+        if (luaL_loadstring (state, each.example) != LUA_OK) bad += std::string(each.name) + ": " + lua_tostring (state, -1) + "\n";
+
+        lua_settop (state, 0);
+    }
+
+    lua_close (state);
+
+    if (!bad.empty ()) std::printf ("%s", bad.c_str ());
+
+    CHECK (bad.empty ());
+}
+
+TEST (the_annotations_for_code_editors_load_in_lua)
+{
+    World world;
+
+    const std::string text = make_script_annotations (world.types);
+
+    lua_State * const state = luaL_newstate ();
+
+    luaL_requiref (state, "math", luaopen_math, 1);
+
+    const bool        ran   = luaL_dostring (state, text.c_str ()) == LUA_OK;
+    const std::string error = ran ? "" : lua_tostring (state, -1);
+
+    lua_close (state);
+
+    if (!ran) std::printf ("  %s\n", error.c_str ());
+
+    CHECK (ran);
+    CHECK (contains (text, "---@class Light\n---@field "));
+    CHECK (contains (text, "---@field is_grounded boolean"));
+    CHECK (contains (text, "function physics.raycast (from, direction, distance, options) end"));
+    CHECK (contains (text, "function vec3_methods:cross (other) end") && !contains (text, "vec2_methods:cross"));
+}
+
+TEST (files_for_code_completion_never_touch_the_ones_of_the_user)
+{
+    World world;
+
+    const fs::path project = world.folder.path;
+    const fs::path engine  = project / ".genesis" / "engine.lua";
+
+    const auto read = [] (const fs::path & path)
+    {
+        std::ifstream file (path, std::ios::binary);
+        return std::string(std::istreambuf_iterator< char >(file), {});
+    };
+
+    CHECK (write_script_support (project, world.types));
+    CHECK (contains (read (engine), "---@meta") && contains (read (project / ".luarc.json"), "Lua 5.4"));
+
+    // Nothing changed: it is not written again.
+    const auto before = fs::last_write_time (engine) - std::chrono::hours (1);
+    fs::last_write_time (engine, before);
+
+    world.folder.write (".luarc.json", "mine");
+
+    CHECK (write_script_support (project, world.types));
+    CHECK (fs::last_write_time (engine) == before && read (project / ".luarc.json") == "mine");
+}
+
+TEST (a_whole_number_stays_whole_through_events)
+{
+    World world;
+
+    std::vector< Script_Event > sent;
+
+    world.events.subscribe< Script_Event >([&] (const Script_Event & event) { sent.push_back (event); });
+
+    world.run (
+        "self:on ('scored', function (event) self._heard = tostring (event.points) .. ' ' .. tostring (event.half) end)\n"
+        "self:on ('scored', function (event) self.transform.position = vec3 (math.type (event.points) == 'integer' and 1 or 0,\n"
+        "                                                                   math.type (event.half) == 'float' and 1 or 0,\n"
+        "                                                                   math.type (math.clamp (9, 0, 5)) == 'integer' and 1 or 0) end)\n"
+        "publish ('scored', { points = 1, half = 0.5 })");
+
+    world.events.dispatch ();
+
+    CHECK (world.log.errors.empty ());
+    CHECK (sent.size () == 1);
+    CHECK (world.position (world.scene.find ("test")) == glm::vec3(1.f));
+
+    bool whole = false;
+
+    for (const auto & [name, value] : sent.front ().values) if (name == "points") whole = std::holds_alternative< std::int64_t >(value);
+
+    CHECK (whole);
+}
+
+TEST (a_saved_file_is_told_to_start_its_timers_again)
+{
+    World world;
+
+    const std::string body =
+        "local R = script ()\n R.ticks = 0\n R.heard = 0\n R.reloads = 0\n R.creations = 0\n"
+        "function R:listen ()\n"
+        "  self:every (0.1, function (self) self.ticks = self.ticks + 1 end)\n"
+        "  self:on ('ping', function () self.heard = self.heard + 1 end)\n"
+        "end\n"
+        "function R:on_create () self.creations = self.creations + 1\n self:listen () end\n"
+        "function R:on_reload () self.reloads = self.reloads + 1\n self:listen () end\n";
+
+    world.folder.write ("scripts/r.lua", body);
+
+    Lua_Script & script = world.add (world.named ("r"), "scripts/r.lua");
+
+    world.frame ();
+    world.frame ();
+
+    CHECK (number (script, "ticks") == 1 && number (script, "reloads") == 0);
+
+    world.folder.write ("scripts/r.lua", body + "-- saved again\n");
+    world.lua.reload_changed ();
+    world.frame ();                                         // on_reload; its timers count from the next one
+    world.frame ();
+    world.events.publish (Script_Event{ "ping", {} });
+    world.events.dispatch ();
+
+    CHECK (world.log.errors.empty ());
+    CHECK (number (script, "creations") == 1 && number (script, "reloads") == 1);
+    CHECK (number (script, "ticks") == 2 && number (script, "heard") == 1);
+}
+
+TEST (the_cost_of_each_file_is_counted)
+{
+    World world;
+
+    world.folder.write ("scripts/c.lua", "local C = script ()\n function C:on_update () end\n");
+
+    const Entity first = world.named ("c");
+
+    world.add (first, "scripts/c.lua");
+    world.add (world.named ("c"), "scripts/c.lua");
+    world.frame ();
+    world.frame ();
+
+    const auto costs = world.lua.get_costs ();
+
+    CHECK (costs.size () == 1 && costs[0].file == "scripts/c.lua" && costs[0].objects == 2 && costs[0].milliseconds > 0.f);
+
+    world.scripts.finalize ();
+
+    CHECK (world.lua.get_costs ()[0].objects == 0);
+}
+
+TEST (the_scripts_of_the_demo_run_in_its_scene)
+{
+    // The files of the game of the repository, in a copy of their folder.
+    const fs::path game = fs::path(__FILE__).parent_path () / ".." / ".." / "Game" / "assets";
+
+    World world;
+
+    for (const char * file : { "door.lua", "pickup.lua", "sentry.lua" })
+    {
+        fs::copy_file (game / "scripts" / file, world.folder.path / "scripts" / file);
+    }
+
+    fs::create_directories (world.folder.path / "prefabs");
+    fs::create_directories (world.folder.path / "sounds");
+    fs::copy_file (game / "prefabs" / "orb_burst.json", world.folder.path / "prefabs" / "orb_burst.json");
+
+    for (const char * file : { "knock.wav", "orb.wav" }) fs::copy_file (game / "sounds" / file, world.folder.path / "sounds" / file);
+
+    // The door and its trigger, as a file of a scene writes them: the link says which object it moves.
+    world.scene.from_text (R"({ "entities": [
+        { "id": 0, "components": { "Name": { "value": "Door" }, "Transform": {} } },
+        { "id": 1, "components": { "Name": { "value": "Door trigger" }, "Transform": {},
+            "Scripts": [ { "type": "scripts/door.lua", "door": { "entity": 0 } } ] } } ] })");
+
+    const Entity player  = world.named ("Player");
+    const Entity door    = world.scene.find ("Door");
+    const Entity trigger = world.scene.find ("Door trigger");
+    const Entity gem     = world.named ("Gem");
+    const Entity sentry  = world.named ("Sentry");
+
+    world.registry.get< Transform >(player).position = { 0.f, 0.f, 20.f };
+
+    Lua_Script & opens = static_cast< Lua_Script & >(*world.registry.get< Script_Component >(trigger).scripts.front ());
+    world.add (gem, "scripts/pickup.lua");
+    Lua_Script & walks = world.add (sentry, "scripts/sentry.lua");
+
+    world.frame ();
+
+    // The sentry walks and faces where it goes.
+    CHECK (world.position (sentry).x < 0.f);
+    CHECK (world.registry.get< Transform >(sentry).rotation != glm::quat (1.f, 0.f, 0.f, 0.f));
+
+    world.events.publish (Trigger_Enter{ trigger, player });
+    world.events.dispatch ();
+
+    for (int i = 0; i < 10; ++i) world.frame ();
+
+    CHECK (world.position (door).y < -2.f);
+
+    world.events.publish (Trigger_Enter{ gem, player });
+    world.events.dispatch ();
+    world.frame ();
+    world.events.dispatch ();                               // what the pickup published
+    world.frame ();
+
+    CHECK (!world.registry.valid (gem));
+    CHECK (number (walks, "speed") == 2.5);
+    CHECK (!opens.is_stopped () && !walks.is_stopped ());
+    CHECK (world.log.errors.empty ());
 }

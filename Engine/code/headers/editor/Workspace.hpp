@@ -37,6 +37,7 @@ namespace engine
     class Log_History;
     class Material_View;
     class First_Steps_View;
+    class Script_Help_View;
     enum class First_Step;
     class Notices;
     class Paints;
@@ -139,6 +140,7 @@ namespace engine
         std::unique_ptr< Notices >        notices;              // null in an exported game
 
         std::unique_ptr< First_Steps_View > first_steps_view;
+        std::unique_ptr< Script_Help_View > script_help_view;
         bool seen_editing = false;                              // the editor starts playing, without anyone asking
 
         std::array< bool, std::size_t(Panel::count) > open;
@@ -174,6 +176,7 @@ namespace engine
         bool was_playing   = false;
         bool shows_keys    = false;
         bool shows_about   = false;
+        bool wrote_script_support = false;
 
         std::function< void () > waiting;                       // for an answer about the changes that are not saved
         std::string              waiting_for;
@@ -322,6 +325,7 @@ namespace engine
         void draw_project_dialogs ();
         void draw_keys       ();
         void draw_about      ();
+        void write_script_support_once ();
         void add_actions     ();
         void load_user_files ();
         void flush_preferences ();

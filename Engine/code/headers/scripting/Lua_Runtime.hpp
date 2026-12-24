@@ -91,6 +91,21 @@ namespace engine
         void advance (float delta_time);
 
         std::size_t get_memory () const;
+
+        /// What one file of the project is costing.
+        struct Cost
+        {
+            std::string file;
+            std::size_t objects      = 0;               // that are running it
+            float       milliseconds = 0.f;             // in the last frame, all of them together
+        };
+
+        /// One for each file that has been read, in the order of their names.
+        std::vector< Cost > get_costs () const;
+
+        /// Every name that the engine gives to scripts: "find", "input.is_down", "self:after",
+        /// "object.name", "vec:length", "on_update"... Not the ones of the libraries of Lua.
+        std::vector< std::string > get_names () const;
     };
 
 }

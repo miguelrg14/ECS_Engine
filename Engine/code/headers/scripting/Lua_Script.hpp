@@ -34,7 +34,8 @@ namespace engine
         std::vector< Timer    > timers;
         std::vector< Waiting  > waiting;
         std::vector< Listener > listeners;
-        bool                    fresh   = false;            // on_create ran in this pass: its waits start in the next one
+        bool                    fresh    = false;           // on_create or on_reload ran in this pass: waits start in the next one
+        bool                    reloaded = false;           // the file was read again: on_reload is owed
         unsigned                cleared = 0;                // times that they have been forgotten
         Entity                  holder = null_entity;       // of its table
 
@@ -101,6 +102,7 @@ namespace engine
         Script_Class & script_class ();             // of the file
         bool sync    ();                            // false if the file cannot be used
         void start   ();
+        void catch_up ();                           // on_reload, after the file was read again
         void call    (const char * function, const float * delta_time);
         void create  (Entity entity);               // its table
         void release ();

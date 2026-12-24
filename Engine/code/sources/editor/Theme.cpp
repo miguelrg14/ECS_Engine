@@ -127,9 +127,11 @@ namespace engine
             for (std::size_t i = 0; i < tint_count; ++i)
             {
                 const float away  = std::remainder (hue - hues[i], 360.f);                      // the short way round
-                const float angle = hues[i] + std::clamp (away * 0.15f, -14.f, 14.f) * saturation;
+                // Over white, a yellow dark enough to be seen looks olive: it is a gold, nearer to orange.
+                const bool  gold  = light && i == 2;
+                const float angle = (gold ? 74.f : hues[i]) + std::clamp (away * 0.15f, -14.f, 14.f) * saturation * (gold ? 0.3f : 1.f);
 
-                const float lightness = light ? (i == 2 ? 0.56f : 0.54f) : (i == 2 ? 0.86f : 0.76f);
+                const float lightness = light ? (i == 2 ? 0.63f : 0.54f) : (i == 2 ? 0.86f : 0.76f);
                 const float chroma    = (light ? 0.13f : 0.11f) + (light ? 0.07f : 0.06f) * saturation;
 
                 tints[i] = rounded (from_oklch (lightness, chroma, angle));
@@ -241,7 +243,7 @@ namespace engine
 
             { "Pearl", hex (0xE6E8F4), hex (0xFBFBFE), hex (0xE9EBF7), hex (0x1D1B33), hex (0x5E6080), hex (0xC81E78),
               { hex (0xFFC247), hex (0xFF8A66), hex (0xFF5C86), hex (0xF070D2), hex (0xA877F0), hex (0x5E86F5), hex (0x33BEE4), hex (0x35D9A0) },
-              { hex (0xD3123F), hex (0xB94C00), hex (0x8A6700), hex (0x00803F), hex (0x007A82), hex (0x1F63DB), hex (0x7A3FD6), hex (0xBF1F96) } },
+              { hex (0xD3123F), hex (0xB94C00), hex (0xB47800), hex (0x00803F), hex (0x007A82), hex (0x1F63DB), hex (0x7A3FD6), hex (0xBF1F96) } },
 
             { "Genesis", hex (0x0B071C), hex (0x17122E), hex (0x2F2556), hex (0xF2EFFE), hex (0xADA5D6), hex (0x9E80FF),
               { hex (0x3A2BD6), hex (0x7A2BE8), hex (0xC42BC4), hex (0xF0307F), hex (0xFF6A4D), hex (0xFFA83D) },
@@ -265,7 +267,7 @@ namespace engine
 
             { "Candy", hex (0xF0D6EE), hex (0xFEF8FC), hex (0xF5DEF5), hex (0x361A4C), hex (0x795A8C), hex (0xCA2D8E),
               { hex (0x7CC8FC), hex (0x93A0FF), hex (0xCB8CF7), hex (0xFF8ACF), hex (0xFF9E9E), hex (0xFEC675) },
-              { hex (0xD01840), hex (0xB45002), hex (0x8C6800), hex (0x067E3F), hex (0x067B80), hex (0x2D66D8), hex (0x7C42D3), hex (0xC41C83) } },
+              { hex (0xD01840), hex (0xB45002), hex (0xB27600), hex (0x067E3F), hex (0x067B80), hex (0x2D66D8), hex (0x7C42D3), hex (0xC41C83) } },
 
             { "Studio", hex (0x0E0F17), hex (0x1A1D27), hex (0x303649), hex (0xF1F3F8), hex (0xA5ACBF), hex (0x58BAF5),
               { hex (0x3B3A63), hex (0x415D9F), hex (0x3F8FD0), hex (0x49C1EA) },
@@ -351,6 +353,21 @@ namespace engine
         }
 
         return to;
+    }
+
+    glm::vec3 tint_over_scene (const Theme & theme, Tint tint)
+    {
+        // The pill lets some of the scene through: the worst is a white one.
+        const glm::vec3 behind = glm::mix (glm::vec3(1.f), scene_label_color, scene_label_opacity);
+
+        glm::vec3 color = theme.get (tint);
+
+        for (int step = 1; step <= 20 && compute_contrast (color, behind) < 3.f; ++step)
+        {
+            color = mix_colors (theme.get (tint), glm::vec3(1.f), float(step) / 20.f);
+        }
+
+        return color;
     }
 
     float contrast_on_glass (const Theme & theme)

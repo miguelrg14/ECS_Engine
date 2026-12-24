@@ -127,6 +127,7 @@
     <ClInclude Include="..\code\headers\scripting\Lua_Runtime.hpp" />
     <ClInclude Include="..\code\headers\scripting\Lua_Script.hpp" />
     <ClInclude Include="..\code\headers\scripting\Script_Value.hpp" />
+    <ClInclude Include="..\code\headers\scripting\Script_Help.hpp" />
     <ClInclude Include="..\code\headers\systems\Collision_System.hpp" />
     <ClInclude Include="..\code\headers\systems\Debug_UI_System.hpp" />
     <ClInclude Include="..\code\headers\systems\Event_System.hpp" />
@@ -194,6 +195,7 @@
     <ClInclude Include="..\code\sources\editor\Material_View.hpp" />
     <ClInclude Include="..\code\sources\editor\First_Steps_View.hpp" />
     <ClInclude Include="..\code\sources\editor\Paints.hpp" />
+    <ClInclude Include="..\code\sources\editor\Script_Help_View.hpp" />
     <ClInclude Include="..\code\headers\ui\Font.hpp" />
     <ClInclude Include="..\code\headers\ui\Ui_Layout.hpp" />
     <ClInclude Include="..\code\headers\ui\Ui_Renderer.hpp" />
@@ -256,6 +258,7 @@
     <ClCompile Include="..\code\sources\scripting\Lua_World.cpp">
       <AdditionalIncludeDirectories>$(EngineRoot)libraries\lua\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
+    <ClCompile Include="..\code\sources\scripting\Script_Help.cpp" />
     <ClCompile Include="..\code\sources\systems\Collision_System.cpp">
       <AdditionalIncludeDirectories>$(EngineRoot)libraries\bullet\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
@@ -334,6 +337,7 @@
     <ClCompile Include="..\code\sources\editor\Toolbar_Fit.cpp" />
     <ClCompile Include="..\code\sources\editor\First_Steps_View.cpp" />
     <ClCompile Include="..\code\sources\editor\Paints.cpp" />
+    <ClCompile Include="..\code\sources\editor\Script_Help_View.cpp" />
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp" />
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp" />
     <ClCompile Include="..\code\sources\audio\Audio.cpp" />

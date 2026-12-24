@@ -9,6 +9,7 @@
 #include "Curve_Editor.hpp"
 #include "Hierarchy_View.hpp"
 #include "First_Steps_View.hpp"
+#include "Script_Help_View.hpp"
 #include "Material_View.hpp"
 #include "Notices.hpp"
 #include "Palette_View.hpp"
@@ -196,6 +197,7 @@ namespace engine
         add ("view.keys",  "View", "Keys and mouse", Icon::info, Tint::teal, "", [this] { shows_keys  = true; });
         add ("view.first_steps", "View", "First steps", Icon::star, Tint::yellow, "", [this] { first_steps_view->open (); });
         add ("view.about", "View", "About",          Icon::cube, Tint::pink, "", [this] { shows_about = true; });
+        add ("view.script_help", "View", "Script help", Icon::script, Tint::teal, "", [this] { script_help_view->open (); });
 
         const auto show = [&] (const char * id, const char * name, Icon icon, Tint tint, bool & value)
         {

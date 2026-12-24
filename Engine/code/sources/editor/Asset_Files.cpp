@@ -249,7 +249,7 @@ namespace engine
 
         table.front () = char(std::toupper (static_cast< unsigned char >(table.front ())));
 
-        return "-- " + name + ". Help: docs/scripting.md of the engine.\r\n"
+        return "-- " + name + ". Help: in the editor, Help > Script help.\r\n"
                "\r\n"
                "local " + table + " = script ()\r\n"
                "\r\n"
@@ -263,6 +263,9 @@ namespace engine
                "end\r\n"
                "\r\n"
                "-- function " + table + ":on_trigger_enter (other)   -- also on_collision, on_click...\r\n"
+               "-- end\r\n"
+               "\r\n"
+               "-- function " + table + ":on_reload ()   -- saved while playing: ask here again for self:every, self:on...\r\n"
                "-- end\r\n";
     }
 

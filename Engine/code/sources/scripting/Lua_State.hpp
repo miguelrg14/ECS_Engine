@@ -37,6 +37,22 @@ namespace engine
     class Lua_Script;
     class Registry;
 
+    /// The functions that the engine calls in a script, if it has them.
+    namespace callback
+    {
+        inline constexpr const char * create        = "on_create";
+        inline constexpr const char * update        = "on_update";
+        inline constexpr const char * destroy       = "on_destroy";
+        inline constexpr const char * reload        = "on_reload";
+        inline constexpr const char * trigger_enter = "on_trigger_enter";
+        inline constexpr const char * trigger_exit  = "on_trigger_exit";
+        inline constexpr const char * collision     = "on_collision";
+        inline constexpr const char * click         = "on_click";
+        inline constexpr const char * changed       = "on_changed";
+
+        inline constexpr const char * all[] { create, update, destroy, reload, trigger_enter, trigger_exit, collision, click, changed };
+    }
+
     /// The table of one file and what was found in it.
     struct Script_Class
     {
@@ -49,6 +65,9 @@ namespace engine
         int                             meta      = LUA_NOREF;      // of the tables of the objects
         int                             version   = 0;      // 0: never read well
         bool                            has_table = false;  // the file called script ()
+        std::size_t                     objects   = 0;      // that have their table now
+        float                           spent     = 0.f;    // milliseconds in this frame
+        float                           last      = 0.f;    // and in the one before
         std::set< std::string >         uses;               // the files that it has required
     };
 
@@ -102,6 +121,7 @@ namespace engine
         std::shared_ptr< bool >                alive = std::make_shared< bool >(true);   // for the subscriptions
         int                                    methods = LUA_NOREF;     // what every script has
 
+        std::set< std::string >               names;       // of all that scripts can use, for the help
         std::string                           root;
         std::map< std::string, Script_Class > classes;     // a map does not move them
         std::set< std::string >               said;        // errors that are already in the console
@@ -208,6 +228,10 @@ namespace engine
 
     /// The functions of an object, by name: get, has, add...
     int       object_method (lua_State * lua);
+    void      note_object_names (std::set< std::string > & names);
+
+    /// Adds to `names` what the table at `table` has: "prefix.name" for values, "prefix:name" for methods.
+    void      note_names (lua_State * lua, int table, const std::string & prefix, char separator, std::set< std::string > & names);
 
     /// Every field of an event of C++ into the table on the top.
     void      event_to_table (lua_State * lua, const std::function< void (Archive &) > & visit);

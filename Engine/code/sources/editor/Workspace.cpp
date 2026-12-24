@@ -15,6 +15,8 @@
 #include "Palette_View.hpp"
 #include "Preferences_View.hpp"
 #include "Profiler_View.hpp"
+#include "Script_Help_View.hpp"
+#include "scripting/Script_Help.hpp"
 #include "Project_View.hpp"
 #include "Scene_View.hpp"
 #include "Stats_View.hpp"
@@ -210,6 +212,7 @@ namespace engine
         palette        = std::make_unique< Palette_View   >(services, *this);
         material_view  = std::make_unique< Material_View  >(services, *this, *thumbnails);
         first_steps_view = std::make_unique< First_Steps_View >(services, *this);
+        script_help_view = std::make_unique< Script_Help_View >();
 
         add_settings ();
 
@@ -359,6 +362,8 @@ namespace engine
         first_steps_view->draw ();
         draw_keys    ();
         draw_about   ();
+        script_help_view->draw ();
+        write_script_support_once ();
         if (preferences_view) preferences_view->draw ();
         if (notices && notices->draw (ui::has_less_motion ())) focus (Panel::console);
 
@@ -988,6 +993,7 @@ namespace engine
             item ("view.first_steps");
             item ("view.palette");
             item ("view.keys");
+            item ("view.script_help");
             item ("view.about");
             ImGui::EndMenu ();
         }
@@ -1616,6 +1622,15 @@ namespace engine
 
             ImGui::EndPopup ();
         }
+    }
+
+    void Workspace::write_script_support_once ()
+    {
+        // In the first frame: the game has registered its components by then. Never for a finished game.
+        if (wrote_script_support || services.debug_ui.is_locked ()) return;
+
+        wrote_script_support = true;
+        write_script_support (std::filesystem::current_path (), services.types);
     }
 
     void Workspace::draw_about ()

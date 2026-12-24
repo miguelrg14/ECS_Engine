@@ -94,6 +94,7 @@ namespace engine
             case Icon::info:      return "D 8 8 6.2 c 8 8 6.2 p 8 7.2 8 11.4 d 8 4.8 0.9";
             case Icon::warning:   return "F 8 2 14.6 13.6 1.4 13.6 P 8 2 14.6 13.6 1.4 13.6 p 8 6.4 8 9.8 d 8 11.8 0.85";
             case Icon::error:     return "D 8 8 6.2 c 8 8 6.2 p 5.8 5.8 10.2 10.2 p 10.2 5.8 5.8 10.2";
+            case Icon::check:     return "p 2.5 8.5 6.2 12.2 13.5 4";
 
             case Icon::count:     break;
         }

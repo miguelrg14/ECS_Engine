@@ -188,6 +188,24 @@ namespace engine
                 application.get_audio ().set_volume (std::clamp (Console::to_float (arguments.at (0)), 0.f, 1.f));
             }, {} });
 
+            console.add ({ "scripts", "", "Objects, time of the last frame and memory of the scripts that are files", [&application] (const Arguments & )
+            {
+                const Lua_Runtime & lua = application.get_lua ();
+
+                std::size_t objects = 0;
+                float       total   = 0.f;
+
+                for (const Lua_Runtime::Cost & cost : lua.get_costs ())
+                {
+                    log_info ("%-32s %5zu objects  %7.3f ms", cost.file.c_str (), cost.objects, double(cost.milliseconds));
+
+                    objects += cost.objects;
+                    total   += cost.milliseconds;
+                }
+
+                log_info ("%zu running, %.3f ms, %zu KB of memory in all", objects, double(total), lua.get_memory () / 1024);
+            }, {} });
+
             console.add ({ "profile", "on|off|save [file]", "Records what each thread does, or saves it for ui.perfetto.dev", [] (const Arguments & arguments)
             {
                 Profiler & profiler = Profiler::get ();

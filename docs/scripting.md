@@ -25,6 +25,8 @@ function Lift:on_update (dt)        -- every frame; dt is the seconds since the 
 end
 ```
 
+The demo has three to read, in `Game/assets/scripts`: `door.lua` (a trigger that moves another object), `pickup.lua` (spawn, sound, an event) and `sentry.lua` (a patrol that looks for the player, and `on_reload`).
+
 `on_destroy` runs when the game stops or the object goes away. Scripts of an object run in the order of the inspector, C++ ones included.
 
 Each object has its own `self`. A variable is declared with `local`, and a value that lasts goes in `self`: reading or writing a name that does not exist is an error.
@@ -51,6 +53,8 @@ What the file leaves in its table, apart from functions and names that start wit
 `entity`, `transform`, `get`, `on`, `destroy`, `after`, `every` and `run` are names of the engine and cannot be used.
 
 ## What a script can use
+
+**Help > Script help** in the editor lists all of it, by groups or searched, with an example of each one to copy. It is also in the command palette.
 
 **The object**: `self.entity`. A field of `object ()`, `find` or a callback give objects of the same kind: see [Objects](#objects).
 
@@ -99,7 +103,7 @@ end
 publish ("picked_up", { points = 5, by = self.entity })
 ```
 
-The events of the engine and of the game written in C++ are heard and published with the same two: `ui_clicked`, `ui_changed`, `trigger_enter`, `trigger_exit`, `collision_enter`, `joint_broken` and the ones the game registers. Any other name is an event of the scripts, which C++ gets as `Script_Event`. An event arrives after the scripts of the frame have run. Numbers, texts, toggles, vectors, rotations, objects and lists of `vec3` can travel in one, not other tables.
+The events of the engine and of the game written in C++ are heard and published with the same two: `ui_clicked`, `ui_changed`, `trigger_enter`, `trigger_exit`, `collision_enter`, `joint_broken` and the ones the game registers. Any other name is an event of the scripts, which C++ gets as `Script_Event`. An event arrives after the scripts of the frame have run. Numbers, texts, toggles, vectors, rotations, objects and lists of `vec3` can travel in one, not other tables. A whole number arrives whole: `points = 1` is heard as `1`, not `1.0`. C++ receives it as `std::int64_t`, and the others as `double`.
 
 ## Collisions and clicks
 
@@ -143,9 +147,28 @@ The options are `{ ignore = object, only_static = true, layers = { "Default" } }
 
 ## Saving while it runs
 
-A file that is saved is read again in less than a second, also during Play, and so are the files that require it. The values stay; a field that still had its old initial value takes the new one. What the objects of the file had asked for with `self:after`, `self:every`, `self:run` and `self:on` is forgotten, because those are the old functions, and `on_create` is not called again: stop and play to have them back.
+A file that is saved is read again in less than a second, also during Play, and so are the files that require it. The values stay; a field that still had its old initial value takes the new one. What the objects of the file had asked for with `self:after`, `self:every`, `self:run` and `self:on` is forgotten, because those are the old functions, and `on_create` is not called again. A script that has `on_reload` is told, and asks for them again there:
+
+```lua
+function Sentry:listen ()
+    self:on ("picked_up", function (event) self.speed = self.speed + event.points end)
+end
+
+function Sentry:on_create () self:listen () end
+function Sentry:on_reload () self:listen () end
+```
+
+`on_reload` runs in the next frame of the game, only in objects that had started. A function of `self:run` starts from its beginning.
 
 A file with a mistake leaves the last good version running. The console and the card of the script say what is wrong and where; a click opens that line. An error while running stops that script in that object until the file is saved, and is said once.
+
+## Completion in VS Code
+
+When a project is opened in the editor, the engine writes `.genesis/engine.lua`, with every name and component for the [Lua language server](https://github.com/LuaLS/lua-language-server), and a `.luarc.json` if the project has none. Install the extension *Lua* by sumneko and open the folder of the project. `engine.lua` is written again when it changes; `.luarc.json` is yours and is never overwritten. Neither goes into an exported game, and `.genesis` does not need to be kept in version control.
+
+## Cost
+
+The console command `scripts` shows, for each file, how many objects run it and the milliseconds of the last frame, and the memory of all of them together. In Release, 1,000 objects with a small script that moves them take about 0.7 ms (0.56 ms in an exported game, without the limit of time); the same in C++ takes 0.03 ms.
 
 ## Limits
 

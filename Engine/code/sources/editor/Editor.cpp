@@ -1791,8 +1791,12 @@ namespace engine
         std::unordered_set< Entity > parents;
         registry.view< Transform >().each ([&] (Entity , const Transform & transform) { if (registry.valid (transform.parent)) parents.insert (transform.parent); });
 
+        // The selected ones at the end, so that no other label covers theirs.
+        for (const bool selected : { false, true })
         registry.view< Transform, Name >().each ([&] (Entity entity, const Transform & transform, const Name & name)
         {
+            if (debug_ui.is_selected (entity) != selected) return;
+
             if (registry.has< Mesh_Renderer >(entity) || is_ui (registry, entity) || parents.contains (entity) || registry.has< Editor_Hidden >(entity)) return;
 
             const glm::vec4 clip = frame.projection * frame.view * glm::vec4(transform.get_world_position (), 1.f);
@@ -1810,13 +1814,14 @@ namespace engine
 
             // A pill under it: the scene can have any colour. The selected one is solid, with the
             // text on the window colour of the theme and its own colour around.
-            list.AddRectFilled (from, to, is_on ? ui::color (ui::theme ().window) : IM_COL32(12, 10, 24, 150), size);
+            list.AddRectFilled (from, to, is_on ? ui::color (ui::theme ().window) : ui::color (scene_label_color, scene_label_opacity), size);
 
             if (is_on) list.AddRect (from, to, ui::color (look.tint), size, ui::px (2.f));
 
             const ImU32 front = is_on ? ui::color (ui::theme ().text) : IM_COL32(255, 255, 255, 235);
 
-            ui::draw_icon (list, look.icon, corner, size, ui::color (look.tint));
+            // The selected one is over the window colour, the others over the dark pill.
+            ui::draw_icon (list, look.icon, corner, size, is_on ? ui::color (look.tint) : ui::color (tint_over_scene (ui::theme (), look.tint)));
             list.AddText  ({ corner.x + size + ui::px (5.f), point.y + lower - text.y * 0.5f }, front, name.value.c_str ());
         });
     }

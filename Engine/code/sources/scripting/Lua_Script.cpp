@@ -193,9 +193,11 @@ namespace engine
 
             for (const Slot & slot : slots) push (slot);
 
-            // Their functions are the ones of the file as it was.
+            // Their functions are the ones of the file as it was: on_reload can ask for them again.
             clear_tasks     ();
             clear_listeners ();
+
+            reloaded = started;
         }
 
         return true;
@@ -288,7 +290,7 @@ namespace engine
         },
         problem);
 
-        if (good) ++state.instances;
+        if (good) { ++state.instances; ++script.objects; }
         else      fail (problem);
     }
 
@@ -306,6 +308,7 @@ namespace engine
 
         instance = LUA_NOREF;
         --state.instances;
+        --script_class ().objects;
     }
 
     void Lua_Script::clear_tasks ()
@@ -442,6 +445,7 @@ namespace engine
 
         if (!sync () || stopped) return false;
         if (!started) start ();
+        else          catch_up ();
 
         return !stopped && instance != LUA_NOREF;
     }
@@ -507,9 +511,18 @@ namespace engine
         if (stopped) return;
 
         started = fresh = true;
-        call ("on_create", nullptr);
+        reloaded = false;                                   // on_create is of the new file
+        call (callback::create, nullptr);
 
         if (stopped) started = false;                       // it is tried again when the file is saved
+    }
+
+    void Lua_Script::catch_up ()
+    {
+        if (stopped || !std::exchange (reloaded, false)) return;
+
+        fresh = true;
+        call (callback::reload, nullptr);
     }
 
     void Lua_Script::call (const char * function, const float * delta_time)
@@ -568,18 +581,23 @@ namespace engine
     {
         if (!sync () || stopped) return;
 
+        const auto before = std::chrono::steady_clock::now ();
+
         if (!started) start ();
+        else          catch_up ();
         if (!stopped && !std::exchange (fresh, false)) tick (delta_time);
-        if (!stopped) call ("on_update", &delta_time);
+        if (!stopped) call (callback::update, &delta_time);
+
+        script_class ().spent += std::chrono::duration< float, std::milli >(std::chrono::steady_clock::now () - before).count ();
     }
 
     void Lua_Script::on_destroy ()
     {
-        if (started && !stopped && instance != LUA_NOREF) call ("on_destroy", nullptr);
+        if (started && !stopped && instance != LUA_NOREF) call (callback::destroy, nullptr);
 
         pull    ();
         release ();
-        started = stopped = false;
+        started = stopped = reloaded = false;
         error.clear ();
     }
 

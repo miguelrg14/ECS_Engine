@@ -41,6 +41,9 @@ namespace engine
             { "model", Asset_Type::model }, { "material", Asset_Type::material }, { "scene",   Asset_Type::scene   },
         };
 
+        /// What can be read of an object after a dot.
+        constexpr const char * object_values[] { "name", "is_alive", "transform", "parent" };
+
         // --------------------------------------------------------------------
         // Objects
 
@@ -328,6 +331,13 @@ namespace engine
 
         int math_clamp (lua_State * lua)
         {
+            // Whole numbers stay whole, as with math.min and math.max.
+            if (lua_isinteger (lua, 1) && lua_isinteger (lua, 2) && lua_isinteger (lua, 3))
+            {
+                lua_pushinteger (lua, std::min (std::max (lua_tointeger (lua, 1), lua_tointeger (lua, 2)), lua_tointeger (lua, 3)));
+                return 1;
+            }
+
             const double value = luaL_checknumber (lua, 1), low = luaL_checknumber (lua, 2), high = luaL_checknumber (lua, 3);
 
             lua_pushnumber (lua, std::min (std::max (value, low), high));
@@ -848,6 +858,15 @@ namespace engine
         lua_pushcfunction (lua, &guarded< transform_move    >); lua_setfield (lua, -2, "move");
         lua_pushcfunction (lua, &guarded< transform_turn    >); lua_setfield (lua, -2, "turn");
         lua_pushcfunction (lua, &guarded< transform_look_at >); lua_setfield (lua, -2, "look_at");
+
+        for (lua_pushnil (lua); lua_next (lua, -2); lua_pop (lua, 1))
+        {
+            state.names.insert ((lua_isfunction (lua, -1) ? "transform:" : "transform.") + std::string(lua_tostring (lua, -2)));
+        }
+
+        for (const char * name : object_values) state.names.insert (std::string("object.") + name);
+
+        note_object_names (state.names);
 
         lua_pushvalue    (lua, -1);
         lua_pushcclosure (lua, &guarded< transform_index >, 1);

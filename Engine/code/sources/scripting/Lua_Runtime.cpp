@@ -361,6 +361,16 @@ namespace engine
         return true;
     }
 
+    void note_names (lua_State * lua, int table, const std::string & prefix, char separator, std::set< std::string > & names)
+    {
+        table = lua_absindex (lua, table);
+
+        for (lua_pushnil (lua); lua_next (lua, table); lua_pop (lua, 1))
+        {
+            if (lua_type (lua, -2) == LUA_TSTRING) names.insert (prefix + separator + lua_tostring (lua, -2));
+        }
+    }
+
     Lua_Runtime::State & state_of (lua_State * lua)
     {
         return **static_cast< Lua_Runtime::State ** >(lua_getextraspace (lua));
@@ -569,6 +579,31 @@ namespace engine
 
         const int globals = lua_gettop (lua);
 
+        // The names of Lua itself, to know afterwards which ones are of the engine. Ours replaces these two.
+        for (const char * name : { "print", "warn" })
+        {
+            lua_pushnil  (lua);
+            lua_setfield (lua, globals, name);
+        }
+
+        std::set< std::string > of_lua;
+
+        const auto collect = [lua, globals] (std::set< std::string > & names)
+        {
+            for (lua_pushnil (lua); lua_next (lua, globals); lua_pop (lua, 1))
+            {
+                if (lua_type (lua, -2) != LUA_TSTRING) continue;
+
+                const std::string name = lua_tostring (lua, -2);
+
+                // A library: what is inside it counts, not the table.
+                if (lua_istable (lua, -1) && name != "_G") note_names (lua, -1, name, '.', names);
+                else                                       names.insert (name);
+            }
+        };
+
+        collect (of_lua);
+
         open_vectors (lua, globals);
         open_api     (lua, globals);
         open_objects (lua);
@@ -576,6 +611,16 @@ namespace engine
 
         lua_pushcfunction (lua, &guarded< script_table >);
         lua_setfield      (lua, globals, "script");
+
+        std::set< std::string > all;
+
+        collect (all);
+        std::ranges::set_difference (all, of_lua, std::inserter (state->names, state->names.end ()));
+
+        for (const char * name : callback::all) state->names.insert (name);
+
+        state->names.insert ("self.entity");                 // in the table of each object
+        state->names.insert ("self.transform");
 
         for (const char * name : { "math", "string", "table", "utf8", "coroutine", "input", "quat", "physics", "sound" }) share (lua, globals, name);
 
@@ -694,7 +739,23 @@ namespace engine
 
     std::optional< std::string > Lua_Runtime::take_scene () { return std::exchange (state->next_scene, std::nullopt); }
 
-    void Lua_Runtime::advance (float delta_time) { state->time += delta_time; }
+    void Lua_Runtime::advance (float delta_time)
+    {
+        state->time += delta_time;
+
+        for (auto & [file, script] : state->classes) script.last = std::exchange (script.spent, 0.f);
+    }
+
+    std::vector< Lua_Runtime::Cost > Lua_Runtime::get_costs () const
+    {
+        std::vector< Cost > costs;
+
+        for (const auto & [file, script] : state->classes) costs.push_back ({ file, script.objects, script.last });
+
+        return costs;
+    }
+
+    std::vector< std::string > Lua_Runtime::get_names () const { return { state->names.begin (), state->names.end () }; }
 
     std::size_t Lua_Runtime::get_memory () const { return state->memory; }
 
