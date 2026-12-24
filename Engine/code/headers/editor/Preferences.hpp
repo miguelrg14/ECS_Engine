@@ -17,7 +17,9 @@ namespace engine
         static constexpr std::size_t most_projects = 10;
         static constexpr std::size_t most_choices  = 20;
 
-        std::string theme   = "Genesis";
+        static constexpr int look = 2;                      // of the file: which look of the editor it was written by
+
+        std::string theme   = "Reef";
         float       scale   = 1.f;                          // from 0.7 to 2
         float       corners = 1.f;                          // from 0 to 1.6
         float       spacing = 1.f;                          // from 0.7 to 1.4

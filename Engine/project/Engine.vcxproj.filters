@@ -507,6 +507,9 @@
     <ClInclude Include="..\code\sources\editor\First_Steps_View.hpp">
       <Filter>code\sources\editor</Filter>
     </ClInclude>
+    <ClInclude Include="..\code\sources\editor\Paints.hpp">
+      <Filter>code\sources\editor</Filter>
+    </ClInclude>
     <ClInclude Include="..\code\headers\ui\Font.hpp">
       <Filter>code\headers\ui</Filter>
     </ClInclude>
@@ -831,6 +834,9 @@
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\editor\First_Steps_View.cpp">
+      <Filter>code\sources\editor</Filter>
+    </ClCompile>
+    <ClCompile Include="..\code\sources\editor\Paints.cpp">
       <Filter>code\sources\editor</Filter>
     </ClCompile>
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp">

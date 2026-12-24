@@ -193,6 +193,7 @@
     <ClInclude Include="..\code\sources\editor\Material_Preview.hpp" />
     <ClInclude Include="..\code\sources\editor\Material_View.hpp" />
     <ClInclude Include="..\code\sources\editor\First_Steps_View.hpp" />
+    <ClInclude Include="..\code\sources\editor\Paints.hpp" />
     <ClInclude Include="..\code\headers\ui\Font.hpp" />
     <ClInclude Include="..\code\headers\ui\Ui_Layout.hpp" />
     <ClInclude Include="..\code\headers\ui\Ui_Renderer.hpp" />
@@ -332,6 +333,7 @@
     <ClCompile Include="..\code\sources\editor\Motion.cpp" />
     <ClCompile Include="..\code\sources\editor\Toolbar_Fit.cpp" />
     <ClCompile Include="..\code\sources\editor\First_Steps_View.cpp" />
+    <ClCompile Include="..\code\sources\editor\Paints.cpp" />
     <ClCompile Include="..\code\sources\animation\Gltf_Loader.cpp" />
     <ClCompile Include="..\code\sources\animation\Skeleton.cpp" />
     <ClCompile Include="..\code\sources\audio\Audio.cpp" />

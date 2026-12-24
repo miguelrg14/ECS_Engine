@@ -32,6 +32,8 @@ namespace engine
 
     private:
 
+        void draw_header   ();
+
         void draw_projects ();
         void draw_steps    ();
     };

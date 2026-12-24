@@ -90,7 +90,10 @@ namespace engine::ui
                 const ImVec2    p = point (a), q = point (b);
                 const glm::vec3 paint = tone ? *tone : theme ().along_gradient (a);
 
-                list.AddQuadFilled ({ p.x, p.y }, { q.x, q.y }, { q.x, base }, { p.x, base }, color (paint, 0.18f));
+                // The colour of the line, faint: toned first, or its orange and yellow would look olive underneath.
+                const glm::vec3 under = theme ().is_light () ? paint : ui::tone (paint, 0.6f);
+
+                list.AddQuadFilled ({ p.x, p.y }, { q.x, q.y }, { q.x, base }, { p.x, base }, color (under, 0.22f));
             }
 
             list.Flags = flags;

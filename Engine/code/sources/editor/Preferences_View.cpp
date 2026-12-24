@@ -10,6 +10,8 @@
 #include "core/Platform.hpp"
 #include "core/Project.hpp"
 
+#include <glm/geometric.hpp>
+
 #include <imgui_internal.h>
 
 #include <algorithm>
@@ -59,12 +61,12 @@ namespace engine
             ImGui::Dummy      ({ 0.f, em * 0.5f });
         }
 
-        /// The editor in small, with the colours of a theme.
+        /// The editor in small, with the colours of a theme: its paint, a list, its tints, a field and a button.
         void draw_miniature (ImDrawList & list, const Theme & theme, const ImVec2 & from, const ImVec2 & to)
         {
-            const float width = to.x - from.x, height = to.y - from.y, round = width * 0.04f * ui::roundness ();
+            const float width = to.x - from.x, height = to.y - from.y, round = width * 0.045f * ui::roundness ();
 
-            const auto at   = [&] (float x, float y) { return ImVec2(from.x + width * x, from.y + height * y); };
+            const auto at   = [&] (float x, float y) { return ImVec2(std::round (from.x + width * x), std::round (from.y + height * y)); };
             const auto box  = [&] (float x, float y, float right, float bottom, const glm::vec3 & color, float corners)
             {
                 list.AddRectFilled (at (x, y), at (right, bottom), ui::color (color), corners);
@@ -72,53 +74,37 @@ namespace engine
 
             box (0.f, 0.f, 1.f, 1.f, theme.deep, round);
 
-            ui::draw_gradient (list, at (0.f, 0.f), at (1.f, 0.12f), theme.gradient, 1.f, round, ImDrawFlags_RoundCornersTop);
-
-            box (0.02f, 0.15f, 0.24f, 0.97f, theme.window, round);
-            box (0.26f, 0.15f, 0.72f, 0.66f, theme.window, round);
-            box (0.26f, 0.69f, 0.72f, 0.97f, theme.window, round);
-            box (0.74f, 0.15f, 0.98f, 0.97f, theme.window, round);
+            ui::draw_paint (list, from, at (1.f, 0.36f), theme, 0.9f, round, ImDrawFlags_RoundCornersTop);
 
             // The list of objects, with one selected.
 
-            box (0.035f, 0.31f, 0.225f, 0.40f, theme.accent * 0.35f + theme.window * 0.65f, round * 0.5f);
+            box (0.035f, 0.42f, 0.29f, 0.94f, theme.window, round * 0.5f);
 
-            for (int line = 0; line < 6; ++line)
+            static constexpr Tint  marks  [4] { Tint::teal, Tint::blue, Tint::yellow, Tint::pink };
+            static constexpr float lengths[4] { 0.105f, 0.132f, 0.088f, 0.114f };
+
+            for (std::size_t line = 0; line < 4; ++line)
             {
-                const float y = 0.20f + float(line) * 0.12f;
+                const float y = 0.48f + float(line) * 0.105f;
 
-                box (0.05f, y, 0.075f, y + 0.035f, theme.tints[std::size_t(line) % tint_count], 2.f);
-                box (0.09f, y, 0.19f - float(line % 3) * 0.02f, y + 0.035f, line == 1 ? theme.text : theme.dim, 2.f);
+                box (0.07f, y, 0.10f, y + 0.055f, theme.get (marks[line]), 2.f);
+                box (0.12f, y, 0.12f + lengths[line], y + 0.055f, line == 1 ? theme.text : theme.dim, 2.f);
             }
 
-            // The scene, with a cube.
+            // The tints.
 
-            const auto spot = [&] (float x, float y) { return at (0.49f + x, 0.40f + y); };
-
-            list.AddQuadFilled (spot (0.f, -0.17f), spot (0.085f, -0.08f), spot (0.f, 0.01f), spot (-0.085f, -0.08f), ui::color (theme.get (Tint::yellow)));
-            list.AddQuadFilled (spot (-0.085f, -0.08f), spot (0.f, 0.01f), spot (0.f, 0.19f), spot (-0.085f, 0.09f), ui::color (theme.get (Tint::pink)));
-            list.AddQuadFilled (spot (0.085f, -0.08f), spot (0.085f, 0.09f), spot (0.f, 0.19f), spot (0.f, 0.01f), ui::color (theme.get (Tint::teal)));
-
-            // The tints, as assets.
+            box (0.32f, 0.42f, 0.965f, 0.70f, theme.window, round * 0.5f);
 
             for (std::size_t i = 0; i < tint_count; ++i)
             {
-                const float x = 0.285f + float(i) * 0.054f;
-                box (x, 0.75f, x + 0.04f, 0.90f, theme.tints[i], round * 0.6f);
+                list.AddCircleFilled (at (0.375f + float(i) * 0.0765f, 0.56f), width * 0.027f, ui::color (theme.tints[i]));
             }
 
-            // Values, and a button.
+            // A field and a button.
 
-            for (int line = 0; line < 4; ++line)
-            {
-                const float y = 0.21f + float(line) * 0.13f;
+            box (0.32f, 0.77f, 0.65f, 0.94f, theme.raised, round * 0.5f);
 
-                box (0.76f, y + 0.015f, 0.82f, y + 0.045f, theme.dim, 2.f);
-                box (0.84f, y, 0.96f, y + 0.08f, theme.raised, round * 0.5f);
-                box (0.855f, y + 0.025f, 0.91f, y + 0.055f, theme.text, 2.f);
-            }
-
-            box (0.76f, 0.76f, 0.96f, 0.88f, theme.accent, round * 0.7f);
+            ui::draw_fade (list, at (0.675f, 0.77f), at (0.965f, 0.94f), theme.get (Tint::pink), melted (theme, Tint::pink), round * 0.5f);
         }
 
         /// The names of the keys of a chord: "Ctrl+Shift+S" are three.
@@ -247,6 +233,8 @@ namespace engine
 
         if (ui::begin_panel ("Preferences", Icon::palette, Tint::pink, &is_open, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings))
         {
+            draw_header ();
+
             ImGui::BeginChild ("pages", { em * 12.5f, 0.f });
             draw_sidebar ();
             ImGui::EndChild ();
@@ -277,6 +265,30 @@ namespace engine
         else                                             stop_preview ();
     }
 
+    /// Paint with the name of the page on glass.
+    void Preferences_View::draw_header ()
+    {
+        const float  em     = ui::em ();
+        const float  height = ui::paint_header (em * 4.6f, 0.42f);
+        const ImVec2 corner (ImGui::GetCursorScreenPos ().x, ImGui::GetCurrentWindow ()->InnerRect.Min.y);
+        ImDrawList & list   = *ImGui::GetWindowDrawList ();
+
+        const Page_Info &  info = pages[std::size_t(page)];
+        const char * const name = query[0] ? "Search" : info.name;
+
+        ImGui::PushFont (ui::bold (), ImGui::GetStyle ().FontSizeBase * 1.25f);
+
+        const ImVec2 text = ImGui::CalcTextSize (name);
+
+        ui::draw_glass (list, { corner.x, corner.y + em * 0.7f }, { corner.x + text.x + em * 3.8f, corner.y + em * 3.2f }, em * 0.7f * ui::roundness ());
+        ui::draw_icon  (list, query[0] ? Icon::search : info.icon, { corner.x + em * 0.9f, corner.y + em * 1.3f }, em * 1.3f, ui::color (query[0] ? Tint::pink : info.tint));
+        list.AddText   ({ corner.x + em * 2.8f, corner.y + em * 1.95f - text.y * 0.5f }, ui::color (ui::theme ().text), name);
+
+        ImGui::PopFont ();
+
+        ImGui::Dummy ({ 0.f, height - em * 1.2f });
+    }
+
     void Preferences_View::draw_sidebar ()
     {
         const float em = ui::em ();
@@ -296,17 +308,14 @@ namespace engine
 
             if (ImGui::InvisibleButton ("page", { width, height })) { page = Page(i); query[0] = 0; }
 
-            const float light = ui::animate (ImGui::GetItemID (), selected ? 0.22f : ImGui::IsItemHovered () ? 0.1f : 0.f);
+            const float light = ui::animate (ImGui::GetItemID (), ImGui::IsItemHovered () && !selected ? 0.1f : 0.f);
 
             ImGui::PopID ();
 
             ImDrawList & list = *ImGui::GetWindowDrawList ();
 
-            if (light > 0.f)
-            {
-                list.AddRectFilled (corner, { corner.x + width, corner.y + height }, ui::color (info.tint, light), round);
-                if (selected) list.AddRectFilled (corner, { corner.x + em * 0.25f, corner.y + height }, ui::color (info.tint), round);
-            }
+            if      (selected)    ui::draw_chosen_row (list, corner, { corner.x + width, corner.y + height }, info.tint, round);
+            else if (light > 0.f) list.AddRectFilled  (corner, { corner.x + width, corner.y + height }, ui::color (info.tint, light), round);
 
             ui::draw_icon (list, info.icon, { corner.x + em * 0.8f, corner.y + (height - em * 1.2f) * 0.5f }, em * 1.2f, ui::color (info.tint));
 
@@ -397,7 +406,7 @@ namespace engine
             ImDrawList & list = *ImGui::GetWindowDrawList ();
             const ImVec2 to (corner.x + width, corner.y + picture);
 
-            ui::draw_gradient (list, corner, to, ui::theme ().gradient, ImGui::IsItemHovered () ? 0.4f : 0.2f, width * 0.04f * ui::roundness ());
+            ui::draw_gradient (list, corner, to, ui::theme (), ImGui::IsItemHovered () ? 0.4f : 0.2f, width * 0.04f * ui::roundness ());
             list.AddRect      (corner, to, ui::color (ui::theme ().accent, 0.7f), width * 0.04f * ui::roundness ());
             ui::draw_icon     (list, Icon::plus, { corner.x + (width - em * 2.6f) * 0.5f, corner.y + (picture - em * 2.6f) * 0.5f }, em * 2.6f, ui::color (ui::theme ().text));
 
@@ -691,9 +700,7 @@ namespace engine
         color ("Accent",      edited.accent);
 
         section ("Gradient");
-        color ("Left",   edited.gradient[0]);
-        color ("Middle", edited.gradient[1]);
-        color ("Right",  edited.gradient[2]);
+        changed |= draw_stops (edited.gradient);
 
         section ("Tints");
 
@@ -704,6 +711,65 @@ namespace engine
         ImGui::PopItemWidth ();
 
         if (changed) change_draft (edited);
+    }
+
+    bool Preferences_View::draw_stops (std::vector< glm::vec3 > & stops)
+    {
+        const float side    = ImGui::GetFrameHeight ();
+        bool        changed = false;
+        std::size_t removed = stops.size ();
+
+        // From left to right, each with its button to take it away: two are needed.
+
+        for (std::size_t i = 0; i < stops.size (); ++i)
+        {
+            ImGui::PushID (int(i));
+
+            const ImVec2 row    = ImGui::GetCursorScreenPos ();
+            const float  column = std::clamp (ImGui::GetContentRegionAvail ().x * 0.36f, ui::em () * 4.5f, ui::em () * 11.f);     // as ui::property
+
+            char label[24];
+            std::snprintf (label, sizeof(label), "Colour %zu", i + 1);
+
+            changed |= ui::edit_color (label, stops[i]);
+
+            // In the room that the short label leaves, so that the colours stay in line with the others.
+            const ImVec2 next = ImGui::GetCursorScreenPos ();
+
+            ImGui::SetCursorScreenPos ({ row.x + column - side - ui::em () * 0.4f, row.y });
+            ImGui::BeginDisabled      (stops.size () <= 2);
+            if (ui::icon_button ("remove", Icon::trash, Tint::red, "Take this colour away", false, side)) removed = i;
+            ImGui::EndDisabled        ();
+            ImGui::SetCursorScreenPos (next);
+
+            ImGui::PopID ();
+        }
+
+        if (removed < stops.size ())
+        {
+            stops.erase (stops.begin () + std::ptrdiff_t(removed));
+            changed = true;
+        }
+
+        ImGui::BeginDisabled (stops.size () >= most_stops);
+
+        if (ui::big_button ("Add a colour", Icon::plus, Tint::green, { ui::em () * 10.f, side }))
+        {
+            // Between the two neighbours that are most unlike, which is where there is room for one.
+            std::size_t after = 0;
+
+            for (std::size_t i = 1; i + 1 < stops.size (); ++i)
+            {
+                if (glm::distance (stops[i], stops[i + 1]) > glm::distance (stops[after], stops[after + 1])) after = i;
+            }
+
+            stops.insert (stops.begin () + std::ptrdiff_t(after) + 1, mix_colors (stops[after], stops[after + 1], 0.5f));
+            changed = true;
+        }
+
+        ImGui::EndDisabled ();
+
+        return changed;
     }
 
     void Preferences_View::save_draft ()

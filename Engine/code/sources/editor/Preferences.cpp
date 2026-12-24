@@ -31,6 +31,7 @@ namespace engine
     {
         const nlohmann::json file
         {
+            { "look",            look            },
             { "theme",           theme           },
             { "scale",           scale           },
             { "corners",         corners         },
@@ -72,6 +73,9 @@ namespace engine
         read (file, "asset_sort",           preferences.asset_sort);
         read (file, "asset_sort_backwards", preferences.asset_sort_backwards);
         read (file, "asset_column",         preferences.asset_column);
+
+        // Every file of before says "Genesis", which was there without anybody choosing it.
+        if (!file.contains ("look") && preferences.theme == "Genesis") preferences.theme = "Reef";
 
         if (preferences.asset_column != "types") preferences.asset_column = "folders";
 

@@ -151,6 +151,17 @@ namespace engine
         glViewport (0, 0, GLsizei(width), GLsizei(height));
     }
 
+    void Window::set_icon (const std::uint8_t * pixels, int side)
+    {
+        // SDL copies the pixels, and only reads them.
+        SDL_Surface * const surface = SDL_CreateRGBSurfaceWithFormatFrom (const_cast< std::uint8_t * >(pixels), side, side, 32, side * 4, SDL_PIXELFORMAT_RGBA32);
+
+        if (!surface) return;
+
+        SDL_SetWindowIcon (window_handle, surface);
+        SDL_FreeSurface   (surface);
+    }
+
     void Window::set_title (const std::string & title)
     {
         SDL_SetWindowTitle (window_handle, title.c_str ());

@@ -49,18 +49,135 @@ TEST (text_can_be_read_in_every_theme)
     }
 }
 
-TEST (menus_can_be_read_over_the_gradient)
+TEST (menus_can_be_read_over_the_paint)
 {
-    // They are at the left end, and the name of the scene at the right one.
+    // Whatever the paint has behind, the text is on glass.
 
     for (const Theme & theme : get_themes ())
     {
-        const glm::vec3 front = choose_text_color (theme.gradient[0]);
+        CHECK (contrast_on_glass (theme) >= 4.5f);
 
-        for (const float place : { 0.f, 0.05f, 0.1f, 0.15f, 0.2f }) CHECK (compute_contrast (front, theme.along_gradient (place)) >= 4.5f);
+        for (int i = 0; i <= 64; ++i)
+        {
+            const glm::vec3 color = theme.along_gradient (float(i) / 64.f);
 
-        CHECK (compute_contrast (choose_text_color (theme.gradient[2]), theme.along_gradient (0.97f)) >= 4.5f);
-        CHECK (find_problems (theme).empty ());
+            for (const glm::vec3 & painted : { color, color * color, glm::mix (color, glm::vec3(1.f), 0.5f) })
+            {
+                CHECK (compute_contrast (theme.text, glm::mix (painted, theme.deep, glass_opacity)) >= 4.5f);
+            }
+        }
+    }
+}
+
+TEST (a_gradient_passes_through_its_stops)
+{
+    for (const Theme & theme : get_themes ())
+    {
+        const float last = float(theme.gradient.size () - 1);
+
+        for (std::size_t i = 0; i < theme.gradient.size (); ++i)
+        {
+            CHECK (glm::distance (theme.along_gradient (float(i) / last), theme.gradient[i]) < 0.001f);
+        }
+    }
+}
+
+TEST (a_gradient_never_goes_through_grey)
+{
+    // How far a colour is from the grey that looks as light (OKLab).
+    const auto strength = [] (const glm::vec3 & color)
+    {
+        const auto linear = [] (float value) { return value <= 0.04045f ? value / 12.92f : std::pow ((value + 0.055f) / 1.055f, 2.4f); };
+
+        const float r = linear (color.r), g = linear (color.g), b = linear (color.b);
+
+        const float l = std::cbrt (0.4122214708f * r + 0.5363325363f * g + 0.0514459929f * b);
+        const float m = std::cbrt (0.2119034982f * r + 0.6806995451f * g + 0.1073969566f * b);
+        const float s = std::cbrt (0.0883024619f * r + 0.2817188376f * g + 0.6299787005f * b);
+
+        return std::hypot (1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s, 0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s);
+    };
+
+    for (const Theme & theme : get_themes ())
+    {
+        for (int i = 0; i <= 64; ++i) CHECK (strength (theme.along_gradient (float(i) / 64.f)) > 0.06f);
+    }
+}
+
+TEST (a_theme_with_three_stops_still_loads)
+{
+    const Theme read = theme_from_text (R"({ "name": "Old", "gradient": [ "#5528DB", "#DC248E", "#FE9C48" ] })");
+
+    CHECK (read.gradient.size () == 3u);
+    CHECK (read.name == "Old");
+
+    // With fewer than two, the one of the theme under it stays.
+    CHECK (theme_from_text (R"({ "gradient": [ "#000000" ] })").gradient == get_themes ()[0].gradient);
+    CHECK (theme_from_text (R"({ "gradient": [] })").gradient == get_themes ()[0].gradient);
+}
+
+TEST (a_theme_can_have_from_two_to_eight_stops)
+{
+    std::string colors = R"("#102030", "#405060")";
+
+    for (std::size_t count = 2; count <= most_stops; ++count)
+    {
+        const Theme read = theme_from_text (R"({ "gradient": [ )" + colors + " ] }");
+
+        CHECK (read.gradient.size () == count);
+        CHECK (theme_from_text (to_text (read)).gradient.size () == count);
+
+        colors += R"(, "#708090")";
+    }
+
+    bool thrown = false;
+
+    try                              { theme_from_text (R"({ "gradient": [ )" + colors + " ] }"); }
+    catch (const std::exception & )  { thrown = true; }
+
+    CHECK (thrown);
+}
+
+TEST (the_number_of_a_slider_can_be_read_in_every_theme)
+{
+    for (const Theme & theme : get_themes ())
+    {
+        CHECK (contrast_on_slider (theme) >= 4.5f);
+
+        for (int i = 0; i <= 64; ++i)
+        {
+            const glm::vec3 fill = tone_over (theme, theme.along_gradient (float(i) / 64.f), theme.raised, fill_opacity);
+
+            CHECK (compute_contrast (theme.text, fill) >= 4.5f);
+        }
+    }
+}
+
+TEST (a_melted_button_keeps_its_text)
+{
+    for (const Theme & theme : get_themes ())
+    {
+        for (std::size_t i = 0; i < tint_count; ++i)
+        {
+            const Tint      tint  = Tint(i);
+            const glm::vec3 to    = melted (theme, tint), front = choose_text_color (theme.get (tint));
+
+            for (int step = 0; step <= 8; ++step) CHECK (compute_contrast (front, glm::mix (theme.get (tint), to, float(step) / 8.f)) >= 4.5f);
+        }
+    }
+}
+
+TEST (a_chosen_row_can_be_read_in_every_theme)
+{
+    for (const Theme & theme : get_themes ())
+    {
+        for (std::size_t i = 0; i < tint_count; ++i)
+        {
+            const glm::vec3 first = tone_over (theme, theme.get (Tint(i)), theme.window, 0.38f);
+            const glm::vec3 last  = tone_over (theme, theme.get (fading_into (Tint(i))), theme.window, 0.12f);
+
+            for (int step = 0; step <= 8; ++step) CHECK (compute_contrast (theme.text, glm::mix (first, last, float(step) / 8.f)) >= 4.5f);
+        }
     }
 }
 
@@ -73,13 +190,14 @@ TEST (a_theme_goes_to_text_and_back)
         CHECK (read.name == theme.name);
         CHECK (to_text (read) == to_text (theme));
         CHECK (glm::distance (read.accent, theme.accent) < 0.003f);
-        CHECK (glm::distance (read.gradient[2], theme.gradient[2]) < 0.003f);
+        CHECK (read.gradient.size () == theme.gradient.size ());
+        CHECK (glm::distance (read.gradient.back (), theme.gradient.back ()) < 0.003f);
         CHECK (glm::distance (read.tints[7], theme.tints[7]) < 0.003f);
     }
 
     // What is missing comes from a theme of the same kind.
 
-    CHECK (to_text (theme_from_text (R"({ "name": "Genesis" })")) == to_text (get_themes ()[0]));
+    CHECK (to_text (theme_from_text (R"({ "name": "Reef" })")) == to_text (get_themes ()[0]));
     CHECK (theme_from_text (R"({ "window": "#FAFAFA" })").is_light ());
     CHECK (!theme_from_text (R"({ "window": "#101010" })").is_light ());
 }
@@ -138,7 +256,7 @@ TEST (fixing_the_contrast_always_works)
 
         theme.name = "Flat";
         theme.deep = theme.window = theme.raised = theme.text = theme.dim = theme.accent = color;
-        theme.gradient.fill (color);
+        theme.gradient.assign (3, color);
         theme.tints.fill (color);
 
         return theme;
@@ -176,8 +294,9 @@ TEST (every_built_in_theme_has_tints_of_its_own)
 {
     const auto & themes = get_themes ();
 
-    CHECK (themes.size () == 7u);
-    CHECK (themes[0].name == "Genesis" && themes[1].name == "Lagoon" && themes[2].name == "Aurora");
+    CHECK (themes.size () == 9u);
+    CHECK (themes[0].name == "Reef" && themes[1].name == "Pearl" && themes[2].name == "Genesis");
+    CHECK (!themes[0].is_light () && themes[1].is_light ());
 
     for (std::size_t a = 0; a < themes.size (); ++a)
     {
@@ -207,7 +326,7 @@ TEST (themes_have_different_names_and_tints)
         }
 
         CHECK (glm::distance (theme.along_gradient (0.f), theme.gradient[0]) < 0.001f);
-        CHECK (glm::distance (theme.along_gradient (1.f), theme.gradient[2]) < 0.001f);
+        CHECK (glm::distance (theme.along_gradient (1.f), theme.gradient.back ()) < 0.001f);
     }
 }
 

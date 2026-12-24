@@ -39,6 +39,7 @@ namespace engine
     class First_Steps_View;
     enum class First_Step;
     class Notices;
+    class Paints;
     class Palette_View;
     class Physics_System;
     class Preferences_View;
@@ -122,6 +123,7 @@ namespace engine
         Editor_Services services;
 
         std::unique_ptr< Thumbnails     > thumbnails;           // created the first time they are needed
+        std::unique_ptr< Paints         > paints;               // the pictures of the gradient of the theme
         std::unique_ptr< Scene_View     > scene_view;
         std::unique_ptr< Hierarchy_View > hierarchy_view;
         std::unique_ptr< Inspector_View > inspector_view;

@@ -50,7 +50,10 @@ namespace engine
 
             ImDrawList & list = *ImGui::GetWindowDrawList ();
 
-            if (is_on || ImGui::IsItemHovered ()) list.AddRectFilled (corner, { corner.x + width, corner.y + height }, ui::color (tint, is_on ? 0.28f : 0.12f), ui::em () * 0.4f);
+            const ImVec2 end (corner.x + width, corner.y + height);
+
+            if      (is_on)                  ui::draw_chosen_row (list, corner, end, tint, ui::em () * 0.4f);
+            else if (ImGui::IsItemHovered ()) list.AddRectFilled (corner, end, ui::color (tint, 0.12f), ui::em () * 0.4f);
 
             const float text_y = corner.y + (height - ImGui::GetTextLineHeight ()) * 0.5f;
 
@@ -659,7 +662,11 @@ namespace engine
             draw_cell (entry, size);
         }
 
-        if (column == 0) ui::hint (is_flat () ? "Nothing matches." : "This folder is empty. Right click to add something, or drop files from Windows here.");
+        if (column == 0)
+        {
+            if (is_flat ()) ui::empty_state (Icon::search, "Nothing matches", "Try another word, or another kind of file.");
+            else            ui::empty_state (Icon::folder, "This folder is empty", "Right click to add something, or drop files from Windows here.");
+        }
 
         // The empty space: a click chooses nothing, the right button shows what can be done here.
 

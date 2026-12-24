@@ -467,7 +467,7 @@ Until here the tools were windows floating over the game. Now the game is one mo
 
 **Who has the keys.** The events reach Dear ImGui first. With the editor visible, the game gets the keyboard only while the scene window has the focus and nobody is writing, and the mouse only while it is over the scene. Pressing Play gives the focus to the scene.
 
-**A language for the eyes.** There are eight tints, and each kind of thing always has the same one: lights are yellow, cameras violet, meshes blue, in the hierarchy, in the inspector, in the assets and over the scene (`Look`). A theme is a small table: backgrounds, text, a gradient and the eight tints, tuned to each theme with the same meaning in all of them. The tests compute the contrast of each combination as the WCAG guidelines define it, so a built-in theme that cannot be read does not build.
+**A language for the eyes.** There are eight tints, and each kind of thing always has the same one: lights are yellow, cameras violet, meshes blue, in the hierarchy, in the inspector, in the assets and over the scene (`Look`). A theme is a small table: backgrounds, text, a gradient of two to eight colours and the eight tints, tuned to each theme with the same meaning in all of them. The tests compute the contrast of each combination as the WCAG guidelines define it, so a built-in theme that cannot be read does not build.
 
 **Icons without images.** An icon is a line of text such as `"f 4 2.5 13.5 8 4 13.5"`: a letter for the shape and its coordinates in a square of 16. They need no texture or font, and are sharp at any size.
 
@@ -599,6 +599,11 @@ Keys and preferences belong to the person, not to the project: they are in `%APP
 ### Themes of the user
 `make_theme` builds a whole theme, dark or light, from one colour: backgrounds, gradient, accent and the eight tints in OKLCH, so that all of them look equally light. `find_problems` says in plain words what cannot be read, and `fix_contrast` moves colours a little at a time until it can. `Theme_Library` keeps the built-in themes and one JSON file for each of the user in `themes/`, and a file with a mistake is reported and left out. While a theme that cannot be read is edited, the editor is shown with its text put right, so there is always a way back.
 
+### Paint and gradients
+There are nine built-in themes; *Reef* is the one at the start and *Pearl* the light one. The colours of a gradient are mixed in OKLab keeping their strength (`mix_colors`), so that two opposite colours do not meet in grey. `Paints` turns a gradient into two kinds of texture: a ramp of 256 pixels, filled by the processor, for sliders, buttons and cards, and the liquid paint of the menu bar and the headers, drawn by a fragment shader at the exact size in pixels where it is shown. A paint is drawn again only when its colours or its size change, and the few that move (first steps and *About*, while they have the focus and *less motion* is off) at most thirty times a second. Text over the paint has a dark or light glass under it, and the tests measure the contrast over that glass and over a filled slider.
+
+`Preferences` keeps the number of the look. A file without it that names the old default theme gets *Reef*; any other choice is kept, and a theme file with three colours in its gradient still loads.
+
 ### Preferences
 One window (`Preferences_View`, `Ctrl+,`) with five pages: appearance, your theme, keys, layouts and code editor. It only asks `Workspace` to change things, which applies them between frames, because a style or a layout cannot change in the middle of one. An `editor.ini` of an older version, with `Theme=` and `Size=`, is read once if there are no preferences yet.
 
@@ -729,6 +734,7 @@ The toolbar gives up, in order, the text of *Play* and the groups that are used 
 | `editor/Scene_Folders` | `Scene_Folders.hpp/.cpp` | What the folders of the hierarchy do: moving, removing, marks and kinds. |
 | `editor/Workspace` | `Scene_View`, `Hierarchy_View`, `Inspector_View`, `World_View`, `Stats_View`, `Console_View`, `Profiler_View`, `Asset_Browser` | Main window of the editor and what is docked in it. |
 | `editor/Theme`, `Icons`, `Widgets`, `Look` | | Colours, icons, widgets, and which ones each kind of thing has. |
+| `editor/Paints` | `.hpp/.cpp` | The textures of the gradients and of the liquid paint. |
 | `editor/Theme_Library`, `Layout_Text` | | Themes of the user as files, and the check of a saved layout. |
 | `editor/Preferences_View`, `Notices` | | Window of preferences, and the messages in the corner. |
 | `editor/Actions`, `Palette_View`, `Preferences`, `User_Files` | | Commands and their keys, the palette, and what is kept for each person. |

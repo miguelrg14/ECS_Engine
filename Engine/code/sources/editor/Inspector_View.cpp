@@ -129,14 +129,8 @@ namespace engine
         else if (services.registry.valid (selected))   draw_entity (selected);
         else
         {
-            const float size = ui::em () * 3.f;
-
-            ImGui::Dummy         ({ 0.f, ui::em () * 2.f });
-            ImGui::SetCursorPosX ((ImGui::GetWindowWidth () - size) * 0.5f);
-            ui::draw_icon        (*ImGui::GetWindowDrawList (), Icon::inspector, ImGui::GetCursorScreenPos (), size, ui::color (Tint::pink, 0.5f));
-            ImGui::Dummy         ({ size, size });
-            ImGui::Dummy         ({ 0.f, ui::em () * 0.5f });
-            ui::hint             ("Click something in the scene, in the hierarchy or in the assets to see it here.");
+            ImGui::Dummy    ({ 0.f, ui::em () * 2.f });
+            ui::empty_state (Icon::inspector, "Nothing chosen", "Click something in the scene, in the hierarchy or in the assets to see it here.");
         }
 
         if (services.registry.valid (selected))

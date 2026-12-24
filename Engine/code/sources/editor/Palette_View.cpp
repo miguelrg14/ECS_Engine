@@ -342,6 +342,10 @@ namespace engine
             search ();
         }
 
+        // Paint behind the field, to the top of the window.
+        ui::paint_header (em * 5.6f, 0.5f);
+        ImGui::SetCursorPosY (ImGui::GetCursorPosY () + em * 0.3f);
+
         draw_field  ();
         draw_tabs   ();
         draw_list   ();
@@ -366,9 +370,12 @@ namespace engine
 
         ImGui::PushStyleVar   (ImGuiStyleVar_FrameRounding, em * 0.6f);
         ImGui::PushStyleVar   (ImGuiStyleVar_FramePadding, { em * 2.2f, padding });
-        ImGui::PushStyleColor (ImGuiCol_FrameBg, ui::color (theme.deep));
-        ImGui::PushStyleColor (ImGuiCol_FrameBgHovered, ui::color (theme.deep));
-        ImGui::PushStyleColor (ImGuiCol_FrameBgActive, ui::color (theme.deep));
+
+        // Over the paint, so it is glass; and its hint is not soft, which would be lost there.
+        ImGui::PushStyleColor (ImGuiCol_FrameBg,        ui::color (theme.deep, glass_opacity));
+        ImGui::PushStyleColor (ImGuiCol_FrameBgHovered, ui::color (theme.deep, glass_opacity));
+        ImGui::PushStyleColor (ImGuiCol_FrameBgActive,  ui::color (theme.deep, glass_opacity));
+        ImGui::PushStyleColor (ImGuiCol_TextDisabled,   ui::color (theme.text, 0.85f));
 
         if (takes_focus) ImGui::SetKeyboardFocusHere ();
 
@@ -380,7 +387,7 @@ namespace engine
 
         const ImVec2 end = ImGui::GetItemRectMax ();
 
-        ImGui::PopStyleColor (3);
+        ImGui::PopStyleColor (4);
         ImGui::PopStyleVar   (2);
 
         ui::draw_icon (*ImGui::GetWindowDrawList (), Icon::search, { corner.x + em * 0.65f, (corner.y + end.y - em) * 0.5f }, em, ui::color (theme.accent));
@@ -402,7 +409,7 @@ namespace engine
         const float gap   = em * 0.4f;
         const float width = std::floor ((ImGui::GetContentRegionAvail ().x - gap * 3.f) / 4.f), height = std::floor (em * 1.9f);
 
-        ImGui::Dummy ({ 0.f, em * 0.1f });
+        ImGui::Dummy ({ 0.f, em * 0.6f });
 
         for (std::size_t i = 0; i < std::size_t(Kind::count); ++i)
         {
@@ -423,9 +430,11 @@ namespace engine
 
             ImDrawList & list = *ImGui::GetWindowDrawList ();
 
-            const float opacity = active ? 1.f : ImGui::IsItemHovered () ? 0.3f : 0.13f;
+            const float       opacity = active ? 1.f : ImGui::IsItemHovered () ? 0.3f : 0.13f;
+            const glm::vec3 & own     = ui::theme ().get (tab.tint);
 
-            list.AddRectFilled (corner, { corner.x + width, corner.y + height }, ui::color (tab.tint, opacity), height * 0.5f);
+            ui::draw_fade (list, corner, { corner.x + width, corner.y + height }, ui::tone (own, opacity),
+                           ui::tone (active ? melted (ui::theme (), tab.tint) : own, opacity), height * 0.5f);
 
             const ImU32 front = ui::color (active ? choose_text_color (ui::theme ().get (tab.tint)) : ui::theme ().text);
             const ImVec2 text = ImGui::CalcTextSize (tab.name);
@@ -450,10 +459,8 @@ namespace engine
 
         if (results.empty ())
         {
-            const char * const text = "Nothing matches";
-
-            ImGui::SetCursorPos ({ (ImGui::GetWindowWidth () - ImGui::CalcTextSize (text).x) * 0.5f, height * 4.f });
-            ImGui::TextDisabled ("%s", text);
+            ImGui::SetCursorPos ({ 0.f, em * 1.f });
+            ui::empty_state     (Icon::search, "Nothing matches", "Try another word, or another list.");
         }
 
         if (std::exchange (scrolls, false))
@@ -509,12 +516,7 @@ namespace engine
         const float opacity = action && !services.actions.can_run (entry.id) ? 0.4f : 1.f;
         const bool  current = selected == index;
 
-        if (current)
-        {
-            list.AddRectFilled (corner, { corner.x + width, corner.y + height }, ui::color (entry.tint, 0.17f), em * 0.5f);
-            list.AddRectFilledMultiColor ({ corner.x + em * 0.1f, corner.y + em * 0.45f }, { corner.x + em * 0.32f, corner.y + height - em * 0.45f },
-                                          ui::color (theme.gradient[0]), ui::color (theme.gradient[0]), ui::color (theme.gradient[2]), ui::color (theme.gradient[2]));
-        }
+        if (current) ui::draw_chosen_row (list, corner, { corner.x + width, corner.y + height }, entry.tint, em * 0.5f);
 
         // The icon, on a square of its colour.
 
@@ -555,7 +557,7 @@ namespace engine
             const float detail = std::min (ImGui::CalcTextSize (entry.detail.c_str ()).x, room);
 
             list.PushClipRect ({ right - em * 0.5f - detail, corner.y }, { right - em * 0.5f, corner.y + height }, true);
-            list.AddText      ({ right - em * 0.5f - detail, text_y }, ui::color (theme.dim, opacity), entry.detail.c_str ());
+            list.AddText      ({ right - em * 0.5f - detail, text_y }, ui::color (current ? theme.text : theme.dim, opacity), entry.detail.c_str ());
             list.PopClipRect  ();
         }
 

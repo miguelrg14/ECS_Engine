@@ -59,6 +59,9 @@ namespace engine
         void on_resize (unsigned new_width, unsigned new_height);
 
         void set_title (const std::string & title);
+
+        /// Of the window and of the task bar: `side` by `side` pixels, red, green, blue and alpha.
+        void set_icon (const std::uint8_t * pixels, int side);
         void set_vsync (bool enabled);
 
         /// Hides the cursor and reports only relative motion (for mouse-look).

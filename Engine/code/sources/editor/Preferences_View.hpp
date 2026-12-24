@@ -11,6 +11,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include <glm/vec3.hpp>
 
@@ -75,6 +76,7 @@ namespace engine
 
     private:
 
+        void draw_header     ();
         void draw_sidebar    ();
         void draw_appearance ();
         void draw_theme      ();
@@ -95,6 +97,10 @@ namespace engine
         void inspire       (bool from_seed);
         void show_preview  ();
         void stop_preview  ();
+
+        /// The colours of the gradient, from two to eight. True when they change.
+        bool draw_stops (std::vector< glm::vec3 > & stops);
+
         void save_draft    ();
         void delete_draft  ();
         void export_draft  ();

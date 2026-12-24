@@ -6,7 +6,6 @@
 #include "editor/Icons.hpp"
 #include "editor/Theme.hpp"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -20,6 +19,11 @@
 
 /// The widgets of the editor: Dear ImGui with the colours of the theme, icons, and the name of
 /// each value in a column at its left.
+namespace engine
+{
+    class Paints;
+}
+
 namespace engine::ui
 {
 
@@ -54,6 +58,10 @@ namespace engine::ui
     ImVec4 color4 (const glm::vec3 & value, float opacity = 1.f);
     ImVec4 color4 (Tint tint, float opacity = 1.f);
 
+    /// `amount` of a colour over the windows, or over `ground`, as tone_over.
+    glm::vec3 tone (const glm::vec3 & color, float amount);
+    glm::vec3 tone (const glm::vec3 & color, const glm::vec3 & ground, float amount);
+
     /// The unit for every size: the height of the text.
     float em ();
 
@@ -75,12 +83,43 @@ namespace engine::ui
 
     void draw_icon     (ImDrawList & list, Icon icon, const ImVec2 & corner, float size, ImU32 color);
 
-    /// Three colours from left to right, with round corners if asked.
-    void draw_gradient (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, const std::array< glm::vec3, 3 > & colors,
+    /// Who makes the pictures with the gradients. Without one, nothing is drawn of them.
+    void set_paints    (Paints * paints);
+
+    /// The cube of the engine, with three of the tints.
+    void draw_logo     (ImDrawList & list, const ImVec2 & corner, float size);
+
+    /// The gradient of a theme from left to right, with round corners if asked.
+    void draw_gradient (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, const Theme & theme,
                         float opacity = 1.f, float round = 0.f, ImDrawFlags corners = 0);
 
     /// The one of the theme.
     void draw_gradient (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float opacity = 1.f);
+
+    /// Liquid paint with the colours of a theme. More `zoom` shows bigger shapes of less of it. With
+    /// `moves` it flows slowly while the window has the focus.
+    void draw_paint    (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, const Theme & theme, float zoom,
+                        float round = 0.f, ImDrawFlags corners = 0, bool moves = false);
+
+    /// The box under a text that is over the paint.
+    void draw_glass    (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, float round);
+
+    /// Two solid colours, one into the other. `way` is (1,0) to the right, (0,1) down and (1,1) across.
+    void draw_fade     (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, const glm::vec3 & first, const glm::vec3 & last,
+                        float round = 0.f, ImDrawFlags corners = 0, const ImVec2 & way = { 1.f, 0.f });
+
+    /// A tint that melts into the next one: main buttons, the chosen part of a group.
+    void draw_melted   (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, Tint tint, float round = 0.f, ImDrawFlags corners = 0);
+
+    /// The background of what is chosen in a list, with its mark at the left.
+    void draw_chosen_row (ImDrawList & list, const ImVec2 & from, const ImVec2 & to, Tint tint, float round);
+
+    /// Paint at the top of the current window, fading into it. Returns its height. What goes over it
+    /// is drawn afterwards, on glass.
+    float paint_header (float height, float zoom, bool moves = false);
+
+    /// Round paint with an icon, a title and a hint, in the middle of the width.
+    void empty_state   (Icon icon, const char * title, const char * text);
 
     /// The gradient of the theme around a round rectangle, with a soft light outside. `size` is the
     /// one of a text for a window; `over_all` draws it outside of what clips the list too.

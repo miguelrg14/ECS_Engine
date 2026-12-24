@@ -78,7 +78,7 @@ TEST (a_wrong_preference_keeps_the_others)
 {
     const Preferences read = Preferences::from_text (R"({ "theme": 7, "scale": 9, "corners": "round", "less_motion": true, "recent_choices": [ 1 ] })");
 
-    CHECK (read.theme == "Genesis");
+    CHECK (read.theme == "Reef");
     CHECK (read.scale == 2.f);
     CHECK (read.corners == 1.f);
     CHECK (read.less_motion);
@@ -186,7 +186,7 @@ TEST (themes_of_the_user_are_saved_and_read_again)
         const std::size_t built_in = get_themes ().size ();
 
         CHECK (library.get_all ().size () == built_in);
-        CHECK (library.find ("Nothing").name == "Genesis");
+        CHECK (library.find ("Nothing").name == "Reef");
         CHECK (library.find_free_name ("genesis") == "genesis 2");                       // case does not count
         CHECK (library.find_free_name ("Sea") == "Sea");
 
@@ -282,6 +282,22 @@ TEST (old_preferences_have_not_seen_the_first_steps)
 
     CHECK (!read.saw_first_steps);
     CHECK ( read.first_steps.empty ());
+}
+
+TEST (old_preferences_with_the_old_default_get_the_new_look)
+{
+    CHECK (Preferences::from_text (R"({ "theme": "Genesis" })").theme == "Reef");
+    CHECK (Preferences::from_text (R"({})").theme == "Reef");
+    CHECK (Preferences::from_text (R"({ "theme": "Candy" })").theme == "Candy");            // somebody chose it
+}
+
+TEST (a_chosen_theme_is_kept)
+{
+    Preferences preferences;
+
+    preferences.theme = "Genesis";                                                          // chosen again, with the new look
+
+    CHECK (Preferences::from_text (preferences.to_text ()).theme == "Genesis");
 }
 
 TEST (preferences_keep_what_the_column_of_the_assets_shows)

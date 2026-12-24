@@ -19,6 +19,7 @@
 #include "Scene_View.hpp"
 #include "Stats_View.hpp"
 #include "Theme_Library.hpp"
+#include "Paints.hpp"
 #include "Thumbnails.hpp"
 #include "Widgets.hpp"
 #include "World_View.hpp"
@@ -96,17 +97,64 @@ namespace engine
             return scene.get_path ().empty () ? "New scene" : std::filesystem::path(scene.get_path ()).stem ().string ();
         }
 
-        void draw_logo (ImDrawList & list, const ImVec2 & corner, float size)
+        /// The cube of the engine with the tints of Reef, for the window and the task bar.
+        std::vector< std::uint8_t > make_icon (int side)
         {
-            // A cube seen from a corner: each face has a colour of the gradient.
+            constexpr int samples = 4;                      // of each side of a pixel, for soft edges
 
-            const auto at = [&] (float x, float y) { return ImVec2(corner.x + x * size, corner.y + y * size); };
+            const Theme &   reef = get_themes ().front ();
+            const Tint      tints[3] { Tint::yellow, Tint::pink, Tint::teal };
+            const glm::vec2 faces[3][4]
+            {
+                { { 0.50f, 0.02f }, { 0.93f, 0.26f }, { 0.50f, 0.50f }, { 0.07f, 0.26f } },
+                { { 0.07f, 0.26f }, { 0.50f, 0.50f }, { 0.50f, 0.98f }, { 0.07f, 0.74f } },
+                { { 0.93f, 0.26f }, { 0.93f, 0.74f }, { 0.50f, 0.98f }, { 0.50f, 0.50f } },
+            };
 
-            const Theme & theme = ui::theme ();
+            // Inside a face whose corners go round as the hands of a clock.
+            const auto inside = [] (const glm::vec2 (& face)[4], const glm::vec2 & point)
+            {
+                for (int i = 0; i < 4; ++i)
+                {
+                    const glm::vec2 edge = face[(i + 1) % 4] - face[i], to = point - face[i];
+                    if (edge.x * to.y - edge.y * to.x < 0.f) return false;
+                }
 
-            list.AddQuadFilled (at (0.50f, 0.02f), at (0.93f, 0.26f), at (0.50f, 0.50f), at (0.07f, 0.26f), ui::color (theme.get (Tint::yellow)));
-            list.AddQuadFilled (at (0.07f, 0.26f), at (0.50f, 0.50f), at (0.50f, 0.98f), at (0.07f, 0.74f), ui::color (theme.get (Tint::pink)));
-            list.AddQuadFilled (at (0.93f, 0.26f), at (0.93f, 0.74f), at (0.50f, 0.98f), at (0.50f, 0.50f), ui::color (theme.get (Tint::teal)));
+                return true;
+            };
+
+            std::vector< std::uint8_t > pixels (std::size_t(side * side * 4));
+
+            for (int y = 0; y < side; ++y)
+            {
+                for (int x = 0; x < side; ++x)
+                {
+                    glm::vec3 sum (0.f);
+                    int       covered = 0;
+
+                    for (int i = 0; i < samples * samples; ++i)
+                    {
+                        const glm::vec2 point = (glm::vec2(float(x), float(y)) + glm::vec2(float(i % samples) + 0.5f, float(i / samples) + 0.5f) / float(samples)) / float(side);
+
+                        for (int face = 0; face < 3; ++face)
+                        {
+                            if (!inside (faces[face], point)) continue;
+
+                            sum += reef.get (tints[face]);
+                            ++covered;
+                            break;
+                        }
+                    }
+
+                    std::uint8_t * const pixel = &pixels[std::size_t((y * side + x) * 4)];
+
+                    for (int channel = 0; channel < 3; ++channel) pixel[channel] = std::uint8_t(covered ? sum[channel] / float(covered) * 255.f + 0.5f : 0.f);
+
+                    pixel[3] = std::uint8_t(covered * 255 / (samples * samples));
+                }
+            }
+
+            return pixels;
         }
 
         void open_dialog (const char * name)
@@ -128,7 +176,11 @@ namespace engine
         open[std::size_t(Panel::material)] = false;         // only when a material is edited
     }
 
-    Workspace::~Workspace () { flush_preferences (); }
+    Workspace::~Workspace ()
+    {
+        ui::set_paints (nullptr);
+        flush_preferences ();
+    }
 
     // ------------------------------------------------------------------------
     // Called by Debug_UI_System
@@ -136,6 +188,10 @@ namespace engine
     void Workspace::initialize ()
     {
         thumbnails     = std::make_unique< Thumbnails     >(services.resources);
+        paints         = std::make_unique< Paints         >();
+
+        ui::set_paints (paints.get ());
+
         scene_view     = std::make_unique< Scene_View     >(services, *this);
         hierarchy_view = std::make_unique< Hierarchy_View >(services);
         world_view     = std::make_unique< World_View     >(services);
@@ -162,6 +218,9 @@ namespace engine
         {
             add_actions     ();
             load_user_files ();
+
+            // Not of the game that is exported: it is the icon of the editor.
+            services.window.set_icon (make_icon (64).data (), 64);
         }
 
         if (shows_first_steps) first_steps_view->open ();
@@ -214,6 +273,7 @@ namespace engine
         ui::update_pulses       (delta_time);
         stats_view->add_frame   (delta_time);
         thumbnails->begin_frame ();
+        paints    ->begin_frame ();
 
         const bool is_playing = services.editor.is_playing ();
 
@@ -240,7 +300,11 @@ namespace engine
 
         if (next_layout >= 0) build_layout (dock, Layout(std::exchange (next_layout, -1)));
 
+        // Around the scene everything is calm: the lines between the windows are as what is behind them.
+        ImGui::PushStyleColor        (ImGuiCol_Separator, ui::color (ui::theme ().deep));
+        ImGui::PushStyleColor        (ImGuiCol_Border,    ui::color (ui::theme ().deep));
         ImGui::DockSpaceOverViewport (dock, ImGui::GetMainViewport (), ImGuiDockNodeFlags_NoCloseButton);         // each tab has its own
+        ImGui::PopStyleColor         (2);
 
         const auto shown = [this] (Panel panel) -> bool & { return open[std::size_t(panel)]; };
 
@@ -820,28 +884,30 @@ namespace engine
         ImDrawList & list   = *ImGui::GetWindowDrawList ();
         const float  em     = ui::em ();
 
-        ui::draw_gradient (list, corner, { corner.x + size.x, corner.y + size.y });
+        // The paint, and glass under what is written on it. The glass of the menus is as wide as they
+        // turn out to be, so it is drawn after them and under them.
+        ImDrawListSplitter layers;
 
-        // The menus are over the gradient; the lists that they open are not.
+        layers.Split             (&list, 2);
+        layers.SetCurrentChannel (&list, 0);
 
-        const glm::vec3 front = choose_text_color (ui::theme ().gradient[0]);
+        ui::draw_paint (list, corner, { corner.x + size.x, corner.y + size.y }, ui::theme (), 0.42f);
 
-        const auto menu = [&] (const char * name)
+        layers.SetCurrentChannel (&list, 1);
+
+        const float inset = std::floor (size.y * 0.12f), round = ImGui::GetStyle ().FrameRounding;
+
+        const auto glass = [&] (float from, float to)
         {
-            ImGui::PushStyleColor (ImGuiCol_Text,          ui::color (front));
-            ImGui::PushStyleColor (ImGuiCol_HeaderHovered, ui::color (front, 0.22f));
-            ImGui::PushStyleColor (ImGuiCol_HeaderActive,  ui::color (front, 0.30f));
-            ImGui::PushStyleColor (ImGuiCol_Header,        ui::color (front, 0.30f));
-
-            const bool is_open_menu = ImGui::BeginMenu (name);
-
-            ImGui::PopStyleColor (4);
-
-            return is_open_menu;
+            layers.SetCurrentChannel (&list, 0);
+            ui::draw_glass           (list, { from, corner.y + inset }, { to, corner.y + size.y - inset }, round);
+            layers.SetCurrentChannel (&list, 1);
         };
 
-        draw_logo    (list, { corner.x + em * 0.5f, corner.y + (size.y - em * 1.35f) * 0.5f }, em * 1.35f);
-        ImGui::Dummy ({ em * 1.5f, 0.f });
+        const auto menu = [] (const char * name) { return ImGui::BeginMenu (name); };
+
+        ui::draw_logo (list, { corner.x + em * 0.6f, corner.y + (size.y - em * 1.25f) * 0.5f }, em * 1.25f);
+        ImGui::Dummy  ({ em * 1.6f, 0.f });
 
         Editor & editor = services.editor;
 
@@ -926,6 +992,8 @@ namespace engine
             ImGui::EndMenu ();
         }
 
+        glass (corner.x + em * 0.3f, ImGui::GetCursorScreenPos ().x);
+
         // The scene at the right, with a mark while it has changes that are not saved.
 
         const std::string name  = scene_name (services.scene);
@@ -933,14 +1001,18 @@ namespace engine
 
         ImGui::PushFont (ui::bold ());
 
-        const float       width = ImGui::CalcTextSize (name.c_str ()).x;
-        const glm::vec3   tone  = choose_text_color (ui::theme ().gradient[2]);
-        const ImVec2      place (corner.x + size.x - width - em * 1.2f, corner.y + (size.y - ImGui::GetTextLineHeight ()) * 0.5f);
+        const float  width = ImGui::CalcTextSize (name.c_str ()).x;
+        const ImU32  tone  = ui::color (ui::theme ().text);
+        const ImVec2 place (corner.x + size.x - width - em * 1.2f, corner.y + (size.y - ImGui::GetTextLineHeight ()) * 0.5f);
 
-        list.AddText (place, ui::color (tone), name.c_str ());
-        if (dirty) list.AddCircleFilled ({ place.x - em * 0.7f, corner.y + size.y * 0.5f }, em * 0.25f, ui::color (tone));
+        glass (place.x - em * (dirty ? 1.4f : 0.7f), corner.x + size.x - em * 0.5f);
+
+        list.AddText (place, tone, name.c_str ());
+        if (dirty) list.AddCircleFilled ({ place.x - em * 0.7f, corner.y + size.y * 0.5f }, em * 0.25f, tone);
 
         ImGui::PopFont ();
+
+        layers.Merge (&list);
 
         ImGui::EndMainMenuBar ();
     }
@@ -996,7 +1068,7 @@ namespace engine
 
             list.AddRectFilled (from, to, ui::color (theme.window), em * 0.35f * ui::roundness ());
 
-            ui::draw_gradient (list, { from.x + em * 0.3f, from.y + em * 0.25f }, { to.x - em * 0.3f, from.y + em * 0.6f }, theme.gradient, 1.f, em * 0.17f * ui::roundness ());
+            ui::draw_gradient (list, { from.x + em * 0.3f, from.y + em * 0.25f }, { to.x - em * 0.3f, from.y + em * 0.6f }, theme, 1.f, em * 0.17f * ui::roundness ());
 
             for (std::size_t tint = 0; tint < tint_count; ++tint)
             {
@@ -1253,8 +1325,9 @@ namespace engine
 
             const Theme &   theme = ui::theme ();
             const glm::vec3 shade = glm::mix (glm::mix (theme.get (Tint::violet), theme.get (Tint::green), playing), theme.get (Tint::yellow), paused);
+            const glm::vec3 melts = glm::mix (glm::mix (melted (theme, Tint::violet), melted (theme, Tint::green), playing), melted (theme, Tint::yellow), paused);
 
-            list.AddRectFilled ({ left, corner.y + em * 0.25f }, { right, corner.y + size.y - em * 0.25f }, ui::color (shade), em * ui::roundness ());
+            ui::draw_fade (list, { left, corner.y + em * 0.25f }, { right, corner.y + size.y - em * 0.25f }, shade, melts, em * ui::roundness ());
             list.AddText       ({ left + em * 0.6f, corner.y + (size.y - word.y) * 0.5f }, ui::color (choose_text_color (shade)), state);
 
             ImGui::PopFont ();
@@ -1555,21 +1628,26 @@ namespace engine
 
         if (ui::begin_panel ("About", Icon::cube, Tint::pink, &shows_about, ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize))
         {
-            const ImVec2 corner = ImGui::GetCursorScreenPos ();
-            const float  width  = em * 24.f, height = em * 6.f;
+            const float width = em * 24.f;
+
+            // The window is as wide as its text: the paint would have nothing to fill the first time.
+            ImGui::Dummy ({ width, 0.f });
+
+            const float height = ui::paint_header (em * 8.f, 0.75f, true);
 
             ImDrawList & list = *ImGui::GetWindowDrawList ();
+            const ImVec2 corner (ImGui::GetCursorScreenPos ().x, ImGui::GetCurrentWindow ()->InnerRect.Min.y);
 
-            ui::draw_gradient (list, corner, { corner.x + width, corner.y + height }, 0.35f);
-            draw_logo         (list, { corner.x + em, corner.y + em }, em * 4.f);
+            ui::draw_glass (list, { corner.x, corner.y + em }, { corner.x + em * 17.f, corner.y + em * 5.4f }, em * 0.8f * ui::roundness ());
+            ui::draw_logo  (list, { corner.x + em * 0.7f, corner.y + em * 1.7f }, em * 3.f);
 
-            ImGui::PushFont (ui::bold (), ImGui::GetStyle ().FontSizeBase * 1.9f);
-            list.AddText    ({ corner.x + em * 6.f, corner.y + em * 1.3f }, ui::color (ui::theme ().text), "Genesis Engine");
+            ImGui::PushFont (ui::bold (), ImGui::GetStyle ().FontSizeBase * 1.7f);
+            list.AddText    ({ corner.x + em * 4.5f, corner.y + em * 1.5f }, ui::color (ui::theme ().text), "Genesis Engine");
             ImGui::PopFont  ();
-            list.AddText    ({ corner.x + em * 6.f, corner.y + em * 3.6f }, ui::color (ui::theme ().text), "Miguel Rodriguez Gallego");
+            list.AddText    ({ corner.x + em * 4.5f, corner.y + em * 3.8f }, ui::color (ui::theme ().text), "Miguel Rodriguez Gallego");
 
+            ImGui::SetCursorScreenPos (corner);
             ImGui::Dummy         ({ width, height });
-            ImGui::Spacing       ();
             ImGui::TextUnformatted ("A 3D engine written from scratch in C++20 and OpenGL 3.3.");
             ImGui::TextDisabled  ("With SDL2, GLAD, GLM, Dear ImGui %s and Bullet. MIT license.", IMGUI_VERSION);
         }
@@ -1602,7 +1680,12 @@ namespace engine
             const char * const     value = equals + 1;
 
             // Only once, and they are kept in the preferences from then on.
-            if (workspace.reads_old_look && name == "Theme") { workspace.preferences.theme = value; workspace.change_preferences (); }
+            if (workspace.reads_old_look && name == "Theme")
+            {
+                // "Genesis" was the one that nobody had chosen.
+                if (std::strcmp (value, "Genesis") != 0) workspace.preferences.theme = value;
+                workspace.change_preferences ();
+            }
             if (workspace.reads_old_look && name == "Size")
             {
                 workspace.preferences.scale = std::clamp (float(std::atof (value)), 0.7f, 2.f);

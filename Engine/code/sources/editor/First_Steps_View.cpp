@@ -4,6 +4,8 @@
 #include "First_Steps_View.hpp"
 
 #include "Widgets.hpp"
+
+#include <imgui_internal.h>
 #include "editor/Actions.hpp"
 #include "editor/Asset_List.hpp"
 #include "resources/Resource_Manager.hpp"
@@ -57,6 +59,8 @@ namespace engine
                 }
             }
 
+            draw_header ();
+
             ImGui::BeginChild ("projects", { ImGui::GetContentRegionAvail ().x * 0.42f, 0.f });
             draw_projects     ();
             ImGui::EndChild   ();
@@ -67,6 +71,33 @@ namespace engine
         }
 
         ImGui::End ();
+    }
+
+    void First_Steps_View::draw_header ()
+    {
+        const float  em     = ui::em ();
+        const float  height = ui::paint_header (em * 7.5f, 0.75f, true);
+        const ImVec2 corner (ImGui::GetCursorScreenPos ().x, ImGui::GetCurrentWindow ()->InnerRect.Min.y);
+        ImDrawList & list   = *ImGui::GetWindowDrawList ();
+
+        const char * const question = "What do you want to make?";
+
+        ImGui::PushFont (ui::bold (), ImGui::GetStyle ().FontSizeBase * 1.7f);
+        const float title_width = ImGui::CalcTextSize ("Genesis Engine").x;
+        ImGui::PopFont  ();
+
+        const float right = corner.x + em * 4.8f + std::max (title_width, ImGui::CalcTextSize (question).x) + em;
+
+        ui::draw_glass (list, { corner.x + em * 0.4f, corner.y + em * 1.1f }, { right, corner.y + em * 5.5f }, em * 0.8f * ui::roundness ());
+        ui::draw_logo  (list, { corner.x + em * 1.1f, corner.y + em * 1.8f }, em * 3.f);
+
+        ImGui::PushFont (ui::bold (), ImGui::GetStyle ().FontSizeBase * 1.7f);
+        list.AddText    ({ corner.x + em * 4.8f, corner.y + em * 1.6f }, ui::color (ui::theme ().text), "Genesis Engine");
+        ImGui::PopFont  ();
+        list.AddText    ({ corner.x + em * 4.8f, corner.y + em * 3.9f }, ui::color (ui::theme ().text), question);
+
+        ImGui::SetCursorScreenPos (corner);
+        ImGui::Dummy              ({ 0.f, height - em * 0.8f });
     }
 
     void First_Steps_View::draw_projects ()
@@ -124,7 +155,13 @@ namespace engine
 
         list.AddRectFilled (corner, { corner.x + width, corner.y + height }, ui::color (ui::theme ().raised), round);
 
-        if (done) ui::draw_gradient (list, corner, { corner.x + width * float(done) / float(all), corner.y + height }, ui::theme ().gradient, 1.f, round);
+        // The gradient is over the whole bar and cut where it has got to.
+        if (done)
+        {
+            list.PushClipRect (corner, { corner.x + width * float(done) / float(all), corner.y + height }, true);
+            ui::draw_gradient (list, corner, { corner.x + width, corner.y + height }, ui::theme (), 1.f, round);
+            list.PopClipRect  ();
+        }
 
         ImGui::Dummy ({ width, height });
 
